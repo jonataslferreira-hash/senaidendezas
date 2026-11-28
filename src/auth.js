@@ -194,7 +194,7 @@ export class Account {
       if (result.error) throw result.error;
       if (mode === 'forgot') this.message = 'Se este e-mail tiver uma conta, você receberá um link de recuperação.';
       else if (mode === 'signup' && !result.data.session) { this.mode = 'login'; this.message = 'Confira seu e-mail para confirmar o cadastro. Depois, entre na sua conta.'; }
-      else { this.user = result.data.user || this.user; this.addingAccount=false; this.mode = 'account'; this.message = ['recovery', 'password'].includes(mode) ? 'Senha atualizada.' : mode === 'profile' ? 'Perfil atualizado.' : ''; this.settings.applyPreferences();this.settings.refreshAvatar();this.settings.refreshSchoolLogo(); }
+      else { this.user = result.data.user || this.user; this.addingAccount=false; this.mode = 'account'; this.message = ['recovery', 'password'].includes(mode) ? 'Senha atualizada.' : mode === 'profile' ? (result.warning||'Perfil atualizado.') : ''; this.settings.applyPreferences();this.settings.refreshAvatar();this.settings.refreshSchoolLogo(); }
     } catch (error) { this.error = error.userMessage || authError(error); }
     finally { this.busy = false; this.updateProfile(this.root); this.paint(); }
   }

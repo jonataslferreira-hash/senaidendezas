@@ -18,3 +18,6 @@ test('logos são obtidas apenas pelo identificador cadastrado no ROR e respeitam
  await fetchInstitutionLogos(['Q987654321','https://evil.example'],async url=>{assert.equal(url.hostname,'www.wikidata.org');assert.equal(url.searchParams.get('ids'),'Q987654321');return new Response(JSON.stringify({entities:{Q987654321:{claims:{P154:[{rank:'normal',mainsnak:{datavalue:{value:'Logo Exemplo.svg'}}}]}}}}));});
  const info=institutionLogoInfo('Exemplo','Q987654321');assert.equal(new URL(info.url).hostname,'commons.wikimedia.org');assert.ok(info.credit.includes('Logo%20Exemplo.svg'));
 });
+test('sugestões brasileiras vêm primeiro, preservando ordem relativa',async()=>{
+ const {prioritizeBrazil}=await import('../src/institution-search.js');const items=[{name:'Fora',place:'Oxford, United Kingdom'},{name:'Brasil 1',place:'Salvador, Brazil'},{name:'Brasil 2',countryCode:'BR'},{name:'Fora 2',place:'Lisbon, Portugal'}];assert.deepEqual(prioritizeBrazil(items).map(x=>x.name),['Brasil 1','Brasil 2','Fora','Fora 2']);
+});

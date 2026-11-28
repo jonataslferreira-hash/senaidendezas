@@ -53,16 +53,18 @@ const fold=value=>String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,
 export function localInstitutions(query){const q=fold(query.trim());if(q.length<3)return [];return fallback.filter(item=>[item.name,...item.aliases].some(name=>fold(name).includes(q)));}
 export function parseInstitutions(data){
  if(!Array.isArray(data?.items))return [];
- return data.items.slice(0,12).flatMap(item=>{
+ return data.items.slice(0,50).flatMap(item=>{
   const names=Array.isArray(item?.names)?item.names:[];
-  const entry=names.find(n=>n?.types?.includes('ror_display'))||names.find(n=>n?.lang==='pt'&&n?.types?.includes('label'))||names.find(n=>n?.types?.includes('label'));
+  const entry=names.find(n=>n?.lang==='pt'&&n?.types?.includes('label'))||names.find(n=>n?.types?.includes('ror_display'))||names.find(n=>n?.types?.includes('label'));
   if(typeof entry?.value!=='string'||!entry.value.trim()||entry.value.length>80)return [];
   const geo=item.locations?.[0]?.geonames_details;const place=[geo?.name,geo?.country_subdivision_name,geo?.country_name].filter(v=>typeof v==='string').join(', ').slice(0,160);
   const external=Array.isArray(item.external_ids)?item.external_ids.find(x=>x?.type==='wikidata'):null;const wikidata=Array.isArray(external?.all)?external.all.find(id=>typeof id==='string'&&/^Q[1-9][0-9]{0,11}$/.test(id)):undefined;
   const parents=(item.relationships||[]).filter(r=>r?.type==='parent'&&/^https:\/\/ror\.org\/[0-9a-hjkmnp-tv-z]{9}$/.test(r.id||'')).slice(0,2).map(r=>r.id);
-  return [{name:entry.value.trim(),place,...(wikidata?{wikidata}:{}),...(parents.length?{parents}:{})}];
+  return [{name:entry.value.trim(),place,...(typeof geo?.country_code==='string'?{countryCode:geo.country_code.toUpperCase()}:{}),...(wikidata?{wikidata}:{}),...(parents.length?{parents}:{})}];
  });
 }
+export function prioritizeBrazil(items){return items.map((item,index)=>({item,index})).sort((a,b)=>Number(isBrazil(b.item))-Number(isBrazil(a.item))||a.index-b.index).map(({item})=>item);}
+function isBrazil(item){return item.countryCode==='BR'||/\b(?:brazil|brasil)\b/i.test(item.place||'')||fallback.includes(item);}
 export class InstitutionSearch {
  constructor(root){
   this.root=root;this.items=[];this.active=-1;this.sequence=0;
@@ -95,7 +97,7 @@ export class InstitutionSearch {
   this.timer=setTimeout(async()=>{
    this.controller=new AbortController();const controller=this.controller;const timer=setTimeout(()=>controller.abort(),8000);
    try{const url=new URL('https://api.ror.org/v2/organizations');url.searchParams.set('query',query);const response=await fetch(url,{signal:controller.signal,credentials:'omit'});if(!response.ok)throw Error('Busca indisponível');const data=await response.json();if(seq!==this.sequence||input!==this.root.querySelector('#profile-school')||input.value.trim()!==query)return;
-    const seen=new Set();this.items=[...localInstitutions(query),...parseInstitutions(data)].filter(item=>{const key=fold(item.name);if(seen.has(key))return false;seen.add(key);return true;}).slice(0,10);this.active=-1;this.render();this.loadLogos(seq);if(status)status.textContent=this.items.length?'':'Nenhuma sugestão encontrada. Você pode escrever o nome completo.';
+    const seen=new Set();this.items=prioritizeBrazil([...localInstitutions(query),...parseInstitutions(data)].filter(item=>{const key=fold(item.name);if(seen.has(key))return false;seen.add(key);return true;})).slice(0,10);this.active=-1;this.render();this.loadLogos(seq);if(status)status.textContent=this.items.length?'':'Nenhuma sugestão encontrada. Você pode escrever o nome completo.';
    }catch{if(seq===this.sequence&&input===this.root.querySelector('#profile-school')&&status)status.textContent='Busca indisponível. Você pode escrever o nome completo.';}finally{clearTimeout(timer);}
   },350);
  }

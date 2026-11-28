@@ -50,7 +50,7 @@ export class PresentationSharing {
   useRegistry(entry){this.token=entry.token;this.code=validPublicCode(entry.code)?entry.code:'';this.mode='cloud';this.allowCopy=entry.allow_copy===true;const url=this.siteUrl();url.searchParams.set('presentation',this.token);this.link=this.code?this.shortLink():url.href;this.save();}
   async loadRegistry(uid,lesson){
     try{let record=await this.registryRead(uid,lesson);if(!record&&validPublicToken(this.token)){try{await this.registryInsert(uid,lesson,{token:this.token,code:this.code,allowCopy:this.allowCopy});record={token:this.token,code:this.code,allow_copy:this.allowCopy};}catch{record=await this.registryRead(uid,lesson);if(!record)throw Error('Não foi possível guardar o link na conta.');}}
-      if(!this.open||this.uid!==uid||this.lessonId!==lesson)return;if(record&&validPublicToken(record.token))this.useRegistry(record);if(this.token&&this.mode==='cloud'&&!this.code)this.upgradeCode();
+      if(!this.open||this.uid!==uid||this.lessonId!==lesson)return;if(record&&validPublicToken(record.token))this.useRegistry(record);/* Preserve o endereço já divulgado, inclusive links antigos sem código curto. */
     }catch{if(this.uid===uid&&this.lessonId===lesson)this.message='Não foi possível consultar os links salvos na conta. Confira a conexão antes de criar outro link.';this.registryUnavailable=true;}
     finally{if(this.uid===uid&&this.lessonId===lesson){this.busy=false;if(this.open)this.studio.callbacks.render();}}
   }
