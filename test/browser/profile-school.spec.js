@@ -46,3 +46,7 @@ test('ordena resultados brasileiros primeiro sem opção de marca própria',asyn
  await profile(page);const school=page.getByRole('combobox',{name:/Escola ou instituição/});await school.fill('Exemplo');await expect(page.locator('#institution-options [role=option]')).toHaveCount(2);await expect(page.locator('#institution-options [role=option]').first()).toContainText('Exemplo brasileiro');await page.locator('#institution-options [role=option]').first().click();
  await expect(page.locator('[data-school-logo-upload]')).toHaveCount(0);await page.getByRole('button',{name:'Salvar perfil'}).click();await expect(page.locator('.profile-school-logo')).toHaveCount(0);expect(users[0].user_metadata.school).toBe('Exemplo brasileiro');
 });
+
+test('cor do perfil acompanha as páginas públicas',async({page})=>{
+ await mockAccounts(page);await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await profile(page);await page.getByRole('button',{name:'Cor Oceano'}).click();await page.getByRole('button',{name:'Salvar perfil'}).click();await expect.poll(()=>page.evaluate(()=>localStorage.getItem('sl-active-profile-theme'))).toBe('ocean');await page.goto('/privacidade.html');await expect(page.locator('html')).toHaveAttribute('data-palette','ocean');
+});
