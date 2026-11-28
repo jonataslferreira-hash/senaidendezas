@@ -57,3 +57,45 @@ test('pré-carrega próxima faixa e faz transição suave com duas fontes de áu
  await expect.poll(()=>page.locator('audio[data-editor-preload]').evaluate(e=>e.paused),{timeout:7000}).toBe(true);
  await page.getByRole('button',{name:'Transição suave'}).click();await expect(page.getByRole('button',{name:'Transição suave'})).toHaveAttribute('aria-pressed','false');
 });
+
+test('analisa batidas locais no navegador e recusa silêncio',async({page})=>{
+ await page.goto('/');
+ const result=await page.evaluate(async()=>{
+   const {analyzeRhythm}=await import('/src/music-rhythm-analysis.js');
+   const sampleRate=8000,seconds=24,length=sampleRate*seconds;
+   function audio(silent){const b=new ArrayBuffer(44+length*2),v=new DataView(b);const str=(offset,value)=>[...value].forEach((c,i)=>v.setUint8(offset+i,c.charCodeAt(0)));str(0,'RIFF');v.setUint32(4,b.byteLength-8,true);str(8,'WAVEfmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sampleRate,true);v.setUint32(28,sampleRate*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);str(36,'data');v.setUint32(40,length*2,true);if(!silent)for(let t=.1;t<seconds;t+=.5)for(let i=0;i<200;i++)v.setInt16(44+(Math.floor(t*sampleRate)+i)*2,Math.sin(i*.3)*Math.exp(-i/65)*28000,true);return URL.createObjectURL(new Blob([b],{type:'audio/wav'}));}
+   const sound=audio(false),silence=audio(true);try{return {beat:await analyzeRhythm(sound),silent:await analyzeRhythm(silence)};}finally{URL.revokeObjectURL(sound);URL.revokeObjectURL(silence);}
+ });
+ expect(result.beat).not.toBeNull();expect(result.beat.start.bpm).toBeGreaterThan(117);expect(result.beat.start.bpm).toBeLessThan(123);expect(result.beat.end.bpm).toBeGreaterThan(117);expect(result.silent).toEqual({start:null,end:null});
+});
+
+function pulse(bpm){const sr=8000,seconds=25,n=sr*seconds,wav=Buffer.alloc(44+n*2);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(sr,24);wav.writeUInt32LE(sr*2,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(n*2,40);for(let t=.1;t<seconds;t+=60/bpm)for(let i=0;i<200;i++)wav.writeInt16LE(Math.round(Math.sin(i*.3)*Math.exp(-i/65)*28000),44+(Math.floor(t*sr)+i)*2);return wav;}
+
+test('automix usa BPM compatível e preserva a velocidade ao desligar',async({page})=>{
+
+ const a=pulse(120),b=pulse(124);await page.route('https://**.vgmtreasurechest.com/**',route=>route.fulfill({contentType:'audio/wav',headers:{'access-control-allow-origin':'*'},body:route.request().url()===editorTracks[0].url?a:b}));
+ await page.addInitScript(()=>{localStorage.setItem('sl-tour','done');localStorage.setItem('sl-music-shuffle','false');localStorage.setItem('sl-music-automix','true');});
+ await page.goto('/');await createProject(page);await page.getByRole('button',{name:'Abrir músicas do editor'}).click();
+ await page.locator('audio[data-editor-soundtrack]').evaluate(e=>{e.currentTime=5;e.dispatchEvent(new Event('timeupdate'));});
+ await expect(page.locator('[data-music-mix-note]')).toContainText('Batidas estimadas',{timeout:20000});
+ await expect.poll(()=>page.locator('audio[data-editor-preload]').evaluate(e=>e.readyState)).toBeGreaterThanOrEqual(2);
+ await page.locator('audio[data-editor-soundtrack]').evaluate(e=>{Object.defineProperty(e,'currentTime',{configurable:true,value:21.4});e.dispatchEvent(new Event('timeupdate'));});
+ await expect(page.locator('.music-info strong')).toHaveText(editorTracks[1].title);const playbackRate=await page.locator('audio[data-editor-soundtrack]').evaluate(e=>e.playbackRate);expect(playbackRate).toBeLessThan(.85);
+ await page.getByRole('button',{name:'Transição suave'}).click();await expect(page.locator('audio[data-editor-soundtrack]')).toHaveJSProperty('playbackRate',.85);await expect(page.locator('audio[data-editor-preload]')).toHaveJSProperty('paused',true);
+});
+
+
+test('automix analisa arquivos enviados pelo usuário',async({page})=>{
+ await page.route('https://**.vgmtreasurechest.com/**',route=>route.fulfill({status:204}));
+ await page.addInitScript(()=>{localStorage.setItem('sl-tour','done');localStorage.setItem('sl-music-shuffle','false');localStorage.setItem('sl-music-automix','true');});
+ await page.goto('/');await createProject(page);await page.getByRole('button',{name:'Abrir músicas do editor'}).click();
+ await page.locator('[data-music-upload]').setInputFiles({name:'Arquivo A.wav',mimeType:'audio/wav',buffer:pulse(120)});await expect(page.locator('.music-info strong')).toHaveText('Arquivo A');
+ await page.locator('[data-music-upload]').setInputFiles({name:'Arquivo B.wav',mimeType:'audio/wav',buffer:pulse(124)});await expect(page.locator('.music-info strong')).toHaveText('Arquivo B');
+ await page.locator(`[data-music-action=select][data-track="${editorTracks.length}"]`).click();
+ await expect(page.locator('.music-info strong')).toHaveText('Arquivo A');
+ await page.locator('audio[data-editor-soundtrack]').evaluate(e=>e.dispatchEvent(new Event('timeupdate')));
+ await expect(page.locator('[data-music-mix-note]')).toContainText('Batidas estimadas',{timeout:20000});
+ await expect.poll(()=>page.locator('audio[data-editor-preload]').evaluate(e=>e.readyState)).toBeGreaterThanOrEqual(2);
+ await page.locator('audio[data-editor-soundtrack]').evaluate(e=>{Object.defineProperty(e,'currentTime',{configurable:true,value:21.4});e.dispatchEvent(new Event('timeupdate'));});
+ await expect(page.locator('.music-info strong')).toHaveText('Arquivo B');
+});

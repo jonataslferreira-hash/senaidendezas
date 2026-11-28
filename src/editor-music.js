@@ -7,6 +7,7 @@ import { spotifyMetadata } from './spotify.js';
 import { AUDIO_ACCEPT, isSupportedAudioFile } from './audio-data.js';
 import { applyEditorPlayback } from './editor-audio.js';
 import { nextEditorTrack } from './editor-playback-order.js';
+import { rhythmPlan, rhythmDelay } from './music-rhythm.js';
 import './editor-music.css';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const time=value=>Number.isFinite(value)?Math.floor(value/60)+':'+String(Math.floor(value%60)).padStart(2,'0'):'—:—';
@@ -16,7 +17,7 @@ let spotifyApi;
 function loadSpotify(){return spotifyApi ||= new Promise((resolve,reject)=>{window.onSpotifyIframeApiReady=resolve;const script=document.createElement('script');script.src='https://open.spotify.com/embed/iframe-api/v1';script.onerror=()=>{spotifyApi=null;reject(Error('Não foi possível abrir o Spotify.'));};document.head.append(script);});}
 export class EditorMusic {
   constructor(studio){
-    this.studio=studio;this.audio=new Audio();this.audio.hidden=true;this.audio.dataset.editorSoundtrack='';document.body.append(this.audio);this.audio.preload='metadata';this.rate=.85;applyEditorPlayback(this.audio,{volume:.35,rate:.85});this.standby=new Audio();this.standby.preload='auto';this.standby.hidden=true;this.standby.dataset.editorPreload='';document.body.append(this.standby);this.automix=false;try{this.automix=localStorage.getItem('sl-music-automix')==='true';}catch{}this.index=0;this.editing=false;this.playing=false;this.wantsPlay=false;this.open=false;this.spotifyFormOpen=false;this.position=0;this.duration=NaN;this.message='';this.selection=0;this.spotifyGeneration=0;
+    this.studio=studio;this.audio=new Audio();this.audio.hidden=true;this.audio.dataset.editorSoundtrack='';document.body.append(this.audio);this.audio.preload='metadata';this.rate=.85;applyEditorPlayback(this.audio,{volume:.35,rate:.85});this.standby=new Audio();this.standby.preload='auto';this.standby.hidden=true;this.standby.dataset.editorPreload='';document.body.append(this.standby);this.rhythmCache=new Map();this.automix=false;try{this.automix=localStorage.getItem('sl-music-automix')==='true';}catch{}this.index=0;this.editing=false;this.playing=false;this.wantsPlay=false;this.open=false;this.spotifyFormOpen=false;this.position=0;this.duration=NaN;this.message='';this.selection=0;this.spotifyGeneration=0;
     try{const items=JSON.parse(localStorage.getItem('sl-editor-music')||'[]');this.custom=Array.isArray(items)?items.filter(t=>t&&typeof t.id==='string'&&(t.assetId||spotifyItem(t.url))).slice(0,25):[];}catch{this.custom=[];}
     this.shuffle=true;this.repeat='all';try{const shuffle=localStorage.getItem('sl-music-shuffle'),repeat=localStorage.getItem('sl-music-repeat');if(shuffle==='true'||shuffle==='false')this.shuffle=shuffle==='true';if(['off','all','one'].includes(repeat))this.repeat=repeat;}catch{}this.queue=[];this.history=[];this.played=[];
     this.index=this.shuffle?this.randomAudioIndex():0;
@@ -47,12 +48,13 @@ export class EditorMusic {
     player.addEventListener('timeupdate',()=>{
       if(!active())return;this.position=player.currentTime;if(Number.isFinite(player.duration)&&player.duration>0)this.duration=player.duration;this.updateProgress();
       const remaining=player.duration-player.currentTime;
-      if(this.editing&&this.wantsPlay&&remaining>0&&remaining<=20){this.prepareNext();if(this.automix&&remaining<=3)this.transitionNext(true);}
+      if(this.editing&&this.wantsPlay&&remaining>0&&remaining<=(this.automix?60:20)){this.prepareNext();if(this.automix&&remaining<=4)this.scheduleTransition();}
     });
     const duration=()=>{if(!active())return;if(Number.isFinite(player.duration)&&player.duration>0)this.duration=player.duration;this.updateProgress();};
     for(const type of ['loadedmetadata','durationchange','canplay'])player.addEventListener(type,duration);
     player.addEventListener('play',()=>{if(!active())return;if(!this.wantsPlay||this.track.kind==='spotify'){player.pause();return;}this.playing=!player.paused;this.updateProgress();});
     player.addEventListener('pause',()=>{if(active()&&this.track.kind!=='spotify'){this.playing=!player.paused;this.updateProgress();}});
+    player.addEventListener('seeking',()=>{if(active()){clearTimeout(this.transitionTimer);this.transitionTimer=null;}});
     player.addEventListener('ended',()=>{if(!active()||!this.editing||!this.wantsPlay)return;
       if(this.prepared?.ready&&this.standby.readyState>=2){this.transitionNext(false);return;}
       const next=this.prepared?.next||nextEditorTrack(this.tracks,this.index,{shuffle:this.shuffle,repeat:this.repeat,played:this.played});this.played=next.played;
@@ -61,10 +63,32 @@ export class EditorMusic {
     player.addEventListener('error',()=>{if(!active()||this.track.kind==='spotify'||!player.error)return;this.playing=false;this.wantsPlay=false;this.loadedSelection=null;this.message='Não foi possível carregar esta música externa. Confira a conexão, tente novamente ou envie um arquivo.';this.paint();});
   }
   clearTransition(){
-    this.prepareVersion=(this.prepareVersion||0)+1;this.prepared=null;this.transitioning=false;cancelAnimationFrame(this.mixFrame);
+    this.setMixNote('');this.prepareVersion=(this.prepareVersion||0)+1;this.prepared=null;this.transitioning=false;clearTimeout(this.transitionTimer);this.transitionTimer=null;cancelAnimationFrame(this.mixFrame);
     if(this.fadeOut){this.fadeOut.pause();this.fadeOut.volume=0;this.fadeOut=null;}
     if(this.standby){this.standby.pause();this.standby.removeAttribute('src');this.standby.load();}
-    if(this.audio)this.audio.volume=(this.volume??.35)*(this.suspense?.24:1);
+    if(this.audio){this.audio.volume=(this.volume??.35)*(this.suspense?.24:1);this.audio.playbackRate=this.rate||.85;}
+  }
+  setMixNote(note){
+    this.mixNote=note;
+    const label=this.studio.root.querySelector('[data-music-mix-note]');if(label)label.textContent=note;
+  }
+  rhythmFor(track,url){
+    if(!this.automix||track.kind==='spotify'||!url)return Promise.resolve(null);
+    if(!this.rhythmCache.has(track.id)){
+      const promise=import('./music-rhythm-analysis.js').then(({analyzeRhythm})=>analyzeRhythm(url)).catch(()=>null);
+      this.rhythmCache.set(track.id,promise);
+      if(this.rhythmCache.size>30)this.rhythmCache.delete(this.rhythmCache.keys().next().value);
+    }
+    return this.rhythmCache.get(track.id);
+  }
+  scheduleTransition(){
+    if(this.transitionTimer||this.transitioning||!this.prepared?.ready||this.standby.readyState<2)return;
+    const prepared=this.prepared,selection=this.selection,plan=prepared.plan;
+    const delay=plan?rhythmDelay(plan,this.audio.currentTime,this.audio.playbackRate||1):0;
+    const remaining=(this.audio.duration-this.audio.currentTime)/(this.audio.playbackRate||1);
+    if(delay>0&&delay<remaining-.4){
+      this.transitionTimer=setTimeout(()=>{this.transitionTimer=null;if(this.automix&&this.editing&&this.wantsPlay&&this.selection===selection&&this.prepared===prepared)this.transitionNext(true);},delay*1000);
+    }else this.transitionNext(true);
   }
   prepareNext(){
     if(this.prepared||this.transitioning||this.track.kind==='spotify')return;
@@ -73,13 +97,14 @@ export class EditorMusic {
     const version=this.prepareVersion||0,selection=this.selection,prepared=this.prepared={next,track,ready:false};
     Promise.resolve(track.assetId?getPageImage(track.assetId):track.url).then(url=>{
       if(!url||this.prepared!==prepared||version!==(this.prepareVersion||0)||selection!==this.selection)return;
+      if(this.automix){this.setMixNote('Analisando o ritmo da próxima transição…');Promise.all([this.rhythmFor(this.track,this.audio.src),this.rhythmFor(track,url)]).then(([outgoing,incoming])=>{if(this.prepared!==prepared)return;prepared.plan=rhythmPlan(outgoing?.end,incoming?.start);this.setMixNote(prepared.plan?`Batidas estimadas: ${Math.round(outgoing.end.bpm)} → ${Math.round(incoming.start.bpm)} BPM`:'Batidas indisponíveis ou diferentes: será usado o fade comum.');});}
       this.standby.src=url;this.standby.preload='auto';applyEditorPlayback(this.standby,{volume:0,rate:this.rate});this.standby.load();prepared.ready=true;
     }).catch(()=>{if(this.prepared===prepared)this.prepared=null;});
   }
   async transitionNext(fade){
     const prepared=this.prepared,incoming=this.standby,outgoing=this.audio,selection=this.selection;
     if(!prepared?.ready||incoming.readyState<2||this.transitioning)return;
-    this.transitioning=true;cancelAnimationFrame(this.suspenseFrame);incoming.volume=fade?0:(this.volume??.35)*(this.suspense?.24:1);
+    this.transitioning=true;cancelAnimationFrame(this.suspenseFrame);if(fade&&prepared.plan)incoming.playbackRate=Math.max(.5,Math.min(2,(this.rate||.85)*prepared.plan.rateFactor));incoming.volume=fade?0:(this.volume??.35)*(this.suspense?.24:1);
     try{await incoming.play();}catch{this.transitioning=false;if(outgoing.ended){this.played=prepared.next.played;this.select(prepared.next.index,true).catch(()=>{});}return;}
     if(selection!==this.selection||!this.editing||!this.wantsPlay||prepared!==this.prepared){incoming.pause();this.transitioning=false;return;}
     this.played=prepared.next.played;this.history.push(this.index);if(this.history.length>50)this.history.shift();this.index=prepared.next.index;this.selection++;this.loadedSelection=this.selection;
@@ -88,7 +113,7 @@ export class EditorMusic {
     try{localStorage.setItem('sl-editor-music-active',prepared.track.id);}catch{}this.paint();
     if(!fade){outgoing.pause();this.transitioning=false;return;}
     this.fadeOut=outgoing;const begin=performance.now(),length=Math.max(300,Math.min(3000,(outgoing.duration-outgoing.currentTime)*1000/(outgoing.playbackRate||1)));
-    const tick=now=>{if(!this.fadeOut)return;const t=Math.min(1,(now-begin)/length),target=(this.volume??.35)*(this.suspense?.24:1);incoming.volume=Math.max(0,Math.min(1,target*Math.sin(t*Math.PI/2)));outgoing.volume=Math.max(0,Math.min(1,target*Math.cos(t*Math.PI/2)));if(t<1)this.mixFrame=requestAnimationFrame(tick);else{outgoing.pause();this.fadeOut=null;this.transitioning=false;}};
+    const tick=now=>{if(!this.fadeOut)return;const t=Math.min(1,(now-begin)/length),target=(this.volume??.35)*(this.suspense?.24:1);if(prepared.plan)incoming.playbackRate=Math.max(.5,Math.min(2,(this.rate||.85)*(1+(prepared.plan.rateFactor-1)*(1-t))));incoming.volume=Math.max(0,Math.min(1,target*Math.sin(t*Math.PI/2)));outgoing.volume=Math.max(0,Math.min(1,target*Math.cos(t*Math.PI/2)));if(t<1)this.mixFrame=requestAnimationFrame(tick);else{outgoing.pause();this.fadeOut=null;this.transitioning=false;}};
     this.mixFrame=requestAnimationFrame(tick);
   }
 
@@ -140,6 +165,7 @@ export class EditorMusic {
         <button type="button" data-music-action="automix" aria-label="Transição suave" aria-pressed="${this.automix}" ${t.kind==='spotify'?'disabled':''}><span>Transição suave <strong>${this.automix?'ligada':'desligada'}</strong></span></button>
         <button type="button" data-music-action="repeat" ${t.kind==='spotify'?'disabled':''} aria-label="${this.repeat==='one'?'Repetição: música':this.repeat==='all'?'Repetição: playlist':'Repetição: desligada'}">${musicIcon('repeat')}<span>Repetir <strong>${this.repeat==='one'?'música':this.repeat==='all'?'playlist':'desligado'}</strong></span></button>
       </div>
+      ${t.kind!=='spotify'?`<p class="mp3-provider-note">Transição suave tenta alinhar batidas e ritmo de áudios acessíveis. Se não conseguir analisar, usa uma transição comum. Spotify não participa. <span data-music-mix-note role="status">${esc(this.mixNote||'')}</span></p>`:''}
       ${t.kind==='spotify'?'<p class="mp3-provider-note">O Spotify controla sua própria reprodução; transição suave e pré-carregamento são para as músicas do site e arquivos enviados.</p>':''}
       <div class="mp3-controls">
         <label class="mp3-vol" title="Volume">
@@ -199,7 +225,7 @@ export class EditorMusic {
     if(t.kind==='spotify'){this.paint();const controller=await this.openSpotify(t,selection);if(selection===this.selection&&play&&this.spotifyShouldPlay&&this.editing&&this.track===t){this.startSpotify(controller,selection);}return;}
     const url=t.assetId?await getPageImage(t.assetId):t.url;if(this.track!==t||selection!==this.selection||!this.editing)return;
     if(this.audio.src!==url||this.audio.error){this.audio.src=url;this.audio.load();}else this.audio.currentTime=0;this.loadedSelection=selection;
-    applyEditorPlayback(this.audio,{volume:(this.volume??.35)*(this.suspense?.24:1),rate:this.rate||.85});this.paint();
+    applyEditorPlayback(this.audio,{volume:(this.volume??.35)*(this.suspense?.24:1),rate:this.rate||.85});if(this.automix)this.rhythmFor(t,url);this.paint();
     if(this.wantsPlay&&this.editing)await this.playFile(selection);
   }
   persist(){try{localStorage.setItem('sl-editor-music',JSON.stringify(this.custom));localStorage.setItem('sl-editor-music-covers',JSON.stringify(this.covers||{}));}catch{throw Error('Não foi possível guardar a playlist neste navegador.');}}
@@ -289,7 +315,7 @@ export class EditorMusic {
   }
   async action(name,button){
         if(name==='open'){this.open=!this.open;if(this.open&&this.custom.some(t=>t.kind==='spotify'))loadSpotify().catch(()=>{});this.paint();return;}
-    if(name==='automix'){this.automix=!this.automix;if(!this.automix&&this.fadeOut)this.clearTransition();try{localStorage.setItem('sl-music-automix',String(this.automix));}catch{}this.paint();return;}
+    if(name==='automix'){this.automix=!this.automix;this.clearTransition();if(this.automix&&this.track.kind!=='spotify'){this.rhythmFor(this.track,this.audio.src);this.prepareNext();}try{localStorage.setItem('sl-music-automix',String(this.automix));}catch{}this.paint();return;}
     if(name==='shuffle'){this.clearTransition();this.shuffle=!this.shuffle;this.queue=[];this.played=[];try{localStorage.setItem('sl-music-shuffle',String(this.shuffle));}catch{}this.paint();return;}
     if(name==='repeat'){this.clearTransition();this.repeat=({off:'all',all:'one',one:'off'})[this.repeat]||'all';this.played=[];try{localStorage.setItem('sl-music-repeat',this.repeat);}catch{}this.paint();return;}
     if(name==='spotify-form'){
