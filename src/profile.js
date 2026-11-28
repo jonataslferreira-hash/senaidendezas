@@ -22,6 +22,7 @@ export class ProfileSettings {
     const autoSave = readAutoSavePreference(this.account.user);
     document.documentElement.dataset.uiStyle=validStyle(m.ui_style);
     document.documentElement.dataset.theme = theme;
+    try { localStorage.setItem('sl-active-profile-theme', this.account.user ? theme : 'violet'); } catch { /* a preferência visual segue válida nesta página */ }
     document.documentElement.dataset.motion = this.account.user ? (m.reduced_motion ? 'reduced' : 'normal') : localMotion();
     document.documentElement.dataset.autoSave = autoSave ? 'on' : 'off';
     if (typeof m.auto_save === 'boolean') writeAutoSavePreference(m.auto_save);

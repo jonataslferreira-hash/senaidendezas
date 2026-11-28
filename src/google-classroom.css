@@ -54,3 +54,27 @@ html[data-appearance=dark] .gclass-dialog{background:#182720;color:#e9f7ed}html[
 @media(max-width:480px){.gclass-account{align-items:flex-start;flex-wrap:wrap}.gclass-identity{flex:1 1 190px}.gclass-identity small{white-space:nowrap}.gclass-account button{margin-left:54px}}
 @media(prefers-reduced-motion:reduce){.gclass-dialog[open],.gclass-create,.gclass-manage,.gclass-grades{animation:none}}
 @media(min-width:701px){.gclass-head{padding:17px 28px}.gclass-connected{margin-top:14px;gap:12px}.gclass-create,.gclass-manage,.gclass-grades{padding:16px}.gclass-dialog label{margin:8px 0}.gclass-dialog :is(input,select,textarea){padding:9px}.gclass-dialog textarea{min-height:60px}}
+/* Marca Classroom com seus próprios tons; a interface acompanha a cor do perfil. */
+html[data-theme] .gclass-dialog{background:var(--ui-base);color:var(--ui-ink);border:1px solid var(--ui-line)}
+html[data-theme] .gclass-head{background:linear-gradient(115deg,var(--ui-tint),var(--ui-soft));border-color:var(--ui-line)}
+html[data-theme] .gclass-head .gclass-brand{display:flex;align-items:center;gap:13px;flex:1;min-width:0;margin:0;font-size:clamp(19px,2vw,23px);font-weight:650;letter-spacing:-.035em;color:var(--ui-ink)}
+.gclass-brand img{display:block;width:49px;height:43px;object-fit:contain;flex:none}
+html[data-theme] .gclass-dialog :is(.gclass-intro,.gclass-create,.gclass-manage,.gclass-grades){background:var(--ui-panel);border-color:var(--ui-line);color:var(--ui-ink)}
+html[data-theme] .gclass-dialog :is(h2,h3,label,strong){color:var(--ui-ink)}
+html[data-theme] .gclass-dialog :is(p,small){color:var(--ui-muted)}
+html[data-theme] .gclass-dialog :is(input,select,textarea){background:var(--ui-panel);border-color:var(--ui-line);color:var(--ui-ink)}
+html[data-theme] .gclass-dialog :is(.gclass-account,.gclass-share){background:var(--ui-tint);border-color:var(--ui-line);color:var(--ui-ink)}
+html[data-theme] .gclass-dialog :is(.gclass-account button,.gclass-share a,.gclass-attachments a){color:var(--ui-ink)}
+html[data-theme] .gclass-dialog .gclass-identity :is(small,strong){color:var(--ui-ink)}
+html[data-theme] .gclass-dialog .gclass-avatar{background:var(--ui-accent);color:var(--ui-accent-ink)}
+html[data-theme] .gclass-dialog .gclass-primary{background:var(--ui-accent);color:var(--ui-accent-ink)}
+html[data-theme] .gclass-dialog .gclass-primary:hover{filter:brightness(1.08)}
+html[data-theme] .gclass-dialog :is(.gclass-head button,.gclass-delete){color:var(--ui-ink);border-color:var(--ui-line)}
+html[data-theme] .gclass-dialog :is(.gclass-error,.gclass-message){background:var(--ui-soft);color:var(--ui-ink)!important}
+html[data-theme] .gclass-dialog :is(input,select,textarea):focus{outline-color:var(--ui-accent)}
+html[data-theme] .gclass-attachments{border-color:var(--ui-line)}
+html[data-theme] .gclass-head .gclass-brand span{color:inherit;font:inherit;letter-spacing:inherit}
+html[data-theme] .gclass-dialog :focus-visible{outline-color:var(--ui-accent)}
+.gclass-brand--wide img{width:auto;max-width:min(220px,55vw);height:45px}
+html[data-theme] .gclass-head .gclass-brand--wide span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html[data-theme] .gclass-dialog .gclass-notice{padding:10px 12px;border:1px solid var(--ui-line);border-radius:9px;background:var(--ui-soft);color:var(--ui-ink)}
