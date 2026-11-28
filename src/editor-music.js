@@ -17,7 +17,7 @@ let spotifyApi;
 function loadSpotify(){return spotifyApi ||= new Promise((resolve,reject)=>{window.onSpotifyIframeApiReady=resolve;const script=document.createElement('script');script.src='https://open.spotify.com/embed/iframe-api/v1';script.onerror=()=>{spotifyApi=null;reject(Error('Não foi possível abrir o Spotify.'));};document.head.append(script);});}
 export class EditorMusic {
   constructor(studio){
-    this.studio=studio;this.audio=new Audio();this.audio.hidden=true;this.audio.dataset.editorSoundtrack='';document.body.append(this.audio);this.audio.preload='metadata';this.rate=.85;applyEditorPlayback(this.audio,{volume:.35,rate:.85});this.standby=new Audio();this.standby.preload='auto';this.standby.hidden=true;this.standby.dataset.editorPreload='';document.body.append(this.standby);this.rhythmCache=new Map();this.automix=false;try{this.automix=localStorage.getItem('sl-music-automix')==='true';}catch{}this.index=0;this.editing=false;this.playing=false;this.wantsPlay=false;this.open=false;this.spotifyFormOpen=false;this.position=0;this.duration=NaN;this.message='';this.selection=0;this.spotifyGeneration=0;
+    this.studio=studio;this.audio=new Audio();this.audio.hidden=true;this.audio.dataset.editorSoundtrack='';document.body.append(this.audio);this.audio.preload='metadata';this.rate=.85;this.volume=.35;applyEditorPlayback(this.audio,{volume:this.volume,rate:.85});this.standby=new Audio();this.standby.preload='auto';this.standby.hidden=true;this.standby.dataset.editorPreload='';document.body.append(this.standby);this.rhythmCache=new Map();this.automix=false;try{this.automix=localStorage.getItem('sl-music-automix')==='true';}catch{}this.index=0;this.editing=false;this.playing=false;this.wantsPlay=false;this.open=false;this.spotifyFormOpen=false;this.position=0;this.duration=NaN;this.message='';this.selection=0;this.spotifyGeneration=0;
     try{const items=JSON.parse(localStorage.getItem('sl-editor-music')||'[]');this.custom=Array.isArray(items)?items.filter(t=>t&&typeof t.id==='string'&&(t.assetId||spotifyItem(t.url))).slice(0,25):[];}catch{this.custom=[];}
     this.shuffle=true;this.repeat='all';try{const shuffle=localStorage.getItem('sl-music-shuffle'),repeat=localStorage.getItem('sl-music-repeat');if(shuffle==='true'||shuffle==='false')this.shuffle=shuffle==='true';if(['off','all','one'].includes(repeat))this.repeat=repeat;}catch{}this.queue=[];this.history=[];this.played=[];
     this.index=this.shuffle?this.randomAudioIndex():0;
@@ -36,7 +36,9 @@ export class EditorMusic {
     });
     root.addEventListener('input',e=>{
       if(!e.target.matches('[data-music-volume]'))return;
-      this.volume=this.audio.volume=Math.max(0,Math.min(1,Number(e.target.value)));
+      const previous=this.volume;this.volume=Math.max(0,Math.min(1,Number(e.target.value)));
+      if(this.fadeOut&&previous>0){this.audio.volume=Math.min(1,this.audio.volume*this.volume/previous);this.fadeOut.volume=Math.min(1,this.fadeOut.volume*this.volume/previous);}
+      else this.audio.volume=this.volume*(this.suspense?.24:1);
       e.target.style.setProperty('--music-volume',Math.round(this.volume*100)+'%');
       const output=root.querySelector('[data-music-volume-value]');
       if(output)output.textContent=Math.round(this.volume*100)+'%';
@@ -48,7 +50,7 @@ export class EditorMusic {
     player.addEventListener('timeupdate',()=>{
       if(!active())return;this.position=player.currentTime;if(Number.isFinite(player.duration)&&player.duration>0)this.duration=player.duration;this.updateProgress();
       const remaining=player.duration-player.currentTime;
-      if(this.editing&&this.wantsPlay&&remaining>0&&remaining<=(this.automix?60:20)){this.prepareNext();if(this.automix&&remaining<=4)this.scheduleTransition();}
+      if(this.editing&&this.wantsPlay&&remaining>0&&remaining<=(this.automix?60:20)){this.prepareNext();if(this.automix&&remaining/(player.playbackRate||1)<=4)this.scheduleTransition();}
     });
     const duration=()=>{if(!active())return;if(Number.isFinite(player.duration)&&player.duration>0)this.duration=player.duration;this.updateProgress();};
     for(const type of ['loadedmetadata','durationchange','canplay'])player.addEventListener(type,duration);
@@ -63,14 +65,10 @@ export class EditorMusic {
     player.addEventListener('error',()=>{if(!active()||this.track.kind==='spotify'||!player.error)return;this.playing=false;this.wantsPlay=false;this.loadedSelection=null;this.message='Não foi possível carregar esta música externa. Confira a conexão, tente novamente ou envie um arquivo.';this.paint();});
   }
   clearTransition(){
-    this.setMixNote('');this.prepareVersion=(this.prepareVersion||0)+1;this.prepared=null;this.transitioning=false;clearTimeout(this.transitionTimer);this.transitionTimer=null;cancelAnimationFrame(this.mixFrame);
+    this.prepareVersion=(this.prepareVersion||0)+1;this.prepared=null;this.transitioning=false;clearTimeout(this.transitionTimer);this.transitionTimer=null;cancelAnimationFrame(this.mixFrame);
     if(this.fadeOut){this.fadeOut.pause();this.fadeOut.volume=0;this.fadeOut=null;}
     if(this.standby){this.standby.pause();this.standby.removeAttribute('src');this.standby.load();}
     if(this.audio){this.audio.volume=(this.volume??.35)*(this.suspense?.24:1);this.audio.playbackRate=this.rate||.85;}
-  }
-  setMixNote(note){
-    this.mixNote=note;
-    const label=this.studio.root.querySelector('[data-music-mix-note]');if(label)label.textContent=note;
   }
   rhythmFor(track,url){
     if(!this.automix||track.kind==='spotify'||!url)return Promise.resolve(null);
@@ -97,7 +95,7 @@ export class EditorMusic {
     const version=this.prepareVersion||0,selection=this.selection,prepared=this.prepared={next,track,ready:false};
     Promise.resolve(track.assetId?getPageImage(track.assetId):track.url).then(url=>{
       if(!url||this.prepared!==prepared||version!==(this.prepareVersion||0)||selection!==this.selection)return;
-      if(this.automix){this.setMixNote('Analisando o ritmo da próxima transição…');Promise.all([this.rhythmFor(this.track,this.audio.src),this.rhythmFor(track,url)]).then(([outgoing,incoming])=>{if(this.prepared!==prepared)return;prepared.plan=rhythmPlan(outgoing?.end,incoming?.start);this.setMixNote(prepared.plan?`Batidas estimadas: ${Math.round(outgoing.end.bpm)} → ${Math.round(incoming.start.bpm)} BPM`:'Batidas indisponíveis ou diferentes: será usado o fade comum.');});}
+      if(this.automix){Promise.all([this.rhythmFor(this.track,this.audio.src),this.rhythmFor(track,url)]).then(([outgoing,incoming])=>{if(this.prepared!==prepared)return;prepared.plan=rhythmPlan(outgoing?.end,incoming?.start);});}
       this.standby.src=url;this.standby.preload='auto';applyEditorPlayback(this.standby,{volume:0,rate:this.rate});this.standby.load();prepared.ready=true;
     }).catch(()=>{if(this.prepared===prepared)this.prepared=null;});
   }
@@ -112,7 +110,7 @@ export class EditorMusic {
     this.prepared=null;this.position=incoming.currentTime;this.duration=Number.isFinite(incoming.duration)?incoming.duration:Number(prepared.track.duration)||NaN;this.playing=true;
     try{localStorage.setItem('sl-editor-music-active',prepared.track.id);}catch{}this.paint();
     if(!fade){outgoing.pause();this.transitioning=false;return;}
-    this.fadeOut=outgoing;const begin=performance.now(),length=Math.max(300,Math.min(3000,(outgoing.duration-outgoing.currentTime)*1000/(outgoing.playbackRate||1)));
+    this.fadeOut=outgoing;const begin=performance.now(),length=Math.max(300,Math.min(4000,(outgoing.duration-outgoing.currentTime)*1000/(outgoing.playbackRate||1)));
     const tick=now=>{if(!this.fadeOut)return;const t=Math.min(1,(now-begin)/length),target=(this.volume??.35)*(this.suspense?.24:1);if(prepared.plan)incoming.playbackRate=Math.max(.5,Math.min(2,(this.rate||.85)*(1+(prepared.plan.rateFactor-1)*(1-t))));incoming.volume=Math.max(0,Math.min(1,target*Math.sin(t*Math.PI/2)));outgoing.volume=Math.max(0,Math.min(1,target*Math.cos(t*Math.PI/2)));if(t<1)this.mixFrame=requestAnimationFrame(tick);else{outgoing.pause();this.fadeOut=null;this.transitioning=false;}};
     this.mixFrame=requestAnimationFrame(tick);
   }
@@ -135,7 +133,7 @@ export class EditorMusic {
     return choices[Math.floor(Math.random()*choices.length)]??0;
   }
   headerMarkup(){return `<div data-editor-music>${this.markup()}</div>`;}
-  markup(){const t=this.track,vol=Math.round(this.audio.volume*100);return `<div class="editor-music" data-playing="${this.playing}" style="--record-color:${esc(t.color||'#a59acb')}"><button type="button" class="music-cover-button" data-music-action="open" aria-label="Abrir músicas do editor"><span class="music-record"></span><img src="${esc(musicCover(t))}" alt="Capa de ${esc(t.title)}"></button><button type="button" class="music-info" data-music-action="open"><strong>${esc(t.title)}</strong><span>${esc(t.artist||'')} <small data-music-time>${time(this.position)} / ${time(this.duration)}</small></span>${this.message?`<small class="music-header-status" role="status">${esc(this.message)}</small>`:''}</button><div class="music-controls"><button type="button" data-music-action="previous" aria-label="Música anterior">${musicIcon('previous')}</button><button type="button" data-music-action="toggle" data-music-play aria-label="${this.playing?'Pausar música':'Tocar música'}">${musicIcon(this.playing?'pause':'play')}</button><button type="button" data-music-action="next" aria-label="Próxima música">${musicIcon('next')}</button></div>${this.open?`<section class="music-panel music-panel-v3" popover="manual" aria-label="Músicas do editor">
+  markup(){const t=this.track,vol=Math.round(this.volume*100);return `<div class="editor-music" data-playing="${this.playing}" style="--record-color:${esc(t.color||'#a59acb')}"><button type="button" class="music-cover-button" data-music-action="open" aria-label="Abrir músicas do editor"><span class="music-record"></span><img src="${esc(musicCover(t))}" alt="Capa de ${esc(t.title)}"></button><button type="button" class="music-info" data-music-action="open"><strong>${esc(t.title)}</strong><span>${esc(t.artist||'')} <small data-music-time>${time(this.position)} / ${time(this.duration)}</small></span>${this.message?`<small class="music-header-status" role="status">${esc(this.message)}</small>`:''}</button><div class="music-controls"><button type="button" data-music-action="previous" aria-label="Música anterior">${musicIcon('previous')}</button><button type="button" data-music-action="toggle" data-music-play aria-label="${this.playing?'Pausar música':'Tocar música'}">${musicIcon(this.playing?'pause':'play')}</button><button type="button" data-music-action="next" aria-label="Próxima música">${musicIcon('next')}</button></div>${this.open?`<section class="music-panel music-panel-v3" popover="manual" aria-label="Músicas do editor">
       <header class="mp3-head">
         <strong>Músicas do editor</strong>
         <button type="button" class="mp3-close" data-music-action="open" aria-label="Fechar músicas">×</button>
@@ -165,12 +163,11 @@ export class EditorMusic {
         <button type="button" data-music-action="automix" aria-label="Transição suave" aria-pressed="${this.automix}" ${t.kind==='spotify'?'disabled':''}><span>Transição suave <strong>${this.automix?'ligada':'desligada'}</strong></span></button>
         <button type="button" data-music-action="repeat" ${t.kind==='spotify'?'disabled':''} aria-label="${this.repeat==='one'?'Repetição: música':this.repeat==='all'?'Repetição: playlist':'Repetição: desligada'}">${musicIcon('repeat')}<span>Repetir <strong>${this.repeat==='one'?'música':this.repeat==='all'?'playlist':'desligado'}</strong></span></button>
       </div>
-      ${t.kind!=='spotify'?`<p class="mp3-provider-note">Transição suave tenta alinhar batidas e ritmo de áudios acessíveis. Se não conseguir analisar, usa uma transição comum. Spotify não participa. <span data-music-mix-note role="status">${esc(this.mixNote||'')}</span></p>`:''}
       ${t.kind==='spotify'?'<p class="mp3-provider-note">O Spotify controla sua própria reprodução; transição suave e pré-carregamento são para as músicas do site e arquivos enviados.</p>':''}
       <div class="mp3-controls">
         <label class="mp3-vol" title="Volume">
           ${studioIcon('volume')}
-          <input aria-label="Volume" type="range" min="0" max="1" step=".01" value="${this.audio.volume}" style="--music-volume:${vol}%" data-music-volume ${t.kind==='spotify'?'disabled':''}>
+          <input aria-label="Volume" type="range" min="0" max="1" step=".01" value="${this.volume}" style="--music-volume:${vol}%" data-music-volume ${t.kind==='spotify'?'disabled':''}>
           <output data-music-volume-value>${vol}%</output>
         </label>
         <label class="mp3-speed" title="Velocidade">

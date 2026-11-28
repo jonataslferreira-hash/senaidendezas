@@ -87,3 +87,25 @@ html[data-appearance=dark] #app .lesson-chat .chat-message[data-sender-style=gla
 #app .editor-shell .slide-setting-panel :is(input,select,textarea){min-width:0;max-width:100%}
 #app .editor-shell .audio-editor-v2 .audio-source-actions{gap:8px}
 #app .editor-shell .audio-editor-v2 .audio-format-hint{line-height:1.5}
+/* Os painéis precisam prevalecer sobre estilos genéricos do inspector. */
+html[data-theme][data-ui-style] #app .editor-shell .designer-inspector .slide-setting-panel{display:grid;gap:12px;padding:14px;width:100%;box-sizing:border-box;border:1px solid var(--ui-line);border-radius:14px;background:var(--ui-soft);color:var(--ui-ink)}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel[data-setting-tab=background]>label{display:grid;gap:7px;margin:0;min-width:0;color:var(--ui-ink);font-size:12px;font-weight:700;line-height:1.35}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel[data-setting-tab=background]>label :is(select,input[type=color]){display:block;width:100%;min-width:0;min-height:38px;margin:0;padding:6px 9px;border:1px solid var(--ui-line);border-radius:9px;background:var(--ui-panel);color:var(--ui-ink);font:inherit;box-sizing:border-box}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel[data-setting-tab=background] input[type=color]{padding:4px;height:40px;cursor:pointer}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel[data-setting-tab=background] input[type=range]{width:100%;margin:0;accent-color:var(--ui-accent)}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-animations{display:grid;gap:10px;min-width:0}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-section{display:grid;gap:8px;padding:12px;min-width:0;background:var(--ui-panel);border:1px solid var(--ui-line);border-radius:10px}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-head strong{font-size:12px;line-height:1.35;flex:1 1 auto}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-head small{flex:1 1 100%;font-size:11px;line-height:1.4;color:var(--ui-muted)}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-empty{margin:0;line-height:1.5}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-editor-v2{display:grid;gap:11px;margin:0;padding:0;border:0;background:transparent!important}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-editor-v2 .audio-source-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-editor-v2 .audio-source-btn{display:flex;align-items:center;justify-content:center;min-width:0;min-height:40px;margin:0;padding:6px;font-size:11.5px;line-height:1.2;white-space:nowrap}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-editor-v2 .audio-source-btn>span{display:inline;white-space:nowrap;font-size:inherit;line-height:inherit;color:inherit}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-format-hint{font-size:10.5px;line-height:1.5;color:var(--ui-muted)}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 6px}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-head small{grid-column:1/-1}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-empty{padding:0}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-editor-v2 .audio-source-btn{font-size:11px!important;letter-spacing:normal}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-source-btn input[type=file]{box-sizing:border-box;border:0;padding:0;margin:0}
