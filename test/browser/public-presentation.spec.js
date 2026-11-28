@@ -34,11 +34,10 @@ test('dono cria link público sem notas, recupera o link ao reabrir e pode desat
   await page.route('https://qkpgiwjsqtocvjmqinii.supabase.co/**',route=>route.fulfill({json:route.request().url().endsWith('/user')?user:[]}));
   let registry=null;
   await page.route('https://qkpgiwjsqtocvjmqinii.supabase.co/rest/v1/presentation_links**',route=>{const req=route.request();if(req.method()==='POST'){registry=req.postDataJSON();return route.fulfill({status:201,body:''});}if(req.method()==='DELETE'){registry=null;return route.fulfill({status:204,body:''});}if(req.method()==='PATCH'){Object.assign(registry,req.postDataJSON());return route.fulfill({status:204,body:''});}return route.fulfill({json:registry?[registry]:[]});});
-  let snapshot,removed=false,writes=0,failSync=false;
+  let snapshot,removed=false,writes=0;
   await page.route('https://storage-lab-files.lagujf.workers.dev/presentations**',async route=>{
     expect(route.request().headers().authorization).toContain('Bearer ');
     if(route.request().method()==='DELETE'){removed=true;return route.fulfill({json:{ok:true}});}
-    if(route.request().method()==='PUT'&&failSync)return route.fulfill({status:500,json:{error:'failed'}});
     snapshot=await unpackLesson(new Blob([route.request().postDataBuffer()]));if(route.request().method()==='PUT')writes++;return route.fulfill({status:201,json:{token}});
   });
   await page.goto('/');await createProject(page);await page.locator('.designer-stage-wrap').click({position:{x:5,y:5}});
@@ -48,8 +47,7 @@ test('dono cria link público sem notas, recupera o link ao reabrir e pode desat
   await expect(page.locator('.publish-dialog')).not.toContainText('Aponte a câmera');expect(snapshot.allowCopy).toBe(false);expect(snapshot.lesson.slides[0].note).toBe('');expect(snapshot.lesson.slides[0].kind).toBe('canvas');
   await page.getByRole('button',{name:'Fechar compartilhamento',exact:true}).click();await page.locator('.designer-notes > summary').click();await page.locator('[data-slide-field=prompt]').fill('Texto atualizado no mesmo link');await page.getByRole('button',{name:'Salvar neste dispositivo',exact:true}).first().click();await expect.poll(()=>writes).toBeGreaterThan(0);expect(snapshot.lesson.slides[0].prompt).toBe('Texto atualizado no mesmo link');expect(snapshot.lesson.slides[0].note).toBe('');expect(registry.token).toBe(token);const manualWrites=writes;await page.evaluate(()=>localStorage.setItem('sl-auto-save','1'));await page.locator('.designer-notes > summary').click();await page.locator('[data-slide-field=prompt]').fill('Mudança salva automaticamente');await expect.poll(()=>writes).toBeGreaterThan(manualWrites);expect(snapshot.lesson.slides[0].prompt).toBe('Mudança salva automaticamente');expect(registry.token).toBe(token);await page.evaluate(()=>{for(const key of Object.keys(localStorage))if(key.startsWith('sl-public-presentation:'))localStorage.removeItem(key);});await page.locator('.editor-sharing > summary').click();await page.getByRole('button',{name:'Compartilhar',exact:true}).click();
   await expect(page.locator('.publish-direct-link')).toBeVisible();
-  const previousWrites=writes;await page.getByRole('button',{name:'Atualizar link agora'}).click();await expect.poll(()=>writes).toBeGreaterThan(previousWrites);await expect(page.locator('.publish-message')).toContainText('Link atualizado');
-  failSync=true;await page.getByRole('button',{name:'Atualizar link agora'}).click();await expect(page.locator('.publish-message')).toContainText('Não foi possível atualizar o link');
+  await expect(page.getByRole('button',{name:'Atualizar link agora'})).toHaveCount(0);await expect(page.locator('.publish-dialog')).not.toContainText('Ao salvar, a atualização do link depende da conexão e do servidor.');
   await page.getByRole('button',{name:'Desativar link',exact:true}).click();await expect.poll(()=>removed).toBe(true);await expect.poll(()=>registry).toBeNull();
 });
 

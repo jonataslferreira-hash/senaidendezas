@@ -59,7 +59,7 @@ async function simulationGif(node){
 }
 function cleanSimulation(node){
  for(const child of node.children)if(child.tagName.toLowerCase()!=='svg')child.style.display='none';
- node.style.cssText+=';padding:0;gap:0;border:0;border-radius:0;background:transparent;overflow:hidden';
+ node.style.cssText+=';padding:6%;gap:0;border:0;border-radius:12px;background:#172434!important;color:#f2f7fb!important;opacity:1!important;overflow:hidden';
  const svg=node.querySelector(':scope > svg');if(svg)svg.style.cssText+=';width:100%;height:100%;min-height:0;flex:1 1 auto';
 }
 const loadImage=src=>new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=()=>reject(Error('Uma imagem não abriu para exportar. Envie a imagem como arquivo no editor.'));image.src=src;});

@@ -35,3 +35,10 @@ test('reutiliza acesso do Drive para publicar link e pede nova permissão só pa
  await page.evaluate(async()=>{const {googleClassroom:g}=await import('/src/google-classroom.js');g.open({title:'Link',link:'https://example.com/'});});d=page.locator('.gclass-dialog');await expect(d).toContainText('Conta Google autorizada');expect(await page.evaluate(()=>window.authCount)).toBe(1);
  await page.evaluate(async()=>{const {googleClassroom:g}=await import('/src/google-classroom.js');g.open({title:'Notas',quiz:{players:[],total:1}});});d=page.locator('.gclass-dialog');await expect(d.getByRole('button',{name:'Conectar Google'})).toBeVisible();
 });
+
+test('mostra nome e foto da conta Google autorizada e não perde o formulário',async({page})=>{
+ await mockAccounts(page);await page.addInitScript(()=>{window.google={accounts:{oauth2:{hasGrantedAllScopes:()=>true,initTokenClient:o=>({requestAccessToken:()=>o.callback({access_token:'real-token',expires_in:3600,scope:o.scope})})}}};});
+ await page.route('https://openidconnect.googleapis.com/v1/userinfo',async r=>{await new Promise(resolve=>setTimeout(resolve,600));await r.fulfill({json:{name:'Professora Maria',picture:'https://lh3.googleusercontent.com/a/example'}});});
+ await page.route('https://classroom.googleapis.com/**',r=>r.fulfill({json:{courses:[{id:'c1',name:'Turma'}],courseWork:[]}}));
+ await page.goto('/');await page.evaluate(async()=>{const {googleClassroom}=await import('/src/google-classroom.js');googleClassroom.open({title:'Aula',link:'https://example.com/'});});const d=page.locator('.gclass-dialog');await d.getByRole('button',{name:'Conectar Google'}).click();await expect(d.locator('[data-gclass-course] option')).toHaveCount(2);await d.locator('[data-gclass-course]').selectOption('c1');await d.locator('[data-gclass-title]').fill('Texto não pode sumir');await expect(d.locator('.gclass-identity')).toContainText('Professora Maria');await expect(d.locator('.gclass-identity img')).toHaveAttribute('src','https://lh3.googleusercontent.com/a/example');await expect(d.locator('[data-gclass-title]')).toHaveValue('Texto não pode sumir');
+});
