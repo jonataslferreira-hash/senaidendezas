@@ -11,3 +11,5 @@ dist/
 .wrangler/
 
 iniciar.bat
+
+.codex-pptx-test/
