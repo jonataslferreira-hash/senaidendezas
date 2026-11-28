@@ -244,7 +244,7 @@ studioReady = true;
 queueMicrotask(render);
 const roomClassroomIdentity=new RoomClassroomIdentity({getAccount:()=>studio.account,getClassroom:()=>classroom,openAccount:()=>{if(!app.querySelector('[data-account-dialog]'))app.insertAdjacentHTML('beforeend','<div data-account-dialog></div>');studio.account.returnRoomCode=state?.code||'';studio.account.returnToActiveRoom=true;studio.account.show(studio.account.user?'account':'login');}});
 const tour = new SiteTour(studio);
-document.addEventListener('start-tour', () => tour.start());
+document.addEventListener('start-tour', () => {if(!state&&studio.view==='library')tour.start();else toast('Abra a biblioteca para iniciar o tour.');});
 // Só a PRIMEIRA visita deste navegador recebe o tour sozinho. Antes o critério
 // era apenas "o tour já foi concluído?": quem entrava, saía sem terminar e
 // voltava depois via a Kuro aparecer do nada de novo. Agora o marcador de
@@ -252,7 +252,7 @@ document.addEventListener('start-tour', () => tour.start());
 // o tour continua disponível em "Rever tour", no painel da conta).
 const firstVisit = noteFirstVisit();
 queueMicrotask(() => {
-  if (!firstVisit || !shouldOfferTour() || state || studio.view !== 'library') return;
+  if (!firstVisit || !shouldOfferTour() || state || studio.view !== 'library' || params.has('p') || params.has('presentation') || params.has('s') || params.has('invite') || params.has('collab')) return;
   // O tour é só para quem chegou agora de verdade: quem já tem conta (ativa
   // ou lembrada neste navegador) não recebe a oferta — e nunca recebe.
   const account = studio.account;

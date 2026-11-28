@@ -45,6 +45,7 @@ import { createTemplateStore } from './template-store.js';
 import { archiveImportedPages, fillAssetImages, hydrateLesson, removePageAssets } from './assets.js';
 const assetImage = (slide, cls = '') => `<img class="${cls}" ${slide.image ? `src="${esc(slide.image)}"` : `data-asset-id="${esc(slide.assetId)}"`} alt="${esc(slide.imageAlt || slide.title)}">`;
 import { HardwareViewer } from './models.js';
+import { ModelThumbnails } from './model-thumbnail.js';
 import { BUILTIN_MODELS, modelOptionsMarkup, modelShortName } from './model-catalog.js';
 import { SlideDesigner } from './slide-designer.js';
 import { importModelFiles } from './model-files.js';
@@ -87,6 +88,7 @@ export class Studio {
     this.flashcards = new Flashcards(this);
     this.sharing = new PresentationSharing(this);
     this.miniModels = new CanvasModels();
+    this.modelThumbnails = new ModelThumbnails();
     this.editorMusic = new EditorMusic(this);
     try{this.cloudLinks=JSON.parse(localStorage.getItem('sl-cloud-links')||'{}');}catch{this.cloudLinks={};}
     this.bindIconHints();
@@ -700,7 +702,7 @@ export class Studio {
   slideThumbnail(item) {
     const slide=presentationSlide(item);
     const content=item.kind==='document'?assetImage(item):canvasMarkup(slide,{interactive:false}).replace(/<button\b[\s\S]*?<\/button>/gi,'');
-    return `<div class="slide-thumbnail" style="aspect-ratio:${slide.pageWidth&&slide.pageHeight?slide.pageWidth/slide.pageHeight:16/9}" inert aria-hidden="true">${content}</div>`;
+    return `<div class="slide-thumbnail" data-thumbnail-slide="${esc(item.id)}" style="aspect-ratio:${slide.pageWidth&&slide.pageHeight?slide.pageWidth/slide.pageHeight:16/9}" inert aria-hidden="true">${content}</div>`;
   }
   mobileSlidePreviews() {
     return `<div class="mobile-slide-previews" aria-label="Páginas do slide">${this.visibleItems().map(({item,index},position) =>
@@ -989,6 +991,7 @@ export class Studio {
     }
     if (this.view === 'editor' && this.tab === 'slides') this.designer.afterRender(); else if (!stageCache()?.node) this.designer.models.mount(null, null); // palco em cache: modelos 3D ficam vivos para reanexo
     this.mountMiniPreview();
+    if(this.view==='editor')this.modelThumbnails.mount(this.root,this.draft?.slides);
     this.stages.afterRender();
     this.designer.simulations.mountStatic(this.root);
     const slot = this.root.querySelector('.native-model-preview');

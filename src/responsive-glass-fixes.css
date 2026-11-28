@@ -50,3 +50,14 @@ html[data-appearance=dark] #app .lesson-chat .chat-message[data-sender-style=gla
 }
 
 .mini-canvas-preview{width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;pointer-events:none}
+.slide-thumbnail .canvas-model-slot .model-thumbnail-image{display:block;width:100%;height:100%;object-fit:contain}
+
+/* Identificação e ferramentas têm faixas próprias; a barra não sobrepõe o estado de salvamento. */
+@media (min-width:901px) {
+ html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools){display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:8px 12px;box-sizing:border-box}
+ html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools)>.item-identity{position:static;transform:none;grid-column:1;grid-row:1;justify-self:start;min-width:0}
+ html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools)>.item-tools{grid-column:1;grid-row:2;justify-self:stretch;width:100%;max-width:100%;min-width:0;margin:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+ html[data-theme][data-ui-style] #app .editor-shell .item-tools .designer-toolbar{width:max-content;min-width:100%;flex-wrap:nowrap;justify-content:safe center}
+ html[data-theme][data-ui-style] #app .editor-shell .item-tools .designer-toolbar>*{flex:none;white-space:nowrap}
+}
+.publish-direct-link{display:block;max-width:100%;overflow-wrap:anywhere;word-break:break-word}

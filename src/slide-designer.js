@@ -98,7 +98,7 @@ export class SlideDesigner {
         if(!option||option.contains(event.relatedTarget))return;
         this.clearStylePreview();
         this.styleTimer=setTimeout(()=>{
-          if(option.isConnected&&option.closest(':popover-open'))this.previewStyle(option);
+          if(option.isConnected&&(option.closest(':popover-open')||option.closest('.slide-style-inline')))this.previewStyle(option);
         },1000);
       });
       root.addEventListener(leave,event=>{
@@ -270,7 +270,7 @@ export class SlideDesigner {
     if(!option||!this.studio.groups.canEdit)return;
     const {styleKind,styleValue}=option.dataset;
     this.clearStylePreview();
-    if(!option.closest('.slide-style-menu').querySelector('[data-style-all]:checked')){
+    if(!option.closest('.slide-style-menu,.slide-style-inline').querySelector('[data-style-all]:checked')){
       this.mutate(slide=>this.applyStyle(slide,styleKind,styleValue));
       return;
     }
