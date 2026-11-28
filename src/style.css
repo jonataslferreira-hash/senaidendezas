@@ -8,11 +8,7 @@
 
 
 #app .studio-shell .studio-legal-footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:22px;margin:38px 0 0;padding:25px 0 30px;border-top:1px solid var(--ui-line,#ffffff22);font-size:12px;letter-spacing:0;color:var(--ui-ink,#eee)}
-#app .studio-shell .studio-legal-brand{display:flex;align-items:center;gap:10px;min-width:0}
-#app .studio-shell .studio-legal-brand img{width:38px;height:38px;border-radius:11px;flex:none}
-#app .studio-shell .studio-legal-brand strong{display:block;font-size:20px;font-weight:750;letter-spacing:-1px;line-height:1.1}
-#app .studio-shell .studio-legal-brand strong span{font-weight:400;color:var(--ui-accent,#b99ad9)}
-#app .studio-shell .studio-legal-brand small{display:block;margin-top:5px;font-size:11px;color:var(--ui-muted,#c6b7ce);line-height:1.4}
+#app .studio-shell .studio-legal-tagline{margin:0;font-size:12px;line-height:1.4;color:var(--ui-muted,#c6b7ce)}
 #app .studio-shell .studio-legal-footer nav{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
 #app .studio-shell .studio-legal-footer nav a{display:inline-flex;align-items:center;min-height:38px;padding:8px 11px;border-radius:9px;color:var(--ui-ink,#eee);opacity:1;text-decoration:none;font-weight:600;transition:background .2s,color .2s}
 #app .studio-shell .studio-legal-footer nav a:hover{background:var(--ui-soft,#ffffff15);color:var(--ui-accent,#c4a0ec)}
