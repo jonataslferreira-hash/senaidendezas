@@ -43,10 +43,10 @@ test('dono cria link público sem notas, recupera o link ao reabrir e pode desat
   await page.goto('/');await createProject(page);await page.locator('.editor-more:not(.editor-download):not(.editor-sharing) > summary').click();await page.getByRole('button',{name:'Opções do slide',exact:true}).click();
   await page.getByText('Roteiro do apresentador',{exact:false}).click();await page.getByLabel('Notas só para o professor',{exact:true}).fill('Nota particular que não deve ser publicada.');
   await page.locator('.editor-sharing > summary').click();await page.getByRole('button',{name:'Compartilhar',exact:true}).click();await page.getByRole('button',{name:'Criar link de apresentação',exact:true}).click();
-  await expect(page.locator('#presentation-link')).toHaveValue('https://jonataslferreira-hash.github.io/senaidendezas/?presentation='+token);
+  await expect(page.locator('.publish-direct-link')).toHaveText('https://jonataslferreira-hash.github.io/senaidendezas/?presentation='+token);
   await expect(page.locator('.publish-dialog')).not.toContainText('Aponte a câmera');expect(snapshot.allowCopy).toBe(false);expect(snapshot.lesson.slides[0].note).toBe('');expect(snapshot.lesson.slides[0].kind).toBe('canvas');
   await page.getByRole('button',{name:'Fechar compartilhamento',exact:true}).click();await page.evaluate(()=>{for(const key of Object.keys(localStorage))if(key.startsWith('sl-public-presentation:'))localStorage.removeItem(key);});await page.locator('.editor-sharing > summary').click();await page.getByRole('button',{name:'Compartilhar',exact:true}).click();
-  await expect(page.locator('#presentation-link')).toBeVisible();await page.getByRole('button',{name:'Desativar link',exact:true}).click();await expect.poll(()=>removed).toBe(true);await expect.poll(()=>registry).toBeNull();
+  await expect(page.locator('.publish-direct-link')).toBeVisible();await page.getByRole('button',{name:'Desativar link',exact:true}).click();await expect.poll(()=>removed).toBe(true);await expect.poll(()=>registry).toBeNull();
 });
 
 test('não cria link não revogável se o servidor permanente estiver indisponível',async({page})=>{
@@ -56,7 +56,7 @@ test('não cria link não revogável se o servidor permanente estiver indisponí
   await page.route('https://qkpgiwjsqtocvjmqinii.supabase.co/**',route=>route.fulfill({json:route.request().url().endsWith('/user')?user:[]}));
   await page.route('https://storage-lab-files.lagujf.workers.dev/presentations',route=>route.fulfill({status:404,json:{error:'not_found'}}));
   await page.goto('/');await createProject(page);await page.locator('.editor-sharing > summary').click();await page.getByRole('button',{name:'Compartilhar',exact:true}).click();await page.getByRole('button',{name:'Criar link de apresentação',exact:true}).click();
-  await expect(page.locator('.publish-message')).toContainText('compartilhamento permanente precisa estar ativo');await expect(page.locator('#presentation-link')).toHaveCount(0);
+  await expect(page.locator('.publish-message')).toContainText('compartilhamento permanente precisa estar ativo');await expect(page.locator('.publish-direct-link')).toHaveCount(0);
 });
 test('o dono escolhe permitir salvar cópia ao criar o link',async({page})=>{
  const uid='22222222-2222-4222-8222-222222222222',user={id:uid,email:'owner@example.com',aud:'authenticated',app_metadata:{},user_metadata:{display_name:'Dono'}};
@@ -66,7 +66,7 @@ test('o dono escolhe permitir salvar cópia ao criar o link',async({page})=>{
  let snapshot;await page.route('https://storage-lab-files.lagujf.workers.dev/presentations',async route=>{snapshot=await unpackLesson(new Blob([route.request().postDataBuffer()]));return route.fulfill({status:201,json:{token}});});
  await page.goto('/');await createProject(page);await page.locator('.editor-sharing > summary').click();await page.getByRole('button',{name:'Compartilhar',exact:true}).click();
  await page.locator('[data-publish-copy]').check();await page.getByRole('button',{name:'Criar link de apresentação',exact:true}).click();
- await expect(page.locator('#presentation-link')).toBeVisible();expect(snapshot.allowCopy).toBe(true);await expect(page.locator('.publish-dialog')).toContainText('permite salvar uma cópia');
+ await expect(page.locator('.publish-direct-link')).toBeVisible();expect(snapshot.allowCopy).toBe(true);await expect(page.locator('.publish-dialog')).toContainText('permite salvar uma cópia');
 });
 test('link curto abre a apresentação após o redirecionamento fixo',async({page})=>{
  const lesson=newLesson();lesson.slides[0].title='Apresentação do link curto';lesson.slides=lesson.slides.map(canvasFromSlide);

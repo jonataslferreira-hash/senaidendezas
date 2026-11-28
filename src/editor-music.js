@@ -108,7 +108,6 @@ export class EditorMusic {
           <select aria-label="Velocidade" data-music-rate ${t.kind==='spotify'?'disabled':''}>${[.75,.85,1].map(n=>`<option value="${n}" ${this.audio.playbackRate===n?'selected':''}>${n.toFixed(2).replace('.',',')}×</option>`).join('')}</select>
         </label>
       </div>
-      ${t.kind==='spotify'?'<p class="mp3-hint">No Spotify, repetição, aleatório, volume e avanço da playlist são controlados pelo próprio Spotify.</p>':''}
       <div class="mp3-actions">
         <button type="button" class="mp3-act-btn" data-music-action="spotify-form" aria-expanded="${this.spotifyFormOpen}">${studioIcon('spotify')}<span>Adicionar do Spotify</span></button>
         <label class="mp3-act-btn">${studioIcon('upload')}<span>Enviar música</span><input type="file" accept="${AUDIO_ACCEPT}" data-music-upload hidden></label>
