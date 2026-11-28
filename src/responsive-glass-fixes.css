@@ -61,3 +61,29 @@ html[data-appearance=dark] #app .lesson-chat .chat-message[data-sender-style=gla
  html[data-theme][data-ui-style] #app .editor-shell .item-tools .designer-toolbar>*{flex:none;white-space:nowrap}
 }
 .publish-direct-link{display:block;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+/* A identificação ocupa sua própria coluna, sem reservar uma linha vazia. */
+@media (min-width:901px) {
+ html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools){grid-template-columns:minmax(100px,150px) minmax(0,1fr) minmax(100px,150px);gap:8px;align-items:center;padding:6px 10px}
+ html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools)>.item-identity{grid-column:1;grid-row:1;white-space:nowrap}
+ html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools)>.item-tools{grid-column:2;grid-row:1}
+}
+/* Controles de slide legíveis e com margens consistentes nas quatro abas. */
+#app .editor-shell .slide-setting-panel{padding:12px;box-sizing:border-box;min-width:0}
+#app .editor-shell .slide-settings-tabs{gap:8px;margin-bottom:10px}
+#app .editor-shell .slide-settings-tabs button{min-height:44px;padding:9px 10px}
+#app .editor-shell .inspector-animations{gap:10px}
+#app .editor-shell .inspector-anim-section{padding:11px;min-width:0;box-sizing:border-box}
+#app .editor-shell .inspector-anim-head{align-items:flex-start;flex-wrap:wrap;gap:4px 8px}
+#app .editor-shell .inspector-anim-head strong{overflow-wrap:anywhere}
+#app .editor-shell .inspector-anim-field select,#app .editor-shell .slide-setting-panel select{max-width:100%;box-sizing:border-box}
+#app .editor-shell .audio-editor-v2{min-width:0;box-sizing:border-box}
+#app .publish-file-options{display:grid;gap:12px;padding:16px;margin-top:18px}
+#app .publish-file-options>div{display:flex;flex-wrap:wrap;gap:10px}
+#app .publish-file-options .studio-btn{min-height:40px}
+#app .editor-shell .slide-setting-panel{background:var(--ui-panel);gap:10px}
+#app .editor-shell .inspector-animations{gap:10px}
+#app .editor-shell .inspector-anim-section{background:var(--ui-soft);border-radius:10px}
+#app .editor-shell .inspector-anim-head small{flex-basis:100%;line-height:1.35}
+#app .editor-shell .slide-setting-panel :is(input,select,textarea){min-width:0;max-width:100%}
+#app .editor-shell .audio-editor-v2 .audio-source-actions{gap:8px}
+#app .editor-shell .audio-editor-v2 .audio-format-hint{line-height:1.5}

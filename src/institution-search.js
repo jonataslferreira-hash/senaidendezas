@@ -4,13 +4,41 @@ export const institutionLogo = name => ['senai dendezeiros','servico nacional de
 const logos=new Map();
 export const knownInstitutionId=name=>({'universidade federal da bahia':'Q159102','instituto federal da bahia':'Q4842556'})[fold(name).trim()]||'';
 export const institutionLogoInfo=(name,id)=>institutionLogo(name)||id==='Q2274367'?{url:institutionLogo(name)||senaiLogo,credit:(import.meta.env?.BASE_URL||'./')+'institution-credits.txt'}:logos.get(id||knownInstitutionId(name))||null;
+// Se o Commons permitir CORS, recortamos apenas bordas totalmente transparentes.
+// Sem CORS ou sem imagem, mantemos o arquivo original e os créditos.
+const measuredLogos=new Map();
+export function inspectInstitutionLogo(url){
+ if(typeof Image==='undefined'||typeof document==='undefined')return Promise.resolve(null);
+ if(measuredLogos.has(url))return measuredLogos.get(url);
+ const task=new Promise(resolve=>{
+  const img=new Image(),timer=setTimeout(()=>resolve(null),2500);img.crossOrigin='anonymous';
+  img.onerror=()=>{clearTimeout(timer);resolve(null);};
+  img.onload=()=>{clearTimeout(timer);try{
+   const w=img.naturalWidth,h=img.naturalHeight;if(!w||!h)return resolve(null);
+   const scale=Math.min(1,400/Math.max(w,h)),canvas=document.createElement('canvas');canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(img,0,0,canvas.width,canvas.height);
+   const data=ctx.getImageData(0,0,canvas.width,canvas.height).data;let left=canvas.width,top=canvas.height,right=-1,bottom=-1;
+   for(let y=0;y<canvas.height;y++)for(let x=0;x<canvas.width;x++)if(data[(y*canvas.width+x)*4+3]>8){left=Math.min(left,x);right=Math.max(right,x);top=Math.min(top,y);bottom=Math.max(bottom,y);}
+   if(right<left)return resolve(null);const cw=right-left+1,ch=bottom-top+1;
+   if(cw===canvas.width&&ch===canvas.height)return resolve({url,ratio:cw/ch});
+   const cropped=document.createElement('canvas');cropped.width=cw;cropped.height=ch;cropped.getContext('2d').drawImage(canvas,left,top,cw,ch,0,0,cw,ch);resolve({url:cropped.toDataURL('image/png'),ratio:cw/ch});
+  }catch{resolve(null);}};img.src=url;
+ });measuredLogos.set(url,task);return task;
+}
 export async function fetchInstitutionLogos(ids,fetcher=fetch){
  const wanted=[...new Set(ids.filter(id=>/^Q[1-9][0-9]{0,11}$/.test(id)&&!logos.has(id)))].slice(0,10);if(!wanted.length)return;
  const url=new URL('https://www.wikidata.org/w/api.php');for(const [key,value] of Object.entries({action:'wbgetentities',ids:wanted.join('|'),props:'claims',format:'json',origin:'*'}))url.searchParams.set(key,value);
  const response=await fetcher(url,{signal:AbortSignal.timeout(8000),credentials:'omit'});if(!response.ok)throw Error('Logos indisponíveis');const data=await response.json();
- for(const id of wanted){const claims=data.entities?.[id]?.claims?.P154||[];const ranked=claims.filter(c=>c.rank!=='deprecated').sort((a,b)=>(b.rank==='preferred')-(a.rank==='preferred'));const name=ranked.map(c=>c.mainsnak?.datavalue?.value).find(v=>typeof v==='string'&&v.length<200&&!/[\u0000-\u001f\/?#]/.test(v)&&/\.(?:svg|png|jpe?g|webp)$/i.test(v));
-  if(name)logos.set(id,{url:'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(name)+'?width=200',credit:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(name)});else logos.set(id,null);
- }
+ await Promise.all(wanted.map(async id=>{
+  const claims=data.entities?.[id]?.claims?.P154||[];
+  const ranked=claims.filter(c=>c.rank!=='deprecated').sort((a,b)=>(b.rank==='preferred')-(a.rank==='preferred'));
+  const names=[...new Set(ranked.map(c=>c.mainsnak?.datavalue?.value).filter(v=>typeof v==='string'&&v.length<200&&!/[\u0000-\u001f\/?#]/.test(v)&&/\.(?:svg|png|jpe?g|webp)$/i.test(v)))].slice(0,4);
+  if(!names.length){logos.set(id,null);return;}
+  const urls=names.map(name=>'https://commons.wikimedia.org/wiki/Special:FilePath/'+encodeURIComponent(name)+'?width=400');
+  const inspected=await Promise.all(urls.map(inspectInstitutionLogo));
+  // Prefer a genuine horizontal variant among the same institution's logos.
+  const horizontal=inspected.findIndex(result=>result?.ratio>=1.5);const chosen=horizontal>=0?horizontal:0;
+  logos.set(id,{url:inspected[chosen]?.url||urls[chosen],credit:'https://commons.wikimedia.org/wiki/File:'+encodeURIComponent(names[chosen])});
+ }));
 }
 // As sugestões usam o cadastro público ROR. O texto continua livre, inclusive
 // para instituições que não estejam no cadastro ou quando a rede falhar.

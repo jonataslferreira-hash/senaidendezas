@@ -34,18 +34,18 @@ test('dono cria link público sem notas, recupera o link ao reabrir e pode desat
   await page.route('https://qkpgiwjsqtocvjmqinii.supabase.co/**',route=>route.fulfill({json:route.request().url().endsWith('/user')?user:[]}));
   let registry=null;
   await page.route('https://qkpgiwjsqtocvjmqinii.supabase.co/rest/v1/presentation_links**',route=>{const req=route.request();if(req.method()==='POST'){registry=req.postDataJSON();return route.fulfill({status:201,body:''});}if(req.method()==='DELETE'){registry=null;return route.fulfill({status:204,body:''});}if(req.method()==='PATCH'){Object.assign(registry,req.postDataJSON());return route.fulfill({status:204,body:''});}return route.fulfill({json:registry?[registry]:[]});});
-  let snapshot,removed=false;
+  let snapshot,removed=false,writes=0;
   await page.route('https://storage-lab-files.lagujf.workers.dev/presentations**',async route=>{
     expect(route.request().headers().authorization).toContain('Bearer ');
     if(route.request().method()==='DELETE'){removed=true;return route.fulfill({json:{ok:true}});}
-    snapshot=await unpackLesson(new Blob([route.request().postDataBuffer()]));return route.fulfill({status:201,json:{token}});
+    snapshot=await unpackLesson(new Blob([route.request().postDataBuffer()]));if(route.request().method()==='PUT')writes++;return route.fulfill({status:201,json:{token}});
   });
-  await page.goto('/');await createProject(page);await page.locator('.editor-more:not(.editor-download):not(.editor-sharing) > summary').click();await page.getByRole('button',{name:'Opções do slide',exact:true}).click();
-  await page.getByText('Roteiro do apresentador',{exact:false}).click();await page.getByLabel('Notas só para o professor',{exact:true}).fill('Nota particular que não deve ser publicada.');
+  await page.goto('/');await createProject(page);await page.locator('.designer-stage-wrap').click({position:{x:5,y:5}});
+  await page.locator('.designer-notes > summary').click();await page.locator('[data-slide-field=note]').fill('Nota particular que não deve ser publicada.');
   await page.locator('.editor-sharing > summary').click();await page.getByRole('button',{name:'Compartilhar',exact:true}).click();await page.getByRole('button',{name:'Criar link de apresentação',exact:true}).click();
   await expect(page.locator('.publish-direct-link')).toHaveText('https://jonataslferreira-hash.github.io/senaidendezas/?presentation='+token);
   await expect(page.locator('.publish-dialog')).not.toContainText('Aponte a câmera');expect(snapshot.allowCopy).toBe(false);expect(snapshot.lesson.slides[0].note).toBe('');expect(snapshot.lesson.slides[0].kind).toBe('canvas');
-  await page.getByRole('button',{name:'Fechar compartilhamento',exact:true}).click();await page.evaluate(()=>{for(const key of Object.keys(localStorage))if(key.startsWith('sl-public-presentation:'))localStorage.removeItem(key);});await page.locator('.editor-sharing > summary').click();await page.getByRole('button',{name:'Compartilhar',exact:true}).click();
+  await page.getByRole('button',{name:'Fechar compartilhamento',exact:true}).click();await page.locator('.designer-notes > summary').click();await page.locator('[data-slide-field=prompt]').fill('Texto atualizado no mesmo link');await page.getByRole('button',{name:'Salvar neste dispositivo',exact:true}).first().click();await expect.poll(()=>writes).toBeGreaterThan(0);expect(snapshot.lesson.slides[0].prompt).toBe('Texto atualizado no mesmo link');expect(snapshot.lesson.slides[0].note).toBe('');expect(registry.token).toBe(token);await page.evaluate(()=>{for(const key of Object.keys(localStorage))if(key.startsWith('sl-public-presentation:'))localStorage.removeItem(key);});await page.locator('.editor-sharing > summary').click();await page.getByRole('button',{name:'Compartilhar',exact:true}).click();
   await expect(page.locator('.publish-direct-link')).toBeVisible();await page.getByRole('button',{name:'Desativar link',exact:true}).click();await expect.poll(()=>removed).toBe(true);await expect.poll(()=>registry).toBeNull();
 });
 

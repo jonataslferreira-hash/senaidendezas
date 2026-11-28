@@ -44,3 +44,16 @@ test('Spotify atrasado não toca após trocar de faixa ou sair do editor',async(
  await page.locator(`[data-music-action=select][data-track="${editorTracks.length}"]`).click();await expect.poll(()=>page.evaluate(()=>window.spotifyJobs.length)).toBe(3);
  await page.getByRole('button',{name:'Voltar',exact:true}).click();await page.evaluate(()=>window.spotifyJobs[2].finish());expect(await page.evaluate(()=>window.spotifyJobs[2].plays)).toBe(0);expect(await page.evaluate(()=>window.spotifyJobs[2].destroyed)).toBe(true);await expect(page.locator('.spotify-editor-player')).toHaveCount(0);
 });
+
+test('pré-carrega próxima faixa e faz transição suave com duas fontes de áudio',async({page})=>{
+ const wav=Buffer.alloc(44+320000);wav.write('RIFF');wav.writeUInt32LE(wav.length-8,4);wav.write('WAVEfmt ',8);wav.writeUInt32LE(16,16);wav.writeUInt16LE(1,20);wav.writeUInt16LE(1,22);wav.writeUInt32LE(8000,24);wav.writeUInt32LE(16000,28);wav.writeUInt16LE(2,32);wav.writeUInt16LE(16,34);wav.write('data',36);wav.writeUInt32LE(320000,40);
+ await page.route('https://**.vgmtreasurechest.com/**',route=>route.fulfill({contentType:'audio/wav',body:wav}));
+ await page.addInitScript(()=>{localStorage.setItem('sl-tour','done');localStorage.setItem('sl-music-shuffle','false');localStorage.setItem('sl-music-automix','true');});
+ await page.goto('/');await createProject(page);await page.getByRole('button',{name:'Abrir músicas do editor'}).click();await expect(page.getByRole('button',{name:'Transição suave'})).toHaveAttribute('aria-pressed','true');
+ await expect(page.locator('audio[data-editor-soundtrack]')).toHaveJSProperty('paused',false);await page.locator('audio[data-editor-soundtrack]').evaluate(e=>{e.currentTime=4;e.dispatchEvent(new Event('timeupdate'));});
+ await expect.poll(()=>page.locator('audio[data-editor-preload]').evaluate(e=>e.readyState)).toBeGreaterThanOrEqual(2);
+ await page.locator('audio[data-editor-soundtrack]').evaluate(e=>{Object.defineProperty(e,'currentTime',{configurable:true,value:17.4});Object.defineProperty(e,'duration',{configurable:true,value:20});e.dispatchEvent(new Event('timeupdate'));});
+ await expect(page.locator('.music-info strong')).toHaveText(editorTracks[1].title);await expect.poll(()=>page.evaluate(()=>[...document.querySelectorAll('audio[data-editor-soundtrack],audio[data-editor-preload]')].filter(a=>!a.paused).length)).toBe(2);
+ await expect.poll(()=>page.locator('audio[data-editor-preload]').evaluate(e=>e.paused),{timeout:7000}).toBe(true);
+ await page.getByRole('button',{name:'Transição suave'}).click();await expect(page.getByRole('button',{name:'Transição suave'})).toHaveAttribute('aria-pressed','false');
+});

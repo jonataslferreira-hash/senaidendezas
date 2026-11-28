@@ -35,3 +35,7 @@ test('instituição herda a logo da entidade mãe comprovada pelo ROR',async({pa
  await page.route('https://commons.wikimedia.org/wiki/Special:FilePath/**',route=>route.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aL8AAAAASUVORK5CYII=','base64')}));
  await profile(page);await page.getByRole('combobox',{name:/Escola ou instituição/}).fill('Filho Exemplo');const option=page.getByRole('option',{name:/Instituto Filho Exemplo/});await expect(option.locator('img')).toBeVisible();await option.locator('strong').click();await page.getByRole('button',{name:'Salvar perfil'}).click();expect(users[0].user_metadata.school_wikidata).toBe('Q987654322');await expect(page.locator('.profile-school-logo')).toBeVisible();
 });
+
+test('recorta só a borda transparente da logo sem mudar sua proporção',async({page})=>{
+ await page.goto('/');const result=await page.evaluate(async()=>{const {inspectInstitutionLogo}=await import('/src/institution-search.js');const c=document.createElement('canvas');c.width=200;c.height=100;const x=c.getContext('2d');x.fillStyle='#c00';x.fillRect(40,40,120,20);const info=await inspectInstitutionLogo(c.toDataURL());const image=new Image();image.src=info.url;await image.decode();return {ratio:info.ratio,width:image.naturalWidth,height:image.naturalHeight};});expect(result).toEqual({ratio:6,width:120,height:20});
+});
