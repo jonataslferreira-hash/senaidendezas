@@ -50,3 +50,8 @@ test('atividade pode anexar arquivo e link interativo juntos',async()=>{
  await api.create('curso',{title:'Aula',description:'',fileId:'file-id',link:'https://is.gd/h4bAV2#p=K7M2QD'});
  assert.deepEqual(body.materials,[{driveFile:{driveFile:{id:'file-id'},shareMode:'VIEW'}},{link:{url:'https://is.gd/h4bAV2#p=K7M2QD'}}]);
 });
+test('atualiza arquivo anexado no mesmo Drive ID apenas se formato e permissão conferirem',async()=>{
+ const calls=[];const api=new ClassroomApi('token',async(url,opt)=>{calls.push({url,opt});return Response.json(url.includes('upload/drive')?{id:'f1'}:{id:'f1',mimeType:'application/pdf',capabilities:{canEdit:true}});});
+ await api.replaceFile('f1',{blob:new Blob(['PDF atualizado'],{type:'application/pdf'})});assert.equal(calls[1].opt.method,'PATCH');assert.match(calls[1].url,/files\/f1\?uploadType=media/);assert.equal(await calls[1].opt.body.text(),'PDF atualizado');
+ await assert.rejects(api.replaceFile('f1',{blob:new Blob(['x'],{type:'application/vnd.openxmlformats-officedocument.presentationml.presentation'})}),/mesmo formato/);
+});

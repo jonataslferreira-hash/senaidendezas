@@ -1757,6 +1757,16 @@ async function writePublicPresentation(request, env, user, headers) {
       const code = await createCode(env, token, user.id).catch(() => "");
       return json({ token, code }, 201);
     }
+    if (request.method === "PUT" && match) {
+      const length = Number(request.headers.get("Content-Length")), type = request.headers.get("Content-Type");
+      if (!Number.isSafeInteger(length) || length < 1 || length > 50 * 1024 * 1024) return json({ error: "invalid_size" }, 413);
+      if (!["application/json", "application/gzip"].includes(type)) return json({ error: "invalid_type" }, 415);
+      const key2 = "presentations/" + match[1].toLowerCase(), object = await env.FILES.head(key2);
+      if (!object) return json({ error: "not_found" }, 404);
+      if (object.customMetadata?.owner !== user.id) return json({ error: "forbidden" }, 403);
+      const updated = await env.FILES.put(key2, request.body, { onlyIf: { etagMatches: object.etag }, httpMetadata: { contentType: "application/json" }, customMetadata: { owner: user.id, format: type === "application/gzip" ? "gzip" : "raw" } });
+      return updated ? json({ ok: true }) : json({ error: "conflict" }, 409);
+    }
     if (request.method === "POST" && codeFor) {
       const token = codeFor[1].toLowerCase(), object = await env.FILES.head("presentations/" + token);
       if (!object) return json({ error: "not_found" }, 404);

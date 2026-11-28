@@ -35,3 +35,8 @@ html[data-appearance=dark] .gclass-dialog :is(.gclass-head button,.gclass-delete
 html[data-appearance=dark] .gclass-dialog :is(.gclass-error,.gclass-message){background:#37453b;color:#e6eee9!important}
 .gclass-dialog{width:min(900px,calc(100vw - 28px));max-height:calc(100dvh - 32px);overflow:auto}
 @media(min-width:760px){.gclass-connected{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 22px;align-items:start}.gclass-account,.gclass-connected>label:first-of-type,.gclass-connected>p{grid-column:1/-1}.gclass-create,.gclass-manage,.gclass-grades{margin-top:12px;padding-top:12px}}
+.gclass-attachments{display:grid;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid #dadce0}
+.gclass-attachments label,.gclass-attachments p{margin:0}
+.gclass-attachments a{color:#188038;overflow-wrap:anywhere}
+html[data-appearance=dark] .gclass-attachments{border-color:#586a5f}
+html[data-appearance=dark] .gclass-attachments a{color:#b7e9c4}
