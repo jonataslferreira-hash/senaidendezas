@@ -143,6 +143,7 @@ export class LessonLibrary {
     this.storage = storage;
     this.warning = '';
     const raw = storage.getItem(LIBRARY_KEY);
+    this.storageSnapshot = raw;
     if (raw === null) {
       this.lessons = [demoLesson()];
       this.persist(this.lessons);
@@ -159,10 +160,11 @@ export class LessonLibrary {
   }
   persist(next) {
     if (this.warning) throw Error(this.warning);
-    try { this.storage.setItem(LIBRARY_KEY, JSON.stringify(next)); }
+    try { const raw=JSON.stringify(next);this.storage.setItem(LIBRARY_KEY, raw);this.storageSnapshot=raw; }
     catch { throw Error('O navegador não conseguiu salvar. Exporte sua aula em JSON para guardar uma cópia; tente reduzir as imagens ou liberar espaço.'); }
     this.lessons = next;
   }
+  isCurrent() { try { return this.storage.getItem(LIBRARY_KEY) === this.storageSnapshot; } catch { return false; } }
   save(lesson) {
     const validated = compactLesson(validateLesson({ ...lesson, updatedAt: Date.now() }, { draft: true }));
     const next = this.lessons.filter(l => l.id !== validated.id);
