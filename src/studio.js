@@ -118,7 +118,7 @@ export class Studio {
       onError: error => callbacks.toast(error.message || 'Não foi possível carregar o modelo.')
     });
     root.addEventListener('before-account-change',event=>{event.detail.tasks.push((async()=>{
-      if(this.groups.live)await this.groups.live.persist();else if(this.draft&&this.dirty){this.library.save(validateLesson(this.draft,{draft:true}));this.dirty=false;}
+      if(this.groups.live)await this.groups.live.persist();else if(this.draft&&this.dirty){if(!this.library.isCurrent())throw Error('A biblioteca mudou em outra aba. Baixe suas alterações em JSON antes de recarregar a página.');this.library.save(validateLesson(this.draft,{draft:true}));this.dirty=false;}
     })());});
     wireQuizEditor(root,this,callbacks);
     root.addEventListener('toggle',e=>{if(e.target.matches('.game-settings')&&e.target.isConnected)this.gameSettingsOpen=e.target.open;},true);
@@ -278,8 +278,8 @@ export class Studio {
     ]);
     return this.groups.documents.filter(row=>!listedIds.has(this.groups.lessonIds.get(row.id)));
   }
-  libraryCount(){const used=new Set(this.library.lessons.map(l=>this.cloudFor(l)?.path).filter(Boolean));return this.library.lessons.length+this.cloudItems.filter(c=>!used.has(c.path)).length+this.unmatchedShared().length;}
-  libraryCards(){const used=new Set(),cards=this.library.lessons.map((lesson,index)=>{const cloud=this.cloudFor(lesson);if(cloud)used.add(cloud.path);return this.lessonCard(lesson,index);});this.cloudItems.forEach((item,index)=>{if(!used.has(item.path))cards.push(this.cloudCard(item,index));});for(const row of this.unmatchedShared()){
+  libraryCount(){return this.library.lessons.length+this.cloudItems.length+this.unmatchedShared().length;}
+  libraryCards(){const cards=this.library.lessons.map((lesson,index)=>this.lessonCard(lesson,index));this.cloudItems.forEach((item,index)=>cards.push(this.cloudCard(item,index)));for(const row of this.unmatchedShared()){
     const lesson=this.groups.sharedLessons.get(row.id)?.lesson,cover=lesson?.thumbnail;
     cards.push(`<article class="lesson-card shared-lesson-card"><div class="lesson-card-art ideas-art">${cover?`<img class="lesson-cover-image" decoding="async" src="${esc(cover)}" alt="">`:lesson?.slides?.length?`<div class="slide-cover-mini" inert aria-hidden="true">${canvasMarkup(presentationSlide(lesson.slides[0]),{interactive:false})}</div>`:`<div class="shared-card-symbol">${studioIcon('collaborate')}</div>`}${this.coverStorageIcon(true,true,false)}</div><div class="lesson-card-content"><h3>${esc(lesson?.title||row.title||'Aula compartilhada')}</h3><p>${esc(lesson?.description||'Aula da equipe')}</p><div class="lesson-card-meta"><span>${lesson?.slides?.length||0} slides</span><span class="storage-state cloud">Compartilhada</span></div><div class="lesson-card-primary"><button type="button" class="studio-btn card-edit" data-group-action="open" data-doc="${esc(row.id)}">Editar aula ↗</button><button type="button" class="studio-btn card-present" data-group-action="present" data-doc="${esc(row.id)}">▷ Apresentar</button></div></div></article>`);
   }return cards.join('');}
@@ -341,18 +341,12 @@ export class Studio {
   }
   storageBadge(lesson){
     if(this.groups.isShared(lesson.id))return '<span class="storage-state cloud">Compartilhada</span>';
-    const cloud=this.cloudFor(lesson);
-    if(!this.cloudLoaded&&this.account.user)return '<span class="storage-state">Consultando nuvem…</span>';
-    if(!cloud)return '<span class="storage-state device">▣ Neste dispositivo</span>';
-    if(this.cloudCacheOnly)return '<span class="storage-state" title="A lista em nuvem ainda não foi confirmada.">Neste dispositivo · nuvem não verificada</span>';
-    const savedAt=this.cloudLinks[this.account.user?.id]?.[lesson.id]?.savedAt||new Date(cloud.updatedAt).getTime();
-    const localChanges=lesson.updatedAt>savedAt;
-    return `<span class="storage-state cloud ${localChanges?'local-dirty':''}" title="${localChanges?'Há edições neste dispositivo que ainda não chegaram à nuvem.':'Cópia disponível na nuvem.'}">${localChanges?'Alterações locais':'Na nuvem'}</span>`;
+    return '<span class="storage-state device">▣ Neste dispositivo</span>';
   }
   cloudMarkup(){if(!this.account.user)return '';const status=this.cloudMessage||(this.cloudRefreshing||!this.cloudLoaded?(this.cloudCacheOnly?'Exibindo lista salva neste aparelho; atualizando na nuvem…':'Consultando aulas na nuvem…'):(this.cloudCacheOnly?'Mostrando a lista salva neste aparelho; ela pode estar desatualizada.':''));return `<p class="cloud-status" role="status">${esc(/^\d+ aulas? nesta conta\.$|^Nenhuma aula salva na nuvem ainda\.$/.test(status)?'':status)}</p>`;}
   refreshCloudPanel(){const slot=this.root.querySelector('[data-cloud-library]');if(slot)slot.innerHTML=this.cloudMarkup();const grid=this.root.querySelector('[data-library-grid]');const count=this.root.querySelector('[data-library-count]');if(count)count.textContent=this.libraryCount();const refresh=this.root.querySelector('[data-studio-action=cloud-refresh]');if(refresh){refresh.hidden=!this.account.user;refresh.disabled=this.cloudBusy||this.cloudRefreshing;refresh.setAttribute('aria-busy',String(this.cloudBusy||this.cloudRefreshing));}if(grid){const create=grid.querySelector('.create-import-card')?.outerHTML||'';grid.innerHTML=this.libraryCards()+create;fillAssetImages(grid);this.watchCloudCovers();}}
   hasCloudCopy(lesson=this.draft) {
-    return Boolean(lesson && (this.cloudLinks[this.account.user?.id]?.[lesson.id]||this.cloudFor(lesson)));
+    return Boolean(lesson && lesson.id===this.draft?.id && this.cloudSession?.uid===this.account.user?.id);
   }
   async saveLocalEditor() {
     if(!this.groups.live){this.save();return;}
@@ -427,8 +421,8 @@ export class Studio {
   }
   needsSave() {
     if(this.dirty)return true;
-    const link=this.cloudLinks[this.account.user?.id]?.[this.draft?.id];
-    return Boolean(link&&this.draft.updatedAt>link.savedAt);
+    const session=this.cloudSession;
+    return Boolean(session&&session.uid===this.account.user?.id&&this.draft.updatedAt>session.savedAt);
   }
   paintSaveButton() {
     if (this.autoSaveEnabled()) return;
@@ -488,11 +482,13 @@ export class Studio {
       if (action === 'cloud-save') {
         await this.saveLocalEditor();
         if(!current())return;
-        const lesson = validateLesson(await hydrateLesson(this.draft, true), { draft: true });
+        const localLesson = validateLesson(await hydrateLesson(this.draft, true), { draft: true });
+        const session=this.cloudSession?.uid===uid?this.cloudSession:null;
+        const lesson = session ? {...localLesson,id:session.remoteId} : localLesson;
         if(!current())return;
         const fingerprint = await cloudFingerprint(lesson);
         let existingCloud = this.cloudFor(lesson);
-        const link = this.cloudLinks[uid]?.[lesson.id];
+        const link = session ? {path:session.path,fingerprint:session.fingerprint} : this.cloudLinks[uid]?.[lesson.id];
         // Mesmo sem metadados locais, verifique se outra máquina já criou o arquivo.
         if(!existingCloud && !link){
           const items=await listCloudLessons(this.account.client);
@@ -505,7 +501,7 @@ export class Studio {
           const remoteFingerprint = await cloudFingerprint(remote);
           if (!current()) return;
           if (remoteFingerprint !== fingerprint && remoteFingerprint !== link?.fingerprint) {
-            throw Error('A versão na nuvem mudou ou ainda não foi comparada. Suas alterações estão salvas neste dispositivo. Volte à biblioteca e abra a aula para escolher qual versão usar.');
+            throw Error('A aula na nuvem mudou desde que foi aberta. Suas alterações foram guardadas neste dispositivo; abra novamente o cartão da nuvem para ver a versão atual.');
           }
         }
         if(!silent)this.callbacks.toast('Salvando aula neste dispositivo e na nuvem…');
@@ -513,7 +509,7 @@ export class Studio {
         const cover=await thumbnailFor(lesson).catch(()=>'');
         if(!current())return;
         const stored = await saveCloudLesson(this.account.client, lesson, cover);
-        if(!current())return;this.linkCloud(lesson.id,stored.path,fingerprint);clearCloudListCache(uid);if(this.cloudLoaded)this.cloudCacheOnly=true;
+        if(!current())return;if(session){session.path=stored.path;session.fingerprint=fingerprint;session.savedAt=Date.now();}else this.linkCloud(lesson.id,stored.path,fingerprint);clearCloudListCache(uid);if(this.cloudLoaded)this.cloudCacheOnly=true;
         try{const items=await listCloudLessons(this.account.client);if(!current())return;this.cloudItems=items;this.cloudLoaded=true;this.cloudCacheOnly=false;writeCloudListCache(uid,items);this.cloudMessage=items.length?`${items.length} ${items.length===1?'aula':'aulas'} nesta conta.`:'Aula enviada. Atualize os arquivos para conferir a lista.';}catch{if(!current())return;this.cloudLoaded=true;this.cloudMessage='A aula foi salva, mas a lista não pôde ser atualizada. Clique em Atualizar arquivos.';}
         if(!silent)this.callbacks.toast(stored.coverSynced===false?'Aula salva neste dispositivo e na nuvem. A capa da lista aguarda a atualização do Worker.':stored.compressed ? 'Aula salva neste dispositivo e na nuvem. Compressão economizou ' + Math.round((1 - stored.bytes / stored.originalBytes) * 100) + '%.' : 'Aula salva neste dispositivo e na nuvem.');
       } else if (action === 'cloud-delete') {
@@ -538,46 +534,17 @@ export class Studio {
           return;
         }
         if(!current())return;
-        // Não sobrescrever alterações feitas em outra aba enquanto a aula era baixada.
-        if(!this.library.isCurrent?.())throw Error('A biblioteca mudou em outra aba. Recarregue esta página antes de abrir a aula da nuvem.');
-        const linkedId=Object.entries(this.cloudLinks[uid]||{}).find(([,v])=>v.path===item.path)?.[0];
+        // Cada cartão abre apenas sua própria origem. A nuvem nunca substitui
+        // uma aula da biblioteca local, mesmo quando os IDs antigos coincidem.
         const cloudId=item.path.startsWith('r2:')?item.path.slice(3):parsed.id;
-        const existing=this.library.lessons.find(lesson=>lesson.id===(linkedId||cloudId));
+        if(action==='cloud-present'){await this.launch(parsed,false,false);return;}
+        if(action==='cloud-cover'){await this.openCoverDialog(parsed,{path:item.path,uid});return;}
         const fingerprint=await cloudFingerprint(parsed);
-        if(existing && action==='cloud-cover'){this.openCoverDialog(existing);return;}
-        if(existing){
-          const localFingerprint=await cloudFingerprint(await hydrateLesson(existing,true));
-          if(!current())return;
-          if(!this.library.isCurrent?.())throw Error('A biblioteca mudou em outra aba. Recarregue esta página antes de abrir a aula da nuvem.');
-          if(localFingerprint===fingerprint){
-            this.linkCloud(existing.id,item.path,fingerprint);
-            if(action==='cloud-present')await this.launch(existing,false,false);else this.open(existing.id);
-            return;
-          }
-          const link=this.cloudLinks[uid]?.[existing.id];
-          if(options.choice!=='cloud' && link?.fingerprint===fingerprint){
-            if(action==='cloud-present')await this.launch(existing,false,false);else this.open(existing.id);
-            return;
-          }
-          if(options.choice!=='cloud' && !(link?.fingerprint===localFingerprint && link?.fingerprint!==fingerprint)){
-            this.dialog={type:'cloud-conflict',uid,path:item.path,id:existing.id,action};
-            return;
-          }
-        }
-        const archived = await archiveImportedPages(parsed);
+        const archived=await archiveImportedPages(parsed);
         if(!current()){await removePageAssets(archived.ids).catch(()=>{});return;}
-        if(!this.library.isCurrent?.()){await removePageAssets(archived.ids).catch(()=>{});throw Error('A biblioteca mudou em outra aba. Recarregue esta página antes de abrir a aula da nuvem.');}
-        const concurrent=this.library.lessons.find(lesson=>lesson.id===(linkedId||cloudId));
-        if(concurrent && !existing){await removePageAssets(archived.ids).catch(()=>{});throw Error('Uma cópia local apareceu durante o download. Tente abrir novamente.');}
-        let saved;
-        try {
-          if(existing && options.choice==='cloud') saved=this.library.replaceWithBackup({...archived.lesson,id:existing.id});
-          else saved=this.library.save({...archived.lesson,id:linkedId||cloudId});
-          this.linkCloud(saved.id,item.path,fingerprint);
-          if(existing && options.choice==='cloud')this.callbacks.toast('Versão da nuvem aberta. A versão deste dispositivo foi guardada como cópia.');
-        }
-        catch (error) { await removePageAssets(archived.ids).catch(() => {}); throw error; }
-        if(action==='cloud-present')await this.launch(saved,false,false);else if(action==='cloud-cover')this.openCoverDialog(saved);else this.open(saved.id);
+        const working={...archived.lesson,id:createUuid()};
+        this.open(working.id,true,working);
+        this.cloudSession={uid,path:item.path,remoteId:cloudId,fingerprint,savedAt:Date.now()};
       }
     } catch (error) { if(current()){this.cloudLoaded=true;this.cloudMessage=error.message||'Não foi possível consultar as aulas. Clique em Atualizar arquivos para tentar novamente.';if(!silent)this.callbacks.toast(this.cloudMessage);else if(action==='cloud-save')throw error;} }
     finally {
@@ -594,6 +561,7 @@ export class Studio {
           this.callbacks.render();
         }
         if (pendingAuto && this.autoSaveEnabled()) this.scheduleAutoSave(450);
+        if(action==='cloud-cover')this.refreshCloud(true);
       }
     }
   }
@@ -722,7 +690,7 @@ export class Studio {
   }
   lessonCard(l, index = 0) {
     const model=l.id==='hdd-ssd-demo';
-    const cloud = this.cloudFor(l);
+    const cloud = null;
     const questionTotal = totalQuestionCount(l);
     const firstSlide=l.slides[0];
     const firstSlideImage=firstSlide&&(firstSlide.image||firstSlide.assetId?firstSlide:firstSlide.elements?.find(e=>e.type==='image'&&(e.image||e.assetId)));
@@ -831,13 +799,13 @@ export class Studio {
     return `<div class="mini-slide"><span>${esc(s.tag || 'SUA AULA')}</span><h3>${esc(s.title || 'Título do slide')}</h3>${media}${s.kind === 'model' ? `<div class="mini-model">◇<small>${s.model === 'custom' ? esc(s.customModel?.name || 'Envie seu modelo') : esc(modelShortName(s.model))}</small></div>` : ''}<p>${esc(s.intro)}</p><ul>${s.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>${s.prompt ? `<blockquote>${esc(s.prompt)}</blockquote>` : ''}</div>`;
   }
   // O diálogo novo (busca, link, colar) vive em cover-picker.js; aqui só salvamos o resultado.
-  async openCoverDialog(lesson) {
+  async openCoverDialog(lesson, cloud = null) {
     if(!lesson)return;
     try{
       const {pickLessonCover}=await import('./cover-picker.js');
       const thumbnail=await pickLessonCover({current:lesson.thumbnail||'',query:lesson.title||'',toast:this.callbacks.toast});
       if(thumbnail===null)return;
-      this.dialog={type:'cover',id:lesson.id,form:{thumbnail}};
+      this.dialog={type:'cover',id:lesson.id,cloud,form:{thumbnail}};
       await this.action('confirm-cover',{dataset:{}});
       this.callbacks.toast(thumbnail?'Capa atualizada.':'Capa removida.');
     }catch(error){this.dialog=null;this.callbacks.toast(error.message||'Não foi possível trocar a capa.');}
@@ -891,10 +859,6 @@ export class Studio {
     }
     if(this.dialog.type==='leave'){
       return `<div class="modal-backdrop"><section class="studio-dialog leave-dialog" role="alertdialog" aria-modal="true" aria-labelledby="studio-dialog-title"><h2 id="studio-dialog-title">Sair sem salvar?</h2><p>Esta aula tem alterações que ainda não foram salvas. Quer mesmo sair?</p><div>${button('cancel-dialog','Continuar editando','quiet')}${button('leave-discard','Sair sem salvar','danger')}${button('leave-save','Salvar e sair','accent')}</div></section></div>`;
-    }
-    if(this.dialog.type==='cloud-conflict'){
-      if(this.dialog.uid!==this.account.user?.id)return '';
-      return `<div class="modal-backdrop"><section class="studio-dialog" role="dialog" aria-modal="true" aria-labelledby="studio-dialog-title"><h2 id="studio-dialog-title">Versões diferentes da aula</h2><p>A versão deste aparelho é diferente da versão na nuvem. Qual deseja abrir? Ao abrir a versão da nuvem, a versão deste aparelho será guardada como uma cópia separada.</p><div>${button('cancel-dialog','Cancelar','quiet')}${button('conflict-local','Abrir versão deste aparelho','quiet')}${button('conflict-cloud','Abrir versão da nuvem','accent')}</div></section></div>`;
     }
     if(this.dialog.type==='cloud-delete'){
       if(this.dialog.uid!==this.account.user?.id)return '';
@@ -964,19 +928,21 @@ export class Studio {
     // Persiste sem trocar a referência do draft: substituir por um clone
     // descolava o editor visual do objeto vivo e fazia edições feitas logo
     // após um salvamento automático desaparecerem no re-render.
+    if(!this.library.isCurrent())throw Error('A biblioteca mudou em outra aba. Baixe suas alterações em JSON antes de recarregar a página.');
     this.draft.updatedAt = Date.now();
     this.library.save(this.draft);
     this.dirty = false;
     this.sharing.queueSync(this.draft);
   }
-  open(id, navigate = true) {
+  open(id, navigate = true, source = null) {
+    this.cloudSession=null;
     this.ai.closeEditSession();
     clearTimeout(this.autoSaveTimer);
     this.autoSaveTimer = 0;
     this.autoSaveCloudPending = false;
     this.saving = false;
     this.scrollEditorTop = true;
-    this.draft = clone(this.library.lessons.find(l => l.id === id));
+    this.draft = clone(source || this.library.lessons.find(l => l.id === id));
     this.blockId=''; this.index = 0; this.questionIndex = 0; this.tab = 'slides'; this.visualMode = true; this.designer.selected = ''; this.dirty = false; this.view = 'editor';
     if (navigate) this.writeRoute();
   }
@@ -1177,21 +1143,6 @@ export class Studio {
     if(action==='close-navigation'){target.closest('dialog')?.close();return;}
     if(this.view==='editor'&&this.groups.live&&!this.groups.canEdit&&!['library','select-slide','select-question','tab-slides','tab-quiz','toggle-visual','list-activities','preview-draft','present-draft','share-presentation','export-draft','stage-ai-assist'].includes(action)){this.callbacks.toast('Sua permissão permite '+(this.groups.role==='commenter'?'comentar':'visualizar')+' esta aula.');return;}
     if (this.importing && action !== 'cancel-import') return;
-    if (action === 'conflict-local' || action === 'conflict-cloud') {
-      const dialog=this.dialog;
-      if(dialog?.type!=='cloud-conflict'||dialog.uid!==this.account.user?.id)return;
-      this.dialog=null;
-      if(action==='conflict-local'){
-        const lesson=this.library.lessons.find(l=>l.id===dialog.id);
-        if(!lesson||!this.library.isCurrent())throw Error('A biblioteca mudou. Recarregue a página.');
-        if(dialog.action==='cloud-present')await this.launch(lesson,false,false);else this.open(lesson.id);
-        this.callbacks.render();
-      } else {
-        const index=this.cloudItems.findIndex(item=>item.path===dialog.path);
-        await this.cloudAction(dialog.action,{dataset:{cloudIndex:String(index),cloudPath:dialog.path}},{choice:'cloud'});
-      }
-      return;
-    }
     if (action.startsWith('cloud-')) { await this.cloudAction(action, target); return; }
     const id = target.dataset.id;
     const lookup = () => this.library.lessons.find(l => l.id === id);
@@ -1205,7 +1156,7 @@ export class Studio {
       if (this.dirty) this.save();
       if(action==='storage-ai'&&this.view!=='storage-ai')this.ai.freshPending=true;
       if (action === 'templates') { this.dialog = null; this.importDialog = false; this.templateStore.openCatalog(); }
-      this.view = action; this.writeRoute(); this.callbacks.render();
+      this.cloudSession=null;this.view = action; this.writeRoute(); this.callbacks.render();
       if(action==='shared'&&this.account.user){await this.groups.refresh();if(this.view==='shared')this.callbacks.render();}
       return;
     }
@@ -1287,6 +1238,17 @@ export class Studio {
     else if(action==='cover')this.openCoverDialog(lookup());
     else if(action==='clear-cover')this.dialog.form.thumbnail='';
     else if(action==='confirm-cover'){
+      const cloud=this.dialog?.cloud;
+      if(cloud){
+        if(cloud.uid!==this.account.user?.id)throw Error('A conta mudou. Tente novamente.');
+        const content=validateLesson(await readCloudLesson(this.account.client,cloud.path),{draft:true});
+        if(this.dialog.form.thumbnail)content.thumbnail=this.dialog.form.thumbnail;else delete content.thumbnail;
+        const {thumbnailFor}=await import('./cover-render.js');
+        const cover=await thumbnailFor(content).catch(()=>'');
+        if(cloud.uid!==this.account.user?.id)return;
+        await saveCloudLesson(this.account.client,content,cover);
+        this.dialog=null;await this.refreshCloud(true);return;
+      }
       const lesson=this.library.lessons.find(l=>l.id===this.dialog?.id);
       if(!lesson)return;
       const saved=this.library.save({...lesson,thumbnail:this.dialog.form.thumbnail});
@@ -1318,7 +1280,7 @@ export class Studio {
     else if (action === 'online-library-model') { this.openOnlineModelLibrary(); return; }
     else if (action === 'stage-ai-assist') { this.stages.aiAssist(); return; }
     else if (action === 'restore-demo') { const l = this.library.restoreDemo(); this.open(l.id); }
-    else if (action === 'edit') {if(await this.groups.openForLesson(id))return;const item=this.cloudFor(lookup()||{}),path=this.cloudLinks[this.account.user?.id]?.[id]?.path;if((item||path)&&this.account.user){await this.cloudAction('cloud-open',{dataset:{cloudIndex:String(this.cloudItems.indexOf(item)),cloudPath:path}});return;}if(this.account.user&&!this.cloudLoaded)throw Error('Aguarde a consulta à nuvem antes de abrir a aula.');this.open(id);}
+    else if (action === 'edit') {if(await this.groups.openForLesson(id))return;this.open(id);}
     else if (action === 'save') { await this.saveEditor(); return; }
     else if (action === 'duplicate') { this.library.duplicate(id); this.callbacks.toast('Cópia adicionada à biblioteca.'); }
     else if (action === 'rename' || action === 'delete') this.dialog = { type: action, id };
@@ -1355,7 +1317,7 @@ export class Studio {
         if(action==='present')this.requestPresentationFullscreen();
         await this.groups.open(shared.id);
         await this.launch(this.draft,action==='preview',false);
-      }else {const item=this.cloudFor(lookup()||{}),path=this.cloudLinks[this.account.user?.id]?.[id]?.path;if(action==='present'&&(item||path)&&this.account.user){await this.cloudAction('cloud-present',{dataset:{cloudIndex:String(this.cloudItems.indexOf(item)),cloudPath:path}});return;}if(action==='present'&&this.account.user&&!this.cloudLoaded)throw Error('Aguarde a consulta à nuvem antes de apresentar a aula.');await this.launch(lookup(),action==='preview');}
+      }else await this.launch(lookup(),action==='preview');
       return;
     }
     else if (['preview-draft', 'present-draft'].includes(action)) { this.save(); await this.launch(this.draft, action === 'preview-draft', action === 'present-draft', this.tab==='slides'?this.index:undefined, action==='present-draft'); return; }
