@@ -58,7 +58,7 @@ export async function readCloudCover(client,path) {
 
 export async function readCloudLesson(client, path) {
   const s = await authenticated(client);
-  if (path.startsWith('r2:')) { if (!/^r2:[a-zA-Z0-9_-]{1,100}$/.test(path)) throw Error('Arquivo inválido.'); const response = await r2Request(s, '/lessons/' + path.slice(3)); return unpackLesson(await response.blob()); }
+  if (path.startsWith('r2:')) { if (!/^r2:[a-zA-Z0-9_-]{1,100}$/.test(path)) throw Error('Arquivo inválido.'); const response = await r2Request(s, '/lessons/' + path.slice(3)); const lesson=await unpackLesson(await response.blob()); unchanged(s); return lesson; }
   if (!path.startsWith(`${s.uid}/lessons/`) || !/^[a-f0-9-]{36}\/lessons\/[a-zA-Z0-9_-]{1,100}\.json(?:\.gz)?$/i.test(path)) throw Error('O arquivo não pertence a esta conta.');
   const { data, error } = await client.storage.from(CLOUD_BUCKET).download(path);
   if (error) throw cloudError(error); unchanged(s);
