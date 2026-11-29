@@ -130,7 +130,6 @@ html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-s
 
 /* O gesto de pinça amplia somente o slide, mantendo o zoom da página acessível. */
 .designer-zoom-viewport,.designer-zoom-space{display:contents}
-.slide-zoom-controls{display:none}
 @media(max-width:900px){
   html[data-theme][data-ui-style] body #app .editor-shell .designer-zoom-viewport{
     display:block;position:relative;flex:1 1 0;align-self:stretch;min-height:0;width:100%;overflow:auto;
@@ -145,6 +144,4 @@ html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-s
     width:calc(min(100cqw, 100cqh * var(--slide-aspect, 1.777778)) * var(--zoom-scale, 1))!important;
     aspect-ratio:var(--slide-aspect,1.777778);transform:none;
   }
-  html[data-theme][data-ui-style] body #app .editor-shell .slide-zoom-controls{display:flex;flex:none;justify-content:center;align-items:center;gap:3px;margin:3px auto 0}
-  html[data-theme][data-ui-style] body #app .editor-shell .slide-zoom-controls button{min-height:30px;min-width:34px;padding:2px 6px;border:1px solid var(--ui-line);border-radius:7px;background:var(--ui-soft);color:var(--ui-ink);font-size:12px}
 }
