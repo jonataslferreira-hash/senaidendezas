@@ -26,12 +26,18 @@ test('cartão da aula compartilhada na nuvem mostra colaboração e nuvem sem du
  await expect(card).toHaveCount(1);
 });
 
-test('reabrir, renomear e salvar a aula da nuvem conserva o projeto e o arquivo',async({page})=>{
- await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await mockAccounts(page);const lesson=newLesson();lesson.title='Projeto único';const files=new Map([[lesson.id,lesson]]);
- await page.route('https://storage-lab-files.lagujf.workers.dev/lessons**',async route=>{const request=route.request(),path=new URL(request.url()).pathname;if(path.endsWith('/cover'))return route.fulfill({status:404,json:{error:'not_found'}});if(path==='/lessons')return route.fulfill({json:[...files].map(([id,l])=>({path:'r2:'+id,title:l.title,bytes:100,updatedAt:new Date().toISOString()}))});const id=path.split('/').pop();if(request.method()==='PUT'){let bytes=request.postDataBuffer();if(bytes[0]===31)bytes=gunzipSync(bytes);files.set(id,JSON.parse(bytes.toString()));return route.fulfill({json:{ok:true}});}return route.fulfill({json:files.get(id)});});
- await page.goto('/');await page.locator('.cloud-lesson-card [data-studio-action=cloud-open]').click();await expect(page.locator('.editor-title')).toHaveText('Projeto único');expect(await page.evaluate(async()=>{const {routeParams}=await import('/src/editor-route.js');return routeParams().get('lesson');})).toBe(lesson.id);
- await page.getByLabel('Mais opções da aula',{exact:true}).click();await page.getByRole('button',{name:'Editar título e descrição',exact:true}).click();await page.getByLabel('Título da aula',{exact:true}).fill('Mesmo projeto renomeado');await page.getByRole('button',{name:'Salvar alterações',exact:true}).click();await expect(page.getByRole('button',{name:'Salvar na nuvem',exact:true})).toHaveCount(0);await page.getByRole('button',{name:'Salvar neste dispositivo e na nuvem',exact:true}).click();await expect.poll(()=>files.get(lesson.id).title).toBe('Mesmo projeto renomeado');expect(files.size).toBe(1);
- await page.evaluate(()=>{const key='storage-lab-lessons-v1',list=JSON.parse(localStorage.getItem(key));window.projectIds=list.map(l=>l.id);localStorage.setItem(key,'[]');});await page.goto('/?page=library');await page.locator('.cloud-lesson-card [data-studio-action=cloud-open]').click();await expect(page.locator('.editor-title')).toHaveText('Mesmo projeto renomeado');expect(await page.evaluate(async()=>{const {routeParams}=await import('/src/editor-route.js');return routeParams().get('lesson');})).toBe(lesson.id);expect(await page.evaluate(()=>JSON.parse(localStorage.getItem('storage-lab-lessons-v1')).map(l=>l.id))).toEqual([lesson.id]);
+test('aula local e aula da nuvem aparecem separadas e abrem suas próprias versões',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await mockAccounts(page);const remote=newLesson();remote.title='Aula na nuvem';const local={...remote,title:'Aula neste aparelho'};let savedRemote=remote;
+ await page.addInitScript(lesson=>localStorage.setItem('storage-lab-lessons-v1',JSON.stringify([lesson])),local);
+ await page.route('https://storage-lab-files.lagujf.workers.dev/lessons**',async route=>{const request=route.request(),path=new URL(request.url()).pathname;if(path.endsWith('/cover'))return route.fulfill({status:404});if(path==='/lessons')return route.fulfill({json:[{path:'r2:'+remote.id,title:savedRemote.title,bytes:100,updatedAt:new Date().toISOString()}]});if(request.method()==='PUT'){let bytes=request.postDataBuffer();if(bytes[0]===31)bytes=gunzipSync(bytes);savedRemote=JSON.parse(bytes.toString());return route.fulfill({json:{ok:true}});}return route.fulfill({json:savedRemote});});
+ await page.goto('/?page=library');const localCard=page.locator('.lesson-card:not(.cloud-lesson-card)').filter({hasText:'Aula neste aparelho'}),cloudCard=page.locator('.cloud-lesson-card').filter({hasText:'Aula na nuvem'});
+ await expect(localCard.locator('.storage-state')).toContainText('Neste dispositivo');await expect(cloudCard.locator('.storage-state')).toContainText('Na nuvem');
+ await localCard.getByRole('button',{name:/Editar aula:/}).click();await expect(page.locator('.editor-title')).toHaveText('Aula neste aparelho');await page.getByRole('button',{name:'Voltar',exact:true}).click();
+ await cloudCard.getByRole('button',{name:'Editar aula ↗'}).click();await expect(page.locator('.editor-title')).toHaveText('Aula na nuvem');await expect(page.getByRole('dialog',{name:'Versões diferentes da aula'})).toHaveCount(0);
+ await page.getByLabel('Mais opções da aula',{exact:true}).click();await page.getByRole('button',{name:'Editar título e descrição',exact:true}).click();await page.getByLabel('Título da aula',{exact:true}).fill('Nuvem editada');await page.getByRole('button',{name:'Salvar alterações',exact:true}).click();await page.getByRole('button',{name:'Salvar neste dispositivo e na nuvem',exact:true}).click();await expect.poll(()=>savedRemote.title).toBe('Nuvem editada');expect(savedRemote.id).toBe(remote.id);
+ expect(await page.evaluate(id=>JSON.parse(localStorage.getItem('storage-lab-lessons-v1')).find(l=>l.id===id).title,local.id)).toBe('Aula neste aparelho');
+ await page.getByRole('button',{name:'Voltar',exact:true}).click();await expect(page.locator('.cloud-lesson-card')).toContainText('Nuvem editada');await expect(localCard).toBeVisible();
+ savedRemote={...savedRemote,title:'Nuvem atualizada noutro aparelho'};await page.getByRole('button',{name:'Recarregar aulas'}).click();await page.locator('.cloud-lesson-card [data-studio-action=cloud-open]').click();await expect(page.locator('.editor-title')).toHaveText('Nuvem atualizada noutro aparelho');await expect(page.getByRole('dialog',{name:'Versões diferentes da aula'})).toHaveCount(0);
 });
 test('salvar HDD e SSD na nuvem atualiza a conta e a aula reaparece ao recarregar',async({page})=>{
  await mockAccounts(page);const files=new Map();let queries=0,releaseFirst;
@@ -45,9 +51,9 @@ test('salvar HDD e SSD na nuvem atualiza a conta e a aula reaparece ao recarrega
  });
  await page.goto('/');await expect(page.locator('.cloud-status')).toHaveText('Consultando aulas na nuvem…');await expect(page.locator('[data-cloud-library]')).not.toContainText('Nenhuma aula');releaseFirst();await expect(page.locator('.cloud-status')).toHaveText('');
  await page.locator('.lesson-card [data-studio-action=edit]').first().click();await expect(page.locator('.editor-title')).toContainText('HDD e SSD');
- await page.getByRole('button',{name:'Salvar na nuvem',exact:true}).click();await expect.poll(()=>files.size).toBe(1);await expect(page.getByRole('button',{name:'Salvar neste dispositivo e na nuvem',exact:true})).toHaveText('Salvo');
- await page.getByRole('button',{name:'Voltar',exact:true}).click();await expect(page.locator('.lesson-card .storage-state.cloud')).toContainText('Na nuvem');await expect(page.locator('.cloud-status')).toHaveText('');
- await page.reload();await expect(page.locator('.lesson-card .storage-state.cloud')).toContainText('Na nuvem');await page.getByRole('button',{name:'Editar aula: HDD e SSD: por dentro dos seus dados',exact:true}).click();await expect(page.locator('.editor-title')).toContainText('HDD e SSD');
+ await page.getByRole('button',{name:'Salvar na nuvem',exact:true}).click();await expect.poll(()=>files.size).toBe(1);await expect(page.getByRole('button',{name:'Salvar na nuvem',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Voltar',exact:true}).click();await expect(page.locator('.cloud-lesson-card .storage-state')).toContainText('Na nuvem');await expect(page.locator('.cloud-status')).toHaveText('');
+ await page.reload();await expect(page.locator('.cloud-lesson-card .storage-state')).toContainText('Na nuvem');await page.getByRole('button',{name:'Editar aula: HDD e SSD: por dentro dos seus dados',exact:true}).click();await expect(page.locator('.editor-title')).toContainText('HDD e SSD');
 });
 
 test('falha de consulta não é apresentada como conta sem aulas',async({page})=>{
@@ -55,7 +61,7 @@ test('falha de consulta não é apresentada como conta sem aulas',async({page})=
  await expect(page.locator('.cloud-status')).toContainText('Não foi possível acessar o R2');await expect(page.locator('[data-cloud-library]')).not.toContainText('Nenhuma aula');await expect(page.getByRole('button',{name:'Recarregar aulas',exact:true})).toBeEnabled();
 });
 
-test('aula só na nuvem pode ser apresentada e excluída sem apagar a cópia local', async ({page}) => {
+test('aula só na nuvem pode ser apresentada e excluída sem criar cópia local', async ({page}) => {
  await mockAccounts(page);
  const lesson=newLesson();
  lesson.title='Aula remota';
@@ -74,11 +80,11 @@ test('aula só na nuvem pode ser apresentada e excluída sem apagar a cópia loc
  await page.evaluate(()=>document.fullscreenElement && document.exitFullscreen());
  await page.getByRole('button',{name:'Fechar convite'}).click();
  await page.getByRole('button',{name:'↩ Sair',exact:true}).click();
- const local=page.locator('.lesson-card').filter({hasText:'Aula remota'});
+ const local=page.locator('.cloud-lesson-card').filter({hasText:'Aula remota'});
  await local.getByLabel('Mais opções: Aula remota').click();
  await local.getByRole('button',{name:'Excluir da nuvem',exact:true}).click();
  await page.getByRole('dialog').getByRole('button',{name:'Excluir da nuvem',exact:true}).click();
- await expect(local.locator('.storage-state')).toHaveText(/Neste dispositivo/);
+ await expect(local).toHaveCount(0);
  expect(stored).toBe(false);
 });
 
@@ -136,26 +142,25 @@ test('capas pequenas ficam no cache e mudam quando a versão remota muda',async(
  version='2026-01-02';await page.getByRole('button',{name:'Recarregar aulas'}).click();await expect.poll(()=>covers).toBe(2);await expect(card.locator('img.lesson-cover-image')).toBeVisible();
 });
 
-test('abrir da nuvem não substitui alterações locais de outra aba',async({page})=>{
+test('abrir da nuvem não altera edições locais feitas por outra aba',async({page})=>{
  await mockAccounts(page);const lesson=newLesson();lesson.title='Aula remota';let release,started;const wait=new Promise(r=>release=r),requested=new Promise(r=>started=r);
  await page.route('https://storage-lab-files.lagujf.workers.dev/lessons**',async route=>{const path=new URL(route.request().url()).pathname;if(path==='/lessons')return route.fulfill({json:[{path:'r2:'+lesson.id,title:lesson.title,bytes:100,updatedAt:'2026-01-01'}]});if(path.endsWith('/cover'))return route.fulfill({status:404});started();await wait;return route.fulfill({json:lesson});});
- await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/');const card=page.locator('.cloud-lesson-card');await card.getByRole('button',{name:'Editar aula ↗'}).click();await requested;
- await page.evaluate(lesson=>{const key='storage-lab-lessons-v1',list=JSON.parse(localStorage.getItem(key));list.push({...lesson,title:'Edição local preservada'});localStorage.setItem(key,JSON.stringify(list));},lesson);release();await expect(page.locator('.cloud-status')).toContainText('biblioteca mudou em outra aba');expect(await page.evaluate(id=>JSON.parse(localStorage.getItem('storage-lab-lessons-v1')).find(l=>l.id===id).title,lesson.id)).toBe('Edição local preservada');
+ await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/');await page.locator('.cloud-lesson-card').getByRole('button',{name:'Editar aula ↗'}).click();await requested;
+ await page.evaluate(lesson=>{const key='storage-lab-lessons-v1',list=JSON.parse(localStorage.getItem(key));list.push({...lesson,title:'Edição local preservada'});localStorage.setItem(key,JSON.stringify(list));},lesson);release();await expect(page.locator('.editor-title')).toHaveText('Aula remota');expect(await page.evaluate(id=>JSON.parse(localStorage.getItem('storage-lab-lessons-v1')).find(l=>l.id===id).title,lesson.id)).toBe('Edição local preservada');await page.getByLabel('Mais opções da aula',{exact:true}).click();await page.getByRole('button',{name:'Editar título e descrição'}).click();await page.getByLabel('Título da aula',{exact:true}).fill('Edição bloqueada');await page.getByRole('button',{name:'Salvar alterações',exact:true}).click();await page.getByRole('button',{name:'Salvar neste dispositivo e na nuvem',exact:true}).click();await expect(page.locator('#toast')).toContainText('biblioteca mudou em outra aba');expect(await page.evaluate(id=>JSON.parse(localStorage.getItem('storage-lab-lessons-v1')).find(l=>l.id===id).title,lesson.id)).toBe('Edição local preservada');
 });
 
-test('ao reabrir, atualiza a cópia sem alterações a partir da nuvem',async({page})=>{
- await mockAccounts(page);const lesson=newLesson();lesson.title='Versão inicial';let remote=lesson;
- await page.route('https://storage-lab-files.lagujf.workers.dev/lessons**',route=>{const path=new URL(route.request().url()).pathname;if(path==='/lessons')return route.fulfill({json:[{path:'r2:'+lesson.id,title:remote.title,bytes:100,updatedAt:new Date().toISOString()}]});if(path.endsWith('/cover'))return route.fulfill({status:404});return route.fulfill({json:remote});});
- await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/?page=library');await page.locator('.cloud-lesson-card [data-studio-action=cloud-open]').click();await expect(page.locator('.editor-title')).toHaveText('Versão inicial');
- remote={...lesson,title:'Alterada em outro aparelho'};await page.getByRole('button',{name:'Voltar',exact:true}).click();await page.getByRole('button',{name:'Recarregar aulas'}).click();await page.locator('.lesson-card').filter({hasText:'Versão inicial'}).getByRole('button',{name:/Editar aula:/}).click();await expect(page.locator('.editor-title')).toHaveText('Alterada em outro aparelho');await expect(page.getByRole('dialog',{name:'Versões diferentes da aula'})).toHaveCount(0);
-});
-
-test('versões divergentes preservam cópia local e bloqueiam sobrescrita da nuvem',async({page})=>{
+test('alteração remota após abertura não é sobrescrita ao salvar',async({page})=>{
  await mockAccounts(page);const lesson=newLesson();lesson.title='Original';let remote=lesson,puts=0;
  await page.route('https://storage-lab-files.lagujf.workers.dev/lessons**',async route=>{const req=route.request(),path=new URL(req.url()).pathname;if(path==='/lessons')return route.fulfill({json:[{path:'r2:'+lesson.id,title:remote.title,bytes:100,updatedAt:new Date().toISOString()}]});if(path.endsWith('/cover'))return route.fulfill({status:404});if(req.method()==='PUT'){puts++;return route.fulfill({json:{ok:true}});}return route.fulfill({json:remote});});
  await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/?page=library');await page.locator('.cloud-lesson-card [data-studio-action=cloud-open]').click();
  await page.getByLabel('Mais opções da aula',{exact:true}).click();await page.getByRole('button',{name:'Editar título e descrição',exact:true}).click();await page.getByLabel('Título da aula',{exact:true}).fill('Minha edição local');await page.getByRole('button',{name:'Salvar alterações',exact:true}).click();remote={...lesson,title:'Edição remota'};
- await page.getByRole('button',{name:'Salvar neste dispositivo e na nuvem',exact:true}).click();await expect.poll(()=>puts).toBe(0);await expect(page.locator('#toast')).toContainText('versão na nuvem mudou');
- await page.getByRole('button',{name:'Voltar',exact:true}).click();await page.locator('.lesson-card').filter({hasText:'Minha edição local'}).getByRole('button',{name:/Editar aula:/}).click();const dialog=page.getByRole('dialog',{name:'Versões diferentes da aula'});await expect(dialog).toBeVisible();await dialog.getByRole('button',{name:'Abrir versão da nuvem'}).click();await expect(page.locator('.editor-title')).toHaveText('Edição remota');
- const lessons=await page.evaluate(()=>JSON.parse(localStorage.getItem('storage-lab-lessons-v1')));expect(lessons.find(l=>l.id===lesson.id).title).toBe('Edição remota');expect(lessons.some(l=>l.title==='Minha edição local (cópia deste aparelho)')).toBe(true);expect(puts).toBe(0);
+ await page.getByRole('button',{name:'Salvar neste dispositivo e na nuvem',exact:true}).click();await expect(page.locator('#toast')).toContainText('aula na nuvem mudou');expect(puts).toBe(0);expect((await page.evaluate(()=>JSON.parse(localStorage.getItem('storage-lab-lessons-v1')))).some(l=>l.title==='Minha edição local')).toBe(true);
+ await page.getByRole('button',{name:'Voltar',exact:true}).click();await page.locator('.cloud-lesson-card [data-studio-action=cloud-open]').click();await expect(page.locator('.editor-title')).toHaveText('Edição remota');await expect(page.getByRole('dialog',{name:'Versões diferentes da aula'})).toHaveCount(0);
+});
+
+test('excluir a versão local não remove o cartão nem o conteúdo da nuvem',async({page})=>{
+ await mockAccounts(page);const lesson=newLesson();lesson.title='Aula duplicada';let deletes=0;
+ await page.addInitScript(lesson=>{localStorage.setItem('sl-tour','done');localStorage.setItem('storage-lab-lessons-v1',JSON.stringify([lesson]));},lesson);
+ await page.route('https://storage-lab-files.lagujf.workers.dev/lessons**',route=>{const req=route.request(),path=new URL(req.url()).pathname;if(path==='/lessons')return route.fulfill({json:[{path:'r2:'+lesson.id,title:lesson.title,bytes:100,updatedAt:new Date().toISOString()}]});if(path.endsWith('/cover'))return route.fulfill({status:404});if(req.method()==='DELETE'){deletes++;return route.fulfill({json:{ok:true}});}return route.fulfill({json:lesson});});
+ await page.goto('/?page=library');const local=page.locator('.lesson-card:not(.cloud-lesson-card)').filter({hasText:lesson.title}),cloud=page.locator('.cloud-lesson-card').filter({hasText:lesson.title});await expect(cloud).toBeVisible();await local.getByLabel('Mais opções: Aula duplicada').click();await local.getByRole('button',{name:'Excluir aula',exact:true}).click();await page.getByRole('dialog').getByRole('button',{name:'Excluir aula',exact:true}).click();await expect(local).toHaveCount(0);await expect(cloud).toBeVisible();expect(deletes).toBe(0);await cloud.getByRole('button',{name:'Editar aula ↗'}).click();await expect(page.locator('.editor-title')).toHaveText(lesson.title);
 });
