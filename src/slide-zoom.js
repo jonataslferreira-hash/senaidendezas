@@ -8,11 +8,12 @@ export class SlideZoom {
     root.addEventListener('pointerup',event=>this.end(event),true);
     root.addEventListener('pointercancel',event=>this.end(event),true);
     root.addEventListener('scroll',event=>{const viewport=event.target;if(viewport.matches?.('.designer-zoom-viewport')&&viewport===root.querySelector('.designer-zoom-viewport')){this.state.x=viewport.scrollLeft;this.state.y=viewport.scrollTop;}},true);
-    root.addEventListener('click',event=>{
-      const button=event.target.closest('[data-slide-zoom]');if(!button)return;
-      const viewport=button.closest('.designer-stage-wrap')?.querySelector('.designer-zoom-viewport');if(!viewport)return;
-      const action=button.dataset.slideZoom;
-      this.set(viewport,action==='reset'?1:this.state.scale*(action==='in'?1.25:.8));
+    root.addEventListener('keydown',event=>{
+      const viewport=event.target;
+      if(!viewport.matches?.('.designer-zoom-viewport')||!matchMedia('(max-width:900px)').matches)return;
+      if(!['+','-','=','0'].includes(event.key))return;
+      event.preventDefault();
+      this.set(viewport,event.key==='0'?1:this.state.scale*(event.key==='-'?.8:1.25));
     });
   }
   prepare(lessonId,slideId){
@@ -35,7 +36,6 @@ export class SlideZoom {
     viewport.scrollLeft+=after.left+fx*after.width-cx;
     viewport.scrollTop+=after.top+fy*after.height-cy;
     this.state.x=viewport.scrollLeft;this.state.y=viewport.scrollTop;
-    const output=viewport.parentElement.querySelector('[data-slide-zoom-value]');if(output)output.textContent=Math.round(scale*100)+'%';
   }
   cancelDrag(){
     const d=this.designer.drag;if(!d)return;
