@@ -97,7 +97,7 @@ export function shapeGraphic(e) {
     : `<svg class="canvas-shape-path" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">${body}</svg>`;
 }
 
-export async function pickShape() {
+export async function pickShape(initial = 'shapes') {
   const dialog=document.createElement('dialog');
   dialog.className='studio-dialog shape-dialog';
   const formShapes=Object.entries(shapes).filter(([id])=>id!=='icon').map(([id,shape])=>{
@@ -107,8 +107,22 @@ export async function pickShape() {
   const formIcons=Object.entries(shapeIcons).map(([id,icon])=>
     `<button value="icon:${id}" title="${icon.label}"><span class="shape-option-preview" aria-hidden="true">${iconGraphic('currentColor',id,8)}</span>${icon.label}</button>`
   ).join('');
-  dialog.innerHTML=`<form method="dialog"><h2>Adicionar forma</h2><p class="shape-section-label">Formas</p><div class="shape-options">${formShapes}</div><p class="shape-section-label">Ícones de objetos</p><div class="shape-options shape-icons">${formIcons}</div><button value="cancel">Cancelar</button></form>`;
+  dialog.innerHTML=`<form method="dialog" class="shape-picker"><header><div><h2>Formas e ícones</h2><p>Escolha um elemento para o slide</p></div><button value="cancel" aria-label="Fechar formas e ícones">×</button></header><div class="shape-picker-tabs" role="tablist" aria-label="Tipo de elemento"><button type="button" role="tab" data-shape-tab="shapes">Formas</button><button type="button" role="tab" data-shape-tab="icons">Ícones</button></div><label class="shape-search"><span>Buscar forma ou ícone</span><input type="search" placeholder="Buscar…" aria-label="Buscar forma ou ícone" autocomplete="off"></label><div class="shape-picker-scroll"><section data-shape-section="shapes"><div class="shape-options">${formShapes}</div></section><section data-shape-section="icons"><div class="shape-options shape-icons">${formIcons}</div></section><p class="shape-empty" role="status" hidden>Nenhum resultado. Tente outro nome.</p></div><footer><button value="cancel">Cancelar</button></footer></form>`;
   (document.querySelector('#app')||document.body).append(dialog);
+  let tab=initial==='icons'?'icons':'shapes';
+  const search=dialog.querySelector('input[type=search]');
+  const normalize=value=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().trim();
+  const update=()=>{
+    const term=normalize(search.value);let shown=0;
+    for(const section of dialog.querySelectorAll('[data-shape-section]')){
+      section.hidden=section.dataset.shapeSection!==tab;
+      for(const option of section.querySelectorAll('button')){const match=!term||normalize(option.textContent).includes(term);option.hidden=!match;if(!section.hidden&&match)shown++;}
+    }
+    for(const button of dialog.querySelectorAll('[data-shape-tab]'))button.setAttribute('aria-selected',String(button.dataset.shapeTab===tab));
+    dialog.querySelector('.shape-empty').hidden=shown>0;
+  };
+  dialog.querySelectorAll('[data-shape-tab]').forEach(button=>button.addEventListener('click',()=>{tab=button.dataset.shapeTab;search.value='';update();dialog.querySelector('.shape-picker-scroll').scrollTop=0;}));
+  search.addEventListener('input',update);update();
   dialog.showModal();
   await new Promise(resolve=>dialog.addEventListener('close',resolve,{once:true}));
   const type=dialog.returnValue;

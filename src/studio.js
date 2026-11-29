@@ -57,6 +57,7 @@ import { HardwareViewer } from './models.js';
 import { ModelThumbnails } from './model-thumbnail.js';
 import { BUILTIN_MODELS, modelOptionsMarkup, modelShortName } from './model-catalog.js';
 import { SlideDesigner } from './slide-designer.js';
+import { SlideLoading, importLoading } from './slide-loading.js';
 import { importModelFiles } from './model-files.js';
 import { openOnlineLibrary } from './online-library.js';
 import { lessonAssetIds } from './assets.js';
@@ -80,7 +81,7 @@ export class Studio {
     globalThis.storageLabAccount = this.account;
     this.view = 'library'; this.tab = 'slides'; this.index = 0; this.questionIndex = 0;
     this.dirty = false; this.launching = false; this.dialog = null;
-    this.gameSettingsOpen = false; this.metaExpanded = false; this.visualMode = false; this.designer = new SlideDesigner(this); this.stages = new StageEditor(this); this.ai=new StorageAI(this); this.cloudCovers=new Map();
+    this.gameSettingsOpen = false; this.metaExpanded = false; this.visualMode = false; this.designer = new SlideDesigner(this); this.slideLoading = new SlideLoading(this); this.stages = new StageEditor(this); this.ai=new StorageAI(this); this.cloudCovers=new Map();
     this.importDialog = false; this.importing = null; this.importError = '';
     this.cloudItems = []; this.cloudBusy = false; this.cloudRefreshing=false; this.cloudCacheOnly=false; this.cloudMessage = '';this.cloudLoaded=false;this.cloudRequest=0;this.cloudListRequest=0;this.coverPool=createTaskPool(3);
     this.autoSaveTimer = 0; this.autoSaveCloudPending = false; this.saving = false;
@@ -203,6 +204,7 @@ export class Studio {
       else if (e.target.id === 'slide-image-file') this.uploadImage(e.target.files[0]).catch(err => callbacks.toast(err.message));
       else this.change(e.target);
     });
+    window.addEventListener('popstate',()=>this.slideLoading.cancel());
     window.addEventListener('beforeunload', e => { if (this.dirty) { e.preventDefault(); e.returnValue = ''; } });
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && (this.dialog || (this.importDialog && !this.importing))) {
@@ -1086,12 +1088,14 @@ export class Studio {
   async importSlideFile(file) {
     if (!file || this.importing) return;
     const controller = new AbortController();
+    const loading = importLoading(controller);
     this.importing = { controller, name: file.name }; this.importDialog = true; this.importError = '';
     this.callbacks.render();
     let ids = [], committed = false;
     try {
       const { importSlides } = await import('./import-slides.js');
       const lesson = await importSlides(file, { signal: controller.signal, progress: (done, total) => {
+        loading.progress(done,total);
         const status = document.querySelector('#import-read-status'), progress = document.querySelector('#import-progress');
         if (status) status.textContent = total ? 'Preparando slide ' + Math.min(done + 1, total) + ' de ' + total : 'Abrindo o arquivo…';
         if (progress && total) { progress.max = total; progress.value = done; }
@@ -1100,14 +1104,14 @@ export class Studio {
       const archived = await archiveImportedPages(validateLesson(lesson));
       ids = archived.ids; controller.signal.throwIfAborted();
       const saved = this.library.save(archived.lesson); committed = true;
-      this.open(saved.id); this.importDialog = false;
+      this.open(saved.id); this.importDialog = false;loading.complete();
       this.callbacks.toast(saved.slides.length + ' slides importados. Confira a prévia antes de apresentar.');
     } catch (error) {
       if (controller.signal.aborted||error.name==='AbortError') { this.importDialog = false; this.callbacks.toast('Importação cancelada.'); }
       else { this.importError = error.message || 'Não foi possível importar o arquivo. Tente exportá-lo como PDF.'; }
     } finally {
       if (!committed) await removePageAssets(ids).catch(() => {});
-      this.importing = null; this.callbacks.render();
+      this.importing = null; this.callbacks.render();loading.close();
     }
   }
   async uploadNativeModel(files) {
@@ -1156,7 +1160,7 @@ export class Studio {
       if (this.dirty) this.save();
       if(action==='storage-ai'&&this.view!=='storage-ai')this.ai.freshPending=true;
       if (action === 'templates') { this.dialog = null; this.importDialog = false; this.templateStore.openCatalog(); }
-      this.cloudSession=null;this.view = action; this.writeRoute(); this.callbacks.render();
+      this.slideLoading.cancel();this.cloudSession=null;this.view = action; this.writeRoute(); this.callbacks.render();
       if(action==='shared'&&this.account.user){await this.groups.refresh();if(this.view==='shared')this.callbacks.render();}
       return;
     }
@@ -1322,7 +1326,7 @@ export class Studio {
     }
     else if (['preview-draft', 'present-draft'].includes(action)) { this.save(); await this.launch(this.draft, action === 'preview-draft', action === 'present-draft', this.tab==='slides'?this.index:undefined, action==='present-draft'); return; }
     else if (action.startsWith('tab-')) { this.selectBlock(target.dataset.block||activityBlocks(this.draft).find(b=>(b.type==='quiz'?'quiz':'slides')===action.slice(4))?.id); this.writeRoute(); }
-    else if (action === 'select-slide') { this.index = Number(target.dataset.index); this.designer.mobilePanel = ''; this.writeRoute(this.view, this.draft.id, true); }
+    else if (action === 'select-slide') { await this.slideLoading.select(Number(target.dataset.index)); return; }
     else if (action === 'select-question') this.questionIndex = Number(target.dataset.index);
     else if (action === 'clear-comparison') { this.draft.slides[this.index].comparison = false; this.markDirty(); }
     else if (action === 'clear-image') { this.draft.slides[this.index].image = ''; delete this.draft.slides[this.index].assetId; this.markDirty(); }

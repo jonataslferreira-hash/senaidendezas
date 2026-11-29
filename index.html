@@ -25,9 +25,10 @@
     <title>Storage Lab — Aulas interativas</title>
     <link rel="icon" type="image/svg+xml" href="./src/assets/brand.svg" />
     <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/slide-loading.css" />
   </head>
   <body>
-    <div id="app"><p style="padding:3rem;font:18px system-ui;color:#d6c4ed">Preparando seu espaço de ensino…</p></div>
+    <div id="app"><div class="site-loading" role="status"><div class="site-loading-content"><div class="site-loading-logo"><span class="site-loading-orbit" aria-hidden="true"></span><img src="./src/assets/brand.svg" alt="Storage Lab"></div><div class="site-loading-copy"><strong>Preparando seu espaço</strong><span>Suas ideias estão chegando</span></div><div class="site-loading-bar is-indeterminate" aria-hidden="true"><span></span></div></div></div></div>
     <div id="toast" role="status" aria-live="polite"></div>
     <script>
       setTimeout(function () {

@@ -247,7 +247,10 @@ html[data-appearance=dark] body .music-panel.music-panel-v3{
 @keyframes mp3-eq{from{height:4px}to{height:14px}}
 @media(max-width:440px){
   .music-panel.music-panel-v3 .mp3-actions{grid-template-columns:1fr}
-  .music-panel.music-panel-v3 .mp3-controls{grid-template-columns:1fr}
+  .music-panel.music-panel-v3 .mp3-controls{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .music-panel.music-panel-v3 .mp3-vol{padding-inline:7px;gap:5px}
+  .music-panel.music-panel-v3 .mp3-vol input[type=range]{min-width:0}
+  .music-panel.music-panel-v3 .mp3-speed{padding-inline:8px;gap:5px}
 }
 
 .music-panel.music-panel-v3 .mp3-playback-modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
