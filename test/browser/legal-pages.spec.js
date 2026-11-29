@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 test('política e termos acessíveis pela página inicial e com contato',async({page})=>{
- await page.goto('/');const policy=page.getByRole('link',{name:'Política de Privacidade'});await expect(policy).toHaveAttribute('href','./privacidade.html?versao=legal-20261117l');await expect(page.locator('.studio-legal-footer img')).toHaveCount(0);await expect(page.locator('.studio-legal-footer')).toContainText('storagelab. Todos os direitos reservados.');await expect(page.locator('.studio-rail').getByRole('button',{name:'Storage Lab, biblioteca'})).toBeVisible();await policy.click();await expect(page.getByRole('heading',{name:'Política de Privacidade'})).toBeVisible();await expect(page.locator('.contact').getByRole('link',{name:'jonarasgames@gmail.com'})).toHaveAttribute('href','mailto:jonarasgames@gmail.com');await page.getByRole('link',{name:'04 Google Classroom e Drive'}).click();await expect(page).toHaveURL(/#s04$/);await expect(page.getByRole('heading',{name:'Google Classroom e Drive'})).toBeInViewport();await page.getByRole('link',{name:'Termos de uso'}).first().click();await expect(page.getByRole('heading',{name:'Termos de Uso'})).toBeVisible();
+ await page.goto('/');const policy=page.getByRole('link',{name:'Política de Privacidade'});await expect(policy).toHaveAttribute('href','./privacidade.html?versao=legal-20261117m');await expect(page.locator('.studio-legal-footer img')).toHaveCount(0);await expect(page.locator('.studio-legal-footer')).toContainText('storagelab. Todos os direitos reservados.');await expect(page.locator('.studio-rail').getByRole('button',{name:'Storage Lab, biblioteca'})).toBeVisible();await policy.click();await expect(page.getByRole('heading',{name:'Política de Privacidade'})).toBeVisible();await expect(page.locator('.contact').getByRole('link',{name:'jonarasgames@gmail.com'})).toHaveAttribute('href','mailto:jonarasgames@gmail.com');await page.getByRole('link',{name:'04 Google Classroom e Drive'}).click();await expect(page).toHaveURL(/#s04$/);await expect(page.getByRole('heading',{name:'Google Classroom e Drive'})).toBeInViewport();await page.getByRole('link',{name:'Termos de uso'}).first().click();await expect(page.getByRole('heading',{name:'Termos de Uso'})).toBeVisible();
 });
 test('documentos sem transbordar no celular',async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto('/privacidade.html');expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);await expect(page.getByRole('heading',{name:'Política de Privacidade'})).toBeVisible();});
 
@@ -13,7 +13,7 @@ test('índice e rodapé funcionam em ambas as telas sem transbordar',async({page
 
 test('respeita a cor salva no perfil, com CSS versionado',async({page})=>{
  await page.addInitScript(()=>{if(!localStorage.getItem('sl-active-profile-theme'))localStorage.setItem('sl-active-profile-theme','ocean');});await page.emulateMedia({colorScheme:'dark'});
- for(const url of ['/privacidade.html','/termos.html']){await page.goto(url);await expect(page.locator('html')).toHaveAttribute('data-palette','ocean');await expect(page.locator('link[rel=stylesheet]')).toHaveAttribute('href',/legal-20261117i\.css/);await expect(page.locator('script[src]')).toHaveAttribute('src',/legal-20261117h\.js/);await expect(page.locator('.brand-mark').first()).toHaveCSS('width','42px');await expect(page.locator('.hero-beaker')).toBeVisible();await expect(page.locator('.hero-orbit')).toHaveCount(0);await expect(page.locator('footer')).toContainText('storagelab. Todos os direitos reservados.');await expect(page.locator('footer')).not.toContainText('em sala de aula');}
+ for(const url of ['/privacidade.html','/termos.html']){await page.goto(url);await expect(page.locator('html')).toHaveAttribute('data-palette','ocean');await expect(page.locator('link[rel=stylesheet]')).toHaveAttribute('href',/legal-20261117j\.css/);await expect(page.locator('script[src]')).toHaveAttribute('src',/legal-20261117i\.js/);await expect(page.locator('.brand-mark').first()).toHaveCSS('width','42px');await expect(page.locator('.hero-beaker')).toBeVisible();await expect(page.locator('.hero-orbit')).toHaveCount(0);await expect(page.locator('footer')).toContainText('storagelab. Todos os direitos reservados.');await expect(page.locator('footer')).not.toContainText('em sala de aula');}
  await page.evaluate(()=>localStorage.setItem('sl-active-profile-theme','unknown'));await page.reload();await expect(page.locator('html')).toHaveAttribute('data-palette','violet');
 });
 
@@ -58,7 +58,7 @@ test('gradiente e bolhas animam automaticamente mesmo com movimento reduzido e p
 
 test('rodapés mostram direitos autorais com ano atualizado',async({page})=>{
  await page.clock.install({time:new Date('2028-07-15T12:00:00Z')});
- for(const url of ['/','/privacidade.html?versao=legal-20261117l','/termos.html?versao=legal-20261117l']){
+ for(const url of ['/','/privacidade.html?versao=legal-20261117m','/termos.html?versao=legal-20261117m']){
   await page.goto(url);const footer=page.locator(url==='/'?'.studio-legal-footer':'.legal-footer');
   await expect(footer).toContainText('© 2028 storagelab. Todos os direitos reservados.');
   await expect(footer).toContainText('Ideias que ganham vida');
@@ -81,11 +81,14 @@ test('subtópicos numerados e referências direcionam aos documentos e trechos c
  await page.goto('/termos.html');await page.getByRole('link',{name:'direitos e dados de estudantes'}).click();await expect(page).toHaveURL(/privacidade\.html.*#s11$/);await expect(page.locator('#s11 h2')).toBeInViewport();
 });
 
-test('destaques animam durante a leitura mesmo com movimento reduzido',async({page})=>{
- for(const url of ['/privacidade.html','/termos.html']){
-  await page.emulateMedia({reducedMotion:'no-preference'});await page.goto(url);
-  const highlight=page.locator('.reading-highlight').last();await expect(highlight).toHaveClass(/highlight-pending/);await expect(highlight).toHaveCSS('font-weight','400');await expect(highlight).toHaveCSS('background-size','0px 3px');await highlight.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await expect(highlight).toHaveClass(/highlight-visible/);await expect.poll(()=>highlight.evaluate(e=>e.getAnimations().some(a=>a.transitionProperty==='background-size'))).toBe(true);await expect.poll(()=>highlight.evaluate(e=>e.getAnimations().some(a=>a.transitionProperty==='font-weight'))).toBe(true);await expect(highlight).toHaveCSS('font-weight','700');await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await expect(highlight).toHaveClass(/highlight-pending/);await highlight.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await expect(highlight).toHaveClass(/highlight-visible/);await expect.poll(()=>highlight.evaluate(e=>e.getAnimations().some(a=>a.transitionProperty==='background-size'))).toBe(true);
-  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await page.emulateMedia({reducedMotion:'reduce'});await page.reload();const reduced=page.locator('.reading-highlight').last();await expect(reduced).toHaveClass(/highlight-pending/);await reduced.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await expect(reduced).toHaveClass(/highlight-visible/);await expect.poll(()=>reduced.evaluate(e=>e.getAnimations().some(a=>a.transitionProperty==='background-size'))).toBe(true);
+test('destaques animam e reiniciam durante a leitura mesmo com movimento reduzido',async({page})=>{
+ for(const motion of ['no-preference','reduce'])for(const url of ['/privacidade.html','/termos.html']){
+  await page.emulateMedia({reducedMotion:motion});await page.goto(url);
+  const highlight=page.locator('.reading-highlight').last(),letters=highlight.locator('.reading-letter');
+  await expect(highlight).toHaveClass(/highlight-pending/);expect(await letters.count()).toBeGreaterThan(5);
+  await highlight.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await expect(highlight).toHaveClass(/highlight-visible/);await expect.poll(()=>letters.last().evaluate(e=>e.getAnimations().length)).toBeGreaterThan(0);await expect(letters.last()).toHaveCSS('font-weight','700');
+  await page.evaluate(()=>window.scrollTo({top:0,behavior:'instant'}));await expect(highlight).toHaveClass(/highlight-pending/);await expect(letters.first()).toHaveCSS('font-weight','400');
+  await highlight.evaluate(e=>e.scrollIntoView({block:'center',behavior:'instant'}));await expect(highlight).toHaveClass(/highlight-visible/);await expect.poll(()=>letters.first().evaluate(e=>e.getAnimations().length)).toBeGreaterThan(0);
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(await page.evaluate(()=>innerWidth));
  }
 });
@@ -96,16 +99,16 @@ test('texto destacado e links continuam disponíveis sem JavaScript',async({brow
  await context.close();
 });
 
-test('o sublinhado e o negrito mudam visivelmente enquanto o trecho entra na tela',async({page})=>{
- await page.setViewportSize({width:390,height:844});
- await page.emulateMedia({reducedMotion:'reduce'});
+test('traço e negrito avançam letra por letra no mesmo ritmo, em cerca de um segundo',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.emulateMedia({reducedMotion:'reduce'});
  for(const url of ['/privacidade.html','/termos.html']){
-  await page.goto(url);const highlight=page.locator('.reading-highlight').last();
-  await expect(highlight).toHaveCSS('font-weight','400');
-  await highlight.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
-  await expect(highlight).toHaveClass(/highlight-visible/);await page.waitForTimeout(500);
-  const mid=await highlight.evaluate(el=>({line:parseFloat(getComputedStyle(el).backgroundSize),weight:Number(getComputedStyle(el).fontWeight)}));
-  expect(mid.line).toBeGreaterThan(1);expect(mid.line).toBeLessThan(98);expect(mid.weight).toBeGreaterThan(400);expect(mid.weight).toBeLessThan(700);
-  await expect(highlight).toHaveCSS('font-weight','700');await expect(highlight).toHaveCSS('background-size','100% 3px');
+  await page.goto(url);const highlight=page.locator('.reading-highlight').last(),letters=highlight.locator('.reading-letter');
+  await expect(letters.first()).toHaveCSS('font-weight','400');await highlight.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));await expect(highlight).toHaveClass(/highlight-visible/);
+  await page.waitForTimeout(450);
+  await expect(letters.first()).toHaveCSS('font-weight','700');await expect(letters.first()).toHaveCSS('background-size','100% 3px');
+  await expect(letters.last()).toHaveCSS('font-weight','400');await expect(letters.last()).toHaveCSS('background-size','0% 3px');
+  const duration=await letters.last().evaluate(el=>el.getAnimations()[0].effect.getTiming().delay+el.getAnimations()[0].effect.getTiming().duration);expect(duration).toBeLessThanOrEqual(1100);
+  await expect(letters.last()).toHaveCSS('font-weight','700');await expect(letters.last()).toHaveCSS('background-size','100% 3px');
+  const original=await highlight.locator('.reading-sr-only').textContent(),visual=await highlight.locator('[aria-hidden=true]').textContent();expect(visual).toBe(original);
  }
 });
