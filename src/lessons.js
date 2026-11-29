@@ -171,6 +171,14 @@ export class LessonLibrary {
     next.unshift(validated); this.persist(next);
     return clone(validated);
   }
+  replaceWithBackup(lesson) {
+    const original = this.lessons.find(item => item.id === lesson.id);
+    if (!original) throw Error('A cópia deste dispositivo não foi encontrada.');
+    const backup = validateLesson({ ...clone(original), id: uid(), title: original.title + ' (cópia deste aparelho)' }, { draft: true });
+    const incoming = compactLesson(validateLesson({ ...lesson, updatedAt: Date.now() }, { draft: true }));
+    this.persist([incoming, backup, ...this.lessons.filter(item => item.id !== lesson.id)]);
+    return clone(incoming);
+  }
   remove(id) { this.persist(this.lessons.filter(l => l.id !== id)); }
   duplicate(id) {
     const source = this.lessons.find(l => l.id === id);

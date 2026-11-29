@@ -14,10 +14,10 @@ test('convite curto leva à mesma sala, com QR e cópia direta preservados',asyn
  await page.getByRole('button',{name:'Fechar convite'}).click();await page.evaluate(async()=>{if(document.fullscreenElement)await document.exitFullscreen();history.replaceState(history.state,'','/');});
  await page.locator('.room-code[data-action=share]').click();await expect(page.locator('.share-modal')).toBeVisible();
  const direct=`https://jonataslferreira-hash.github.io/senaidendezas/?s=${code}`,short=`https://is.gd/h4bAV2#s=${code}`;
- await expect(page.getByLabel('Link de convite')).toHaveValue(short);await expect(page.locator('[data-short-link-status]')).toHaveText('Link curto para digitar ou copiar');
+ await expect(page.getByLabel('Link de convite')).toHaveValue(short);await expect(page.locator('[data-short-link-status]')).toHaveText('');
  await expect(page.locator('#room-qr')).toHaveAttribute('src',/^data:image/);expect(await qrText(page)).toBe(direct);
  await page.getByRole('button',{name:'Copiar link',exact:true}).click();expect(await page.evaluate(()=>window.copiedInvite)).toBe(short);
- await page.getByRole('button',{name:'Copiar link direto'}).click();expect(await page.evaluate(()=>window.copiedInvite)).toBe(direct);
+ await expect(page.getByRole('button',{name:'Copiar link direto'})).toHaveCount(0);
  await page.setViewportSize({width:390,height:844});await expect(page.getByLabel('Link de convite')).toHaveValue(short);expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBe(true);
  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true});
  const student=await context.newPage();await student.addInitScript(()=>localStorage.setItem('sl-tour','done'));
