@@ -44,6 +44,14 @@ import { slideTemplates, deckTemplates, slideTemplateCategories, templateThemeCh
 import { createTemplateStore } from './template-store.js';
 
 import { archiveImportedPages, fillAssetImages, hydrateLesson, removePageAssets } from './assets.js';
+// Compare portable content, not device save timestamps or local asset identifiers.
+async function cloudFingerprint(lesson) {
+  const normalized = validateLesson(lesson, { draft: true });
+  delete normalized.updatedAt;
+  const bytes = new TextEncoder().encode(JSON.stringify(normalized));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
 const assetImage = (slide, cls = '') => `<img class="${cls}" ${slide.image ? `src="${esc(slide.image)}"` : `data-asset-id="${esc(slide.assetId)}"`} alt="${esc(slide.imageAlt || slide.title)}">`;
 import { HardwareViewer } from './models.js';
 import { ModelThumbnails } from './model-thumbnail.js';
@@ -256,7 +264,7 @@ export class Studio {
     return owner?.[this.audioField(scope)];
   }
   audioField(scope){return scope==='quiz-lobby'?'lobbyAudio':scope==='quiz-question'?'questionAudio':scope==='quiz'?'quizAudio':'audio';}
-  linkCloud(id,path){const uid=this.account.user?.id;if(!uid||!path)return;this.cloudLinks[uid]||={};this.cloudLinks[uid][id]={path,savedAt:Date.now()};try{localStorage.setItem('sl-cloud-links',JSON.stringify(this.cloudLinks));}catch{}}
+  linkCloud(id,path,fingerprint){const uid=this.account.user?.id;if(!uid||!path)return;this.cloudLinks[uid]||={};const previous=this.cloudLinks[uid][id];this.cloudLinks[uid][id]={path,savedAt:Date.now(),...(fingerprint?{fingerprint}:previous?.path===path&&previous.fingerprint?{fingerprint:previous.fingerprint}:{})};try{localStorage.setItem('sl-cloud-links',JSON.stringify(this.cloudLinks));}catch{}}
   cloudFor(lesson){const link=this.cloudLinks[this.account.user?.id]?.[lesson.id];return this.cloudItems.find(item=>item.path===link?.path||item.path==='r2:'+lesson.id||item.id===lesson.id);}
   cloudLessonIds(item){
     const linked=Object.entries(this.cloudLinks[this.account.user?.id]||{})
@@ -396,6 +404,8 @@ export class Studio {
         status.classList.remove('unsaved');
       }
     } catch (error) {
+      const status=document.querySelector('.save-state');
+      if(status){status.textContent='Salvo neste dispositivo · nuvem pendente';status.classList.add('unsaved');}
       this.callbacks.toast(error?.message || 'Não foi possível salvar automaticamente.');
     }
   }
@@ -480,12 +490,30 @@ export class Studio {
         if(!current())return;
         const lesson = validateLesson(await hydrateLesson(this.draft, true), { draft: true });
         if(!current())return;
+        const fingerprint = await cloudFingerprint(lesson);
+        let existingCloud = this.cloudFor(lesson);
+        const link = this.cloudLinks[uid]?.[lesson.id];
+        // Mesmo sem metadados locais, verifique se outra máquina já criou o arquivo.
+        if(!existingCloud && !link){
+          const items=await listCloudLessons(this.account.client);
+          if(!current())return;
+          existingCloud=items.find(item=>item.path==='r2:'+lesson.id||item.id===lesson.id);
+        }
+        const path = existingCloud?.path || link?.path;
+        if (path) {
+          const remote = validateLesson(await readCloudLesson(this.account.client,path), {draft:true});
+          const remoteFingerprint = await cloudFingerprint(remote);
+          if (!current()) return;
+          if (remoteFingerprint !== fingerprint && remoteFingerprint !== link?.fingerprint) {
+            throw Error('A versão na nuvem mudou ou ainda não foi comparada. Suas alterações estão salvas neste dispositivo. Volte à biblioteca e abra a aula para escolher qual versão usar.');
+          }
+        }
         if(!silent)this.callbacks.toast('Salvando aula neste dispositivo e na nuvem…');
         const {thumbnailFor}=await import('./cover-render.js');
         const cover=await thumbnailFor(lesson).catch(()=>'');
         if(!current())return;
         const stored = await saveCloudLesson(this.account.client, lesson, cover);
-        if(!current())return;this.linkCloud(lesson.id,stored.path);clearCloudListCache(uid);if(this.cloudLoaded)this.cloudCacheOnly=true;
+        if(!current())return;this.linkCloud(lesson.id,stored.path,fingerprint);clearCloudListCache(uid);if(this.cloudLoaded)this.cloudCacheOnly=true;
         try{const items=await listCloudLessons(this.account.client);if(!current())return;this.cloudItems=items;this.cloudLoaded=true;this.cloudCacheOnly=false;writeCloudListCache(uid,items);this.cloudMessage=items.length?`${items.length} ${items.length===1?'aula':'aulas'} nesta conta.`:'Aula enviada. Atualize os arquivos para conferir a lista.';}catch{if(!current())return;this.cloudLoaded=true;this.cloudMessage='A aula foi salva, mas a lista não pôde ser atualizada. Clique em Atualizar arquivos.';}
         if(!silent)this.callbacks.toast(stored.coverSynced===false?'Aula salva neste dispositivo e na nuvem. A capa da lista aguarda a atualização do Worker.':stored.compressed ? 'Aula salva neste dispositivo e na nuvem. Compressão economizou ' + Math.round((1 - stored.bytes / stored.originalBytes) * 100) + '%.' : 'Aula salva neste dispositivo e na nuvem.');
       } else if (action === 'cloud-delete') {
@@ -500,7 +528,7 @@ export class Studio {
         this.dialog=null;
         this.callbacks.toast('Aula excluída da nuvem.');
       } else if (['cloud-open','cloud-present','cloud-cover'].includes(action)) {
-        const item = this.cloudItems[Number(target.dataset.cloudIndex)]; if (!item) throw Error('Atualize a lista de arquivos.');
+        const item = this.cloudItems[Number(target.dataset.cloudIndex)] || (target.dataset.cloudPath?{path:target.dataset.cloudPath}:null); if (!item) throw Error('Atualize a lista de arquivos.');
         if(action==='cloud-present')this.requestPresentationFullscreen();
         const input = await readCloudLesson(this.account.client, item.path);
         if (!current()) return;
@@ -515,22 +543,43 @@ export class Studio {
         const linkedId=Object.entries(this.cloudLinks[uid]||{}).find(([,v])=>v.path===item.path)?.[0];
         const cloudId=item.path.startsWith('r2:')?item.path.slice(3):parsed.id;
         const existing=this.library.lessons.find(lesson=>lesson.id===(linkedId||cloudId));
+        const fingerprint=await cloudFingerprint(parsed);
+        if(existing && action==='cloud-cover'){this.openCoverDialog(existing);return;}
         if(existing){
-          this.callbacks.toast('Uma cópia local já existe; suas alterações foram preservadas.');
-          if(action==='cloud-present')await this.launch(existing,false,false);else if(action==='cloud-cover')this.openCoverDialog(existing);else this.open(existing.id);
-          return;
+          const localFingerprint=await cloudFingerprint(await hydrateLesson(existing,true));
+          if(!current())return;
+          if(!this.library.isCurrent?.())throw Error('A biblioteca mudou em outra aba. Recarregue esta página antes de abrir a aula da nuvem.');
+          if(localFingerprint===fingerprint){
+            this.linkCloud(existing.id,item.path,fingerprint);
+            if(action==='cloud-present')await this.launch(existing,false,false);else this.open(existing.id);
+            return;
+          }
+          const link=this.cloudLinks[uid]?.[existing.id];
+          if(options.choice!=='cloud' && link?.fingerprint===fingerprint){
+            if(action==='cloud-present')await this.launch(existing,false,false);else this.open(existing.id);
+            return;
+          }
+          if(options.choice!=='cloud' && !(link?.fingerprint===localFingerprint && link?.fingerprint!==fingerprint)){
+            this.dialog={type:'cloud-conflict',uid,path:item.path,id:existing.id,action};
+            return;
+          }
         }
         const archived = await archiveImportedPages(parsed);
         if(!current()){await removePageAssets(archived.ids).catch(()=>{});return;}
         if(!this.library.isCurrent?.()){await removePageAssets(archived.ids).catch(()=>{});throw Error('A biblioteca mudou em outra aba. Recarregue esta página antes de abrir a aula da nuvem.');}
         const concurrent=this.library.lessons.find(lesson=>lesson.id===(linkedId||cloudId));
-        if(concurrent){await removePageAssets(archived.ids).catch(()=>{});if(!current())return;this.callbacks.toast('Uma cópia local já existe; suas alterações foram preservadas.');if(action==='cloud-present')await this.launch(concurrent,false,false);else if(action==='cloud-cover')this.openCoverDialog(concurrent);else this.open(concurrent.id);return;}
+        if(concurrent && !existing){await removePageAssets(archived.ids).catch(()=>{});throw Error('Uma cópia local apareceu durante o download. Tente abrir novamente.');}
         let saved;
-        try { saved = this.library.save({...archived.lesson,id:linkedId||cloudId});this.linkCloud(saved.id,item.path); }
+        try {
+          if(existing && options.choice==='cloud') saved=this.library.replaceWithBackup({...archived.lesson,id:existing.id});
+          else saved=this.library.save({...archived.lesson,id:linkedId||cloudId});
+          this.linkCloud(saved.id,item.path,fingerprint);
+          if(existing && options.choice==='cloud')this.callbacks.toast('Versão da nuvem aberta. A versão deste dispositivo foi guardada como cópia.');
+        }
         catch (error) { await removePageAssets(archived.ids).catch(() => {}); throw error; }
         if(action==='cloud-present')await this.launch(saved,false,false);else if(action==='cloud-cover')this.openCoverDialog(saved);else this.open(saved.id);
       }
-    } catch (error) { if(current()){this.cloudLoaded=true;this.cloudMessage=error.message||'Não foi possível consultar as aulas. Clique em Atualizar arquivos para tentar novamente.';if(!silent)this.callbacks.toast(this.cloudMessage);} }
+    } catch (error) { if(current()){this.cloudLoaded=true;this.cloudMessage=error.message||'Não foi possível consultar as aulas. Clique em Atualizar arquivos para tentar novamente.';if(!silent)this.callbacks.toast(this.cloudMessage);else if(action==='cloud-save')throw error;} }
     finally {
       if(current()){
         this.cloudBusy = false;
@@ -683,7 +732,7 @@ export class Studio {
   editor() {
     const l = this.draft;
     const questionTotal = totalQuestionCount(l), slidesTotal=exportableSlides(l).length;
-    return this.shell(`<main class="studio-editor ${this.metaExpanded ? 'expanded-meta' : ''}">${this.groups.editorMarkup()}<div class="editor-heading"><div class="editor-heading-main">${button('library', studioIcon('chevron'), 'quiet editor-back editor-icon', 'aria-label="Voltar" title="Voltar"')}<div class="editor-title-block"><strong class="editor-title">${esc(l.title)}</strong><span class="editor-heading-meta">${this.groups.live?`<span class="editor-group-presence" data-collab-status>${this.groups.statusMarkup()}</span>`:`<span class="editor-heading-hint">${slidesTotal} ${slidesTotal===1?'slide':'slides'} · ${questionTotal} ${questionTotal===1?'pergunta':'perguntas'}</span>`}</span></div></div><div class="editor-context">${this.editorMusic.headerMarkup()}<span data-account-profile>${this.account.profile()}</span></div></div><div class="editor-command-row"><div class="mobile-editor-history">${this.tab==='slides'&&this.visualMode&&!isLiveStage(this.currentBlock()?.type)?this.designer.historyMarkup():''}</div><button type="button" class="studio-btn mobile-activity-list" data-studio-action="list-activities">${studioIcon('sequence')}<span>Roteiro</span></button><div class="mobile-primary-actions">${this.editorSaveControls()}${this.tab==='slides'&&this.visualMode&&!isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-storage-ai="toggle" aria-label="storageAI" title="storageAI" aria-pressed="${Boolean(this.ai.open)}" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}</button>`:''}${this.tab==='slides'&&isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-studio-action="stage-ai-assist" aria-label="Storage AI nesta etapa" title="Storage AI nesta etapa" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}</button>`:''}${button('present-draft','▷','accent studio-launch','aria-label="Apresentar" title="Apresentar" '+(this.launching?'disabled':''))}</div><div class="editor-tabs" role="tablist" aria-label="Conteúdo da aula">${activityTabs(l,this.tab,this.currentBlock()?.id,this.groups.canEdit)}</div><button type="button" class="studio-btn quiet mobile-editor-actions" data-studio-action="mobile-actions" aria-expanded="false" aria-controls="editor-actions" aria-label="Opções da aula" title="Opções da aula">···</button><div class="editor-top-actions" id="editor-actions"><div class="mobile-actions-heading"><strong>Opções da aula</strong><button type="button" class="studio-btn" data-studio-action="close-mobile-actions" aria-label="Fechar opções">×</button></div><details class="editor-more"><summary aria-label="Mais opções da aula">${studioIcon('more')}<span class="mobile-action-label">Projeto</span></summary><div>${button('rename-draft','Renomear','quiet','aria-label="Editar título e descrição"')}${button('export-draft','Baixar JSON','quiet')}${this.tab==='slides'&&this.currentBlock()?.type==='slides'&&!l.slides[this.index]?.game&&l.slides[this.index]?.recoveredGame&&this.groups.canEdit?button('undo-recover-slide','Restaurar atividade guardada','quiet'):''}${this.tab==='slides'&&!isLiveStage(this.currentBlock()?.type)&&l.slides[this.index]?.kind!=='canvas'?button('toggle-visual',this.visualMode?'Opções do slide':'Editor visual','quiet'):''}</div></details><details class="editor-more editor-download"><summary aria-label="Baixar apresentação" title="Baixar apresentação">${studioIcon('download')}<span class="mobile-action-label">Baixar</span></summary><div>${button('export-pdf','Baixar PDF','quiet')}${button('export-pptx','Baixar PPTX','quiet')}${this.tab==='slides'?button('export-png','Baixar PNG deste slide','quiet'):''}</div></details><details class="editor-more editor-sharing"><summary aria-label="Compartilhar e colaborar" title="Compartilhar e colaborar">${studioIcon('share')}<span class="mobile-action-label">Compartilhar</span></summary><div><button type="button" class="studio-btn quiet" data-group-action="share">${studioIcon('collaborate')} Colaborar</button><button type="button" class="studio-btn quiet" data-chat-action="open">${studioIcon('chat')} Chat</button>${button('share-presentation',studioIcon('share')+' Compartilhar','quiet')}</div></details>${this.tab==='slides'&&this.visualMode&&!isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-storage-ai="toggle" aria-label="Storage AI" title="Storage AI" aria-pressed="${Boolean(this.ai.open)}" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}<span class="mobile-action-label">storageAI</span></button>`:''}${this.editorSaveControls()}${this.tab==='slides'&&isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-studio-action="stage-ai-assist" aria-label="Storage AI nesta etapa" title="Storage AI nesta etapa" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}<span class="mobile-action-label">storageAI</span></button>`:''}${button('present-draft', 'Apresentar ↗', 'accent studio-launch', this.launching ? 'disabled' : '')}</div></div><div class="editor-workspace ${this.visualMode && this.tab === 'slides' ? 'visual-workspace' : ''}"><aside class="editor-outline" data-outline-lesson="${esc(l.id)}"><div class="outline-heading"><span>${this.currentBlock()?.type==='poll'?'ENQUETES':isGameType(this.currentBlock()?.type)?blockNames[this.currentBlock().type].toUpperCase():this.tab === 'slides' ? 'SEQUÊNCIA DA AULA' : 'PERGUNTAS'}</span></div><div class="outline-actions">${this.itemActions(this.tab==='slides'?'slide':'question',this.tab==='slides'?this.index:this.questionIndex,this.tab==='slides'?l.slides.length:l.questions.length)}${button(this.tab === 'slides' ? 'add-slide' : 'add-question', '+', 'outline-add', `aria-label="${this.tab === 'slides' ? 'Adicionar slide' : 'Adicionar pergunta'}"`)}</div><div class="outline-items">${this.visibleItems().map(({item,index:i},position) => `<button class="outline-item ${i === (this.tab === 'slides' ? this.index : this.questionIndex) ? 'active' : ''}" data-studio-action="${this.tab === 'slides' ? 'select-slide' : 'select-question'}" data-index="${i}">${this.tab==='slides'?this.slideThumbnail(item):''}<span>${String(position + 1).padStart(2, '0')}</span><div><strong ${i === (this.tab === 'slides' ? this.index : this.questionIndex) ? 'data-current-label' : ''}>${esc((this.tab === 'slides' ? item.title : item.text) || 'Sem título')}</strong><small>${this.tab === 'slides' ? (item.poll ? 'Enquete' : item.game ? gameNames[item.game.type] : kindLabel(item.kind)) : esc(item.difficulty) + ' · ' + item.seconds + ' s'}</small></div>${this.tab==='slides'&&this.groups.live?`<span class="collaborator-avatars outline-presence" data-slide-presence="${esc(item.id)}"></span>`:''}</button>`).join('')}</div></aside><section class="editor-form-area">${this.slideRecoveryMarkup()}${this.tab==='quiz'?gameSettingsMarkup(l,this.gameSettingsOpen):!this.visualMode&&!isLiveStage(this.currentBlock()?.type)&&l.slides[this.index].kind!=='canvas'?audioEditor(l.slides[this.index].audio,'slide'):''}${this.tab === 'slides' ? this.currentBlock()?.type==='poll'?this.pollBlockEditor():(isGameType(this.currentBlock()?.type)||l.slides[this.index]?.game)?this.stages.markup():(this.visualMode ? this.itemToolbar('slide', this.index, l.slides.length) + this.mobileSlidePreviews() + this.designer.markup(false,false) : this.slideEditor()) + (this.visualMode?'':this.slideActivities()) : this.quizEditor()}</section><aside class="editor-preview-area"><span class="studio-kicker">UM OLHAR DA TURMA</span><div id="editor-mini-preview">${this.previewMarkup()}</div></aside></div></main>`);
+    return this.shell(`<main class="studio-editor ${this.metaExpanded ? 'expanded-meta' : ''}">${this.groups.editorMarkup()}<div class="editor-heading"><div class="editor-heading-main">${button('library', studioIcon('chevron'), 'quiet editor-back editor-icon', 'aria-label="Voltar" title="Voltar"')}<div class="editor-title-block"><strong class="editor-title">${esc(l.title)}</strong><span class="editor-heading-meta">${this.groups.live?`<span class="editor-group-presence" data-collab-status>${this.groups.statusMarkup()}</span>`:`<span class="editor-heading-hint">${slidesTotal} ${slidesTotal===1?'slide':'slides'} · ${questionTotal} ${questionTotal===1?'pergunta':'perguntas'}</span>`}</span></div></div><div class="editor-context">${this.editorMusic.headerMarkup()}<span data-account-profile>${this.account.profile()}</span></div></div><div class="editor-command-row"><div class="mobile-editor-history">${this.tab==='slides'&&this.visualMode&&!isLiveStage(this.currentBlock()?.type)?this.designer.historyMarkup():''}</div><button type="button" class="studio-btn mobile-activity-list" data-studio-action="list-activities" aria-label="Roteiro" title="Roteiro">${studioIcon('sequence')}<span>Roteiro</span></button><div class="mobile-primary-actions">${this.editorSaveControls()}${this.tab==='slides'&&this.visualMode&&!isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-storage-ai="toggle" aria-label="storageAI" title="storageAI" aria-pressed="${Boolean(this.ai.open)}" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}</button>`:''}${this.tab==='slides'&&isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-studio-action="stage-ai-assist" aria-label="Storage AI nesta etapa" title="Storage AI nesta etapa" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}</button>`:''}${button('present-draft','▷','accent studio-launch','aria-label="Apresentar" title="Apresentar" '+(this.launching?'disabled':''))}<details class="editor-more editor-download mobile-direct-menu"><summary aria-label="Baixar apresentação" title="Baixar apresentação">${studioIcon('download')}<span class="mobile-action-label">Baixar</span></summary><div>${button('export-pdf','Baixar PDF','quiet')}${button('export-pptx','Baixar PPTX','quiet')}${this.tab==='slides'?button('export-png','Baixar PNG deste slide','quiet'):''}</div></details><details class="editor-more editor-sharing mobile-direct-menu"><summary aria-label="Compartilhar e colaborar" title="Compartilhar e colaborar">${studioIcon('people')}<span class="mobile-action-label">Compartilhar</span></summary><div><button type="button" class="studio-btn quiet" data-group-action="share">${studioIcon('collaborate')} Colaborar</button><button type="button" class="studio-btn quiet" data-chat-action="open">${studioIcon('chat')} Chat</button>${button('share-presentation',studioIcon('share')+' Compartilhar','quiet')}</div></details></div><div class="editor-tabs" role="tablist" aria-label="Conteúdo da aula">${activityTabs(l,this.tab,this.currentBlock()?.id,this.groups.canEdit)}</div><button type="button" class="studio-btn quiet mobile-editor-actions" data-studio-action="mobile-actions" aria-expanded="false" aria-controls="editor-actions" aria-label="Opções da aula" title="Opções da aula">···</button><div class="editor-top-actions" id="editor-actions"><div class="mobile-actions-heading"><strong>Opções da aula</strong><button type="button" class="studio-btn" data-studio-action="close-mobile-actions" aria-label="Fechar opções">×</button></div><details class="editor-more"><summary aria-label="Mais opções da aula">${studioIcon('more')}<span class="mobile-action-label">Projeto</span></summary><div>${button('rename-draft','Renomear','quiet','aria-label="Editar título e descrição"')}${button('export-draft','Baixar JSON','quiet')}${this.tab==='slides'&&this.currentBlock()?.type==='slides'&&!l.slides[this.index]?.game&&l.slides[this.index]?.recoveredGame&&this.groups.canEdit?button('undo-recover-slide','Restaurar atividade guardada','quiet'):''}${this.tab==='slides'&&!isLiveStage(this.currentBlock()?.type)&&l.slides[this.index]?.kind!=='canvas'?button('toggle-visual',this.visualMode?'Opções do slide':'Editor visual','quiet'):''}</div></details><div class="mobile-project-options">${button('rename-draft','Renomear','quiet','aria-label="Editar título e descrição"')}${button('export-draft','Baixar JSON','quiet')}${this.tab==='slides'&&!isLiveStage(this.currentBlock()?.type)&&l.slides[this.index]?.kind!=='canvas'?button('toggle-visual',this.visualMode?'Opções do slide':'Editor visual','quiet'):''}</div><details class="editor-more editor-download"><summary aria-label="Baixar apresentação" title="Baixar apresentação">${studioIcon('download')}<span class="mobile-action-label">Baixar</span></summary><div>${button('export-pdf','Baixar PDF','quiet')}${button('export-pptx','Baixar PPTX','quiet')}${this.tab==='slides'?button('export-png','Baixar PNG deste slide','quiet'):''}</div></details><details class="editor-more editor-sharing"><summary aria-label="Compartilhar e colaborar" title="Compartilhar e colaborar">${studioIcon('people')}<span class="mobile-action-label">Compartilhar</span></summary><div><button type="button" class="studio-btn quiet" data-group-action="share">${studioIcon('collaborate')} Colaborar</button><button type="button" class="studio-btn quiet" data-chat-action="open">${studioIcon('chat')} Chat</button>${button('share-presentation',studioIcon('share')+' Compartilhar','quiet')}</div></details>${this.tab==='slides'&&this.visualMode&&!isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-storage-ai="toggle" aria-label="Storage AI" title="Storage AI" aria-pressed="${Boolean(this.ai.open)}" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}<span class="mobile-action-label">storageAI</span></button>`:''}${this.editorSaveControls()}${this.tab==='slides'&&isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-studio-action="stage-ai-assist" aria-label="Storage AI nesta etapa" title="Storage AI nesta etapa" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}<span class="mobile-action-label">storageAI</span></button>`:''}${button('present-draft', 'Apresentar ↗', 'accent studio-launch', this.launching ? 'disabled' : '')}</div></div><div class="editor-workspace ${this.visualMode && this.tab === 'slides' ? 'visual-workspace' : ''}"><aside class="editor-outline" data-outline-lesson="${esc(l.id)}"><div class="outline-heading"><span>${this.currentBlock()?.type==='poll'?'ENQUETES':isGameType(this.currentBlock()?.type)?blockNames[this.currentBlock().type].toUpperCase():this.tab === 'slides' ? 'SEQUÊNCIA DA AULA' : 'PERGUNTAS'}</span></div><div class="outline-actions">${this.itemActions(this.tab==='slides'?'slide':'question',this.tab==='slides'?this.index:this.questionIndex,this.tab==='slides'?l.slides.length:l.questions.length)}${button(this.tab === 'slides' ? 'add-slide' : 'add-question', '+', 'outline-add', `aria-label="${this.tab === 'slides' ? 'Adicionar slide' : 'Adicionar pergunta'}"`)}</div><div class="outline-items">${this.visibleItems().map(({item,index:i},position) => `<button class="outline-item ${i === (this.tab === 'slides' ? this.index : this.questionIndex) ? 'active' : ''}" data-studio-action="${this.tab === 'slides' ? 'select-slide' : 'select-question'}" data-index="${i}">${this.tab==='slides'?this.slideThumbnail(item):''}<span>${String(position + 1).padStart(2, '0')}</span><div><strong ${i === (this.tab === 'slides' ? this.index : this.questionIndex) ? 'data-current-label' : ''}>${esc((this.tab === 'slides' ? item.title : item.text) || 'Sem título')}</strong><small>${this.tab === 'slides' ? (item.poll ? 'Enquete' : item.game ? gameNames[item.game.type] : kindLabel(item.kind)) : esc(item.difficulty) + ' · ' + item.seconds + ' s'}</small></div>${this.tab==='slides'&&this.groups.live?`<span class="collaborator-avatars outline-presence" data-slide-presence="${esc(item.id)}"></span>`:''}</button>`).join('')}</div></aside><section class="editor-form-area">${this.slideRecoveryMarkup()}${this.tab==='quiz'?gameSettingsMarkup(l,this.gameSettingsOpen):!this.visualMode&&!isLiveStage(this.currentBlock()?.type)&&l.slides[this.index].kind!=='canvas'?audioEditor(l.slides[this.index].audio,'slide'):''}${this.tab === 'slides' ? this.currentBlock()?.type==='poll'?this.pollBlockEditor():(isGameType(this.currentBlock()?.type)||l.slides[this.index]?.game)?this.stages.markup():(this.visualMode ? this.itemToolbar('slide', this.index, l.slides.length) + this.mobileSlidePreviews() + this.designer.markup(false,false) : this.slideEditor()) + (this.visualMode?'':this.slideActivities()) : this.quizEditor()}</section><aside class="editor-preview-area"><span class="studio-kicker">UM OLHAR DA TURMA</span><div id="editor-mini-preview">${this.previewMarkup()}</div></aside></div></main>`);
   }
   slideRecoveryMarkup() {
     const slide=this.draft?.slides[this.index],block=this.currentBlock();
@@ -842,6 +891,10 @@ export class Studio {
     }
     if(this.dialog.type==='leave'){
       return `<div class="modal-backdrop"><section class="studio-dialog leave-dialog" role="alertdialog" aria-modal="true" aria-labelledby="studio-dialog-title"><h2 id="studio-dialog-title">Sair sem salvar?</h2><p>Esta aula tem alterações que ainda não foram salvas. Quer mesmo sair?</p><div>${button('cancel-dialog','Continuar editando','quiet')}${button('leave-discard','Sair sem salvar','danger')}${button('leave-save','Salvar e sair','accent')}</div></section></div>`;
+    }
+    if(this.dialog.type==='cloud-conflict'){
+      if(this.dialog.uid!==this.account.user?.id)return '';
+      return `<div class="modal-backdrop"><section class="studio-dialog" role="dialog" aria-modal="true" aria-labelledby="studio-dialog-title"><h2 id="studio-dialog-title">Versões diferentes da aula</h2><p>A versão deste aparelho é diferente da versão na nuvem. Qual deseja abrir? Ao abrir a versão da nuvem, a versão deste aparelho será guardada como uma cópia separada.</p><div>${button('cancel-dialog','Cancelar','quiet')}${button('conflict-local','Abrir versão deste aparelho','quiet')}${button('conflict-cloud','Abrir versão da nuvem','accent')}</div></section></div>`;
     }
     if(this.dialog.type==='cloud-delete'){
       if(this.dialog.uid!==this.account.user?.id)return '';
@@ -1124,6 +1177,21 @@ export class Studio {
     if(action==='close-navigation'){target.closest('dialog')?.close();return;}
     if(this.view==='editor'&&this.groups.live&&!this.groups.canEdit&&!['library','select-slide','select-question','tab-slides','tab-quiz','toggle-visual','list-activities','preview-draft','present-draft','share-presentation','export-draft','stage-ai-assist'].includes(action)){this.callbacks.toast('Sua permissão permite '+(this.groups.role==='commenter'?'comentar':'visualizar')+' esta aula.');return;}
     if (this.importing && action !== 'cancel-import') return;
+    if (action === 'conflict-local' || action === 'conflict-cloud') {
+      const dialog=this.dialog;
+      if(dialog?.type!=='cloud-conflict'||dialog.uid!==this.account.user?.id)return;
+      this.dialog=null;
+      if(action==='conflict-local'){
+        const lesson=this.library.lessons.find(l=>l.id===dialog.id);
+        if(!lesson||!this.library.isCurrent())throw Error('A biblioteca mudou. Recarregue a página.');
+        if(dialog.action==='cloud-present')await this.launch(lesson,false,false);else this.open(lesson.id);
+        this.callbacks.render();
+      } else {
+        const index=this.cloudItems.findIndex(item=>item.path===dialog.path);
+        await this.cloudAction(dialog.action,{dataset:{cloudIndex:String(index),cloudPath:dialog.path}},{choice:'cloud'});
+      }
+      return;
+    }
     if (action.startsWith('cloud-')) { await this.cloudAction(action, target); return; }
     const id = target.dataset.id;
     const lookup = () => this.library.lessons.find(l => l.id === id);
@@ -1250,7 +1318,7 @@ export class Studio {
     else if (action === 'online-library-model') { this.openOnlineModelLibrary(); return; }
     else if (action === 'stage-ai-assist') { this.stages.aiAssist(); return; }
     else if (action === 'restore-demo') { const l = this.library.restoreDemo(); this.open(l.id); }
-    else if (action === 'edit') {if(await this.groups.openForLesson(id))return;this.open(id);}
+    else if (action === 'edit') {if(await this.groups.openForLesson(id))return;const item=this.cloudFor(lookup()||{}),path=this.cloudLinks[this.account.user?.id]?.[id]?.path;if((item||path)&&this.account.user){await this.cloudAction('cloud-open',{dataset:{cloudIndex:String(this.cloudItems.indexOf(item)),cloudPath:path}});return;}if(this.account.user&&!this.cloudLoaded)throw Error('Aguarde a consulta à nuvem antes de abrir a aula.');this.open(id);}
     else if (action === 'save') { await this.saveEditor(); return; }
     else if (action === 'duplicate') { this.library.duplicate(id); this.callbacks.toast('Cópia adicionada à biblioteca.'); }
     else if (action === 'rename' || action === 'delete') this.dialog = { type: action, id };
@@ -1287,7 +1355,7 @@ export class Studio {
         if(action==='present')this.requestPresentationFullscreen();
         await this.groups.open(shared.id);
         await this.launch(this.draft,action==='preview',false);
-      }else await this.launch(lookup(),action==='preview');
+      }else {const item=this.cloudFor(lookup()||{}),path=this.cloudLinks[this.account.user?.id]?.[id]?.path;if(action==='present'&&(item||path)&&this.account.user){await this.cloudAction('cloud-present',{dataset:{cloudIndex:String(this.cloudItems.indexOf(item)),cloudPath:path}});return;}if(action==='present'&&this.account.user&&!this.cloudLoaded)throw Error('Aguarde a consulta à nuvem antes de apresentar a aula.');await this.launch(lookup(),action==='preview');}
       return;
     }
     else if (['preview-draft', 'present-draft'].includes(action)) { this.save(); await this.launch(this.draft, action === 'preview-draft', action === 'present-draft', this.tab==='slides'?this.index:undefined, action==='present-draft'); return; }

@@ -145,3 +145,24 @@ html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-s
     aspect-ratio:var(--slide-aspect,1.777778);transform:none;
   }
 }
+
+@media(max-width:400px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-activity-list span{display:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-activity-list{width:30px;min-width:30px;padding:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-direct-menu summary{width:30px;min-width:30px;padding:0}
+}
+@media(max-width:340px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history{gap:2px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history button,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-activity-list,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions :is(.studio-btn,.editor-icon),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls button,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-direct-menu summary,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-actions{width:28px;min-width:28px;padding:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{gap:2px}
+}
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .mobile-direct-menu>div .studio-btn{
+    width:100%;min-width:0;height:auto;min-height:40px;padding:8px;justify-content:flex-start;white-space:normal;text-align:left
+  }
+}
