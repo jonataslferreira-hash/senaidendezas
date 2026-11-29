@@ -109,3 +109,37 @@ html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspect
 html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-empty{padding:0}
 html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-editor-v2 .audio-source-btn{font-size:11px!important;letter-spacing:normal}
 html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-source-btn input[type=file]{box-sizing:border-box;border:0;padding:0;margin:0}
+
+/* Controles do editor móvel: histórico, roteiro, ações e menu, nessa ordem. */
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell #editor-actions>.editor-save-controls{display:none!important}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{display:flex;gap:3px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls [data-studio-action=cloud-save]:not(.is-unified){display:inline-flex}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls [data-studio-action=save]{order:-1}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls button span{display:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls button{font-size:0;width:34px;min-width:34px;padding:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-actions{margin-left:0}
+}
+@media(max-width:400px){
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row{padding-inline:4px;gap:2px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions{gap:2px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history button{width:30px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions :is(.studio-btn,.editor-icon){width:32px;min-width:32px;padding:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-actions{min-width:32px;width:32px;padding:0}
+}
+
+/* O gesto de pinça amplia somente o slide, mantendo o zoom da página acessível. */
+.designer-zoom-viewport{display:contents}
+.slide-zoom-controls{display:none}
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-zoom-viewport{
+    display:block;position:relative;flex:none;align-self:center;overflow:hidden;touch-action:none;
+    aspect-ratio:var(--slide-aspect,1.777778);width:min(100%,calc(max(36px,100cqh - 45px) * var(--slide-aspect,1.777778)));
+  }
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-zoom-viewport .designer-stage{
+    width:100%!important;height:100%!important;max-height:none!important;transform-origin:center;
+    transform:translate(var(--zoom-x,0px),var(--zoom-y,0px)) scale(var(--zoom-scale,1));
+  }
+  html[data-theme][data-ui-style] body #app .editor-shell .slide-zoom-controls{display:flex;flex:none;justify-content:center;align-items:center;gap:3px;margin:3px auto 0}
+  html[data-theme][data-ui-style] body #app .editor-shell .slide-zoom-controls button{min-height:30px;min-width:34px;padding:2px 6px;border:1px solid var(--ui-line);border-radius:7px;background:var(--ui-soft);color:var(--ui-ink);font-size:12px}
+}

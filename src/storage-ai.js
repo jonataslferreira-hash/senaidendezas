@@ -414,7 +414,7 @@ export class StorageAI {
     this.previews=new Map();
     this.previewModels=new CanvasModels();
     this.previewSimulations=new Simulations();
-    this.editMessages=[];this.editPrompt='';
+    this.editMessages=[];this.editMemory=[];this.editPrompt='';this.editSession=0;this.editController=null;
     studio.root.addEventListener('click',async event=>{
       if(this.attachmentOpen&&!event.target.closest('.ai-add-wrap')){this.attachmentOpen=false;this.studio.root.querySelector('.ai-attachment-menu')?.remove();}
       if(this.showCount&&!event.target.closest('.ai-count-wrap'))this.closeCount();
@@ -507,6 +507,7 @@ export class StorageAI {
     studio.root.addEventListener('click',event=>{
       const action=event.target.closest('[data-storage-ai]')?.dataset.storageAi;
       if(action==='toggle'){
+        this.clearEditSession();
         this.open=!this.open;
         if(this.open) this.scope = this.selectedReference(studio.designer.display()).element?.type === 'image' ? 'selection' : 'slide';
         studio.callbacks.render();
@@ -568,7 +569,9 @@ export class StorageAI {
     studio.root.addEventListener('submit',event=>{
       if(!event.target.matches('#storage-ai-edit'))return;
       event.preventDefault();
+      const session=this.editSession;
       this.edit(event.target).catch(error=>{
+        if(session!==this.editSession||!this.open)return;
         // Tempo esgotado também merece resposta: antes o pedido sumia em silêncio.
         this.editMessages.push({role:'assistant',text:['AbortError','TimeoutError'].includes(error.name)?'A IA demorou demais para responder. Tente de novo com um pedido mais curto.':error.message});
         this.paint();
@@ -584,10 +587,17 @@ export class StorageAI {
         this.busy=false;
         if(studio.view==='ai-generation')studio.view='storage-ai';
       }
-      this.open=false;this.scope='slide';this.messages=[];this.draftPrompt='';this.sessionsUser=null;this.sessions=[];this.activeChatId='';this.historyLoadedUser='';this.editMessages=[];this.editPrompt='';this.slideId='';
+      this.clearEditSession();this.open=false;this.scope='slide';this.messages=[];this.draftPrompt='';this.sessionsUser=null;this.sessions=[];this.activeChatId='';this.historyLoadedUser='';this.editMessages=[];this.editPrompt='';this.slideId='';
       if(studio.view==='storage-ai')studio.callbacks.render();
     });
   }
+  clearEditSession(){
+    this.editSession++;
+    this.editController?.abort();this.editController=null;
+    this.editMessages=[];this.editMemory=[];this.editPrompt='';this.editStatus='';this.slideId='';this.editLessonId='';this.scopeOpen=false;
+    this.busy=false;
+  }
+  closeEditSession(){if(this.open||this.editController){this.clearEditSession();this.open=false;}}
   linkPresentation(lesson){
     const session=this.sessions.find(item=>item.id===this.activeChatId);
     if(!session)return;
@@ -1459,8 +1469,9 @@ export class StorageAI {
   }
   inspector(slide) {
     const reference=this.selectedReference(slide);
-    if(this.slideId!==slide.id){
-      this.slideId=slide.id;
+    if(this.slideId!==slide.id||this.editLessonId!==this.studio.draft?.id){
+      this.clearEditSession();
+      this.slideId=slide.id;this.editLessonId=this.studio.draft?.id;
       this.scope=reference.element?.type==='image'?'selection':'slide';
       this.editMessages=[];
       this.editPrompt='';
@@ -1480,7 +1491,7 @@ export class StorageAI {
       </div>
       <div class="ai-composer-shell">
         <div class="ai-scope-bar"><button type="button" class="ai-scope-chip" data-storage-ai="scope" aria-expanded="${Boolean(this.scopeOpen)}" aria-label="O que editar" title="O que editar"><span class="ai-scope-chip-text">${esc(this.scopeSummary(slide,reference))}</span><span class="ai-scope-chip-hint">O que editar</span></button></div>
-        <div class="ai-composer"><i class="ai-ripple" aria-hidden="true"></i><textarea id="storage-ai-prompt" name="prompt" rows="2" maxlength="2400" required placeholder="${selection?'O que você quer mudar neste elemento?':'O que você quer mudar neste slide?'}">${esc(this.editPrompt||'')}</textarea>
+        <div class="ai-composer"><i class="ai-ripple" aria-hidden="true"></i><textarea id="storage-ai-prompt" name="prompt" rows="2" maxlength="2350" required placeholder="${selection?'O que você quer mudar neste elemento?':'O que você quer mudar neste slide?'}">${esc(this.editPrompt||'')}</textarea>
         <button type="submit" class="storage-ai-primary ${this.busy?'is-loading':''}" aria-label="Enviar pedido" title="Enviar pedido" ${this.busy||(selection&&(!reference.element||reference.element.locked))?'disabled':''}>${this.busy?'<span class="ai-spinner" aria-hidden="true"></span>':studioIcon('send')}</button></div>
       </div></form>
     </section>`;
@@ -1523,26 +1534,34 @@ export class StorageAI {
     const prompt=form.elements.prompt.value.trim();
     if(!prompt)return;
     const designer=this.studio.designer,slide=designer.display(),slideId=slide.id;
-    const snapshot=JSON.stringify(designer.original),lessonId=this.studio.draft.id,uid=this.studio.account.user.id;
+    const snapshot=JSON.stringify(designer.original),lessonId=this.studio.draft.id,uid=this.studio.account.user.id,session=this.editSession;
+    const current=()=>session===this.editSession&&uid===this.studio.account.user?.id&&lessonId===this.studio.draft?.id&&slideId===designer.original?.id&&this.open;
     const {element}=this.selectedReference(slide);
     if(this.scope==='selection'&&(!element||element.locked))return;
     const imageRequest=/\b(?:imagem|foto|figura|ilustra[cç][aã]o|logo(?:tipo|marca)?)\b/i.test(prompt)&&
       /\b(?:coloc|adicion|inser|troc|substitu|mud|use|usar)\w*/i.test(prompt);
     const target=this.scope==='selection'&&(!imageRequest||element?.type==='image')?element.id:'';
-    const context={title:slide.title,target,background:slide.background,history:this.editMessages.slice(-4).map(m=>({role:m.role,text:m.text.slice(0,300)})),
+    const context={title:slide.title,target,background:slide.background,history:this.editMemory.slice(-8).map(m=>({role:m.role,text:m.text.slice(0,600)})),
       elements:slide.elements.map(({id,type,text,color,background,fontSize,x,y,w,h,locked,imageAlt})=>({id,type,text:text?.slice(0,600),color,background,fontSize,x,y,w,h,locked,...(type==='image'?{imageAlt:imageAlt?.slice(0,120)}:{})}))};
     while(JSON.stringify(context).length>24000){
-      const longest=context.elements.reduce((a,b)=>(a.text?.length||0)>(b.text?.length||0)?a:b);
+      if(context.history.length){context.history.shift();continue;}
+      const longest=context.elements.reduce((a,b)=>(a?.text?.length||0)>(b?.text?.length||0)?a:b,null);
+      if(!longest?.text)throw Error('Este slide é grande demais para enviar à IA.');
       longest.text=longest.text.slice(0,Math.floor(longest.text.length/2));
     }
     this.editMessages.push({role:'user',text:prompt});this.editMessages=this.editMessages.slice(-30);this.editPrompt='';this.busy=true;
     // Enquanto trabalha, o assistente conta o que está fazendo numa mensagem
     // provisória; ela some quando a resposta de verdade chega.
-    const status=message=>{this.editStatus=message;this.paint();};
+    const controller=new AbortController();this.editController=controller;
+    const timeout=setTimeout(()=>controller.abort(new DOMException('Tempo esgotado','TimeoutError')),80000);
+    const status=message=>{if(current()){this.editStatus=message;this.paint();}};
     try{
       status(imageRequest||element?.type==='image'&&this.scope==='selection'?'Entendendo qual imagem você quer…':'Lendo o slide e pensando na mudança…');
-      let result=await this.ask({mode:'edit',prompt,context},AbortSignal.timeout(80000));
-      if(uid!==this.studio.account.user?.id||lessonId!==this.studio.draft?.id||slideId!==designer.original?.id||!this.open)return;
+      // O Worker antigo usa apenas o texto como chave de cache em edições. Um ID
+      // por pedido evita reutilizar resposta de outro slide ou conversa.
+      const requestPrompt=`Pedido ${createUuid()}:\n${prompt}`;
+      let result=await this.ask({mode:'edit',prompt:requestPrompt,context},controller.signal);
+      if(!current())return;
       if(!this.studio.groups.canEdit||JSON.stringify(designer.original)!==snapshot)throw Error('O slide mudou enquanto a IA respondia. Envie o pedido novamente.');
       const selectedImage=target?slide.elements.find(item=>item.id===target&&item.type==='image'&&!item.locked):null;
       const asksReplaceImage=selectedImage&&imageRequest;
@@ -1567,12 +1586,14 @@ export class StorageAI {
       }
       status('Preparando as alterações…');
       const copy=structuredClone(slide),count=await applyEdit(copy,result,target,[],status);
-      if(uid!==this.studio.account.user?.id||lessonId!==this.studio.draft?.id||slideId!==designer.original?.id||!this.open)return;
+      if(!current())return;
       if(!this.studio.groups.canEdit)throw Error('Você perdeu a permissão de edição desta aula.');
       if(JSON.stringify(designer.original)!==snapshot)throw Error('O slide mudou enquanto a IA respondia. Envie o pedido novamente.');
       const reply=text(result.reply,1000);
       this.editMessages.push({role:'assistant',text:count?(reply||'Alterações aplicadas.'):(target&&slide.elements.some(e=>e.id===target&&e.type==='image')?`Nenhuma alteração aplicada.${reply?' '+reply:''}`:(reply||'Nenhuma alteração aplicada.'))});
       if(count)designer.mutate(current=>Object.assign(current,copy));
-    }finally{this.busy=false;this.editStatus='';this.paint();}
+      this.editMemory.push({role:'user',text:prompt},{role:'assistant',text:this.editMessages.at(-1).text});
+      this.editMemory=this.editMemory.slice(-8);
+    }finally{clearTimeout(timeout);if(session===this.editSession){this.editController=null;this.busy=false;this.editStatus='';this.paint();}}
   }
 }
