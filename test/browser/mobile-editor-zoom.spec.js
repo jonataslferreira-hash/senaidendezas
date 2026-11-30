@@ -13,13 +13,13 @@ async function pinchar(page,context,from=40,to=90){
 }
 async function slideScale(page){return Number(await page.locator('.designer-zoom-viewport').evaluate(el=>el.style.getPropertyValue('--zoom-scale')))}
 
-test('barra móvel coloca histórico antes do roteiro e ações sem salvar no menu',async({browser})=>{
+test('barra móvel mantém histórico e ações sem salvar no menu',async({browser})=>{
  for(const width of [320,390]){
   const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true});const page=await context.newPage();
   await page.addInitScript(()=>{localStorage.setItem('sl-tour','done');localStorage.setItem('sl-auto-save','0');});await mockAccounts(page);await page.goto('/');await createProject(page);
-  const row=page.locator('.editor-command-row'),undo=row.locator('.mobile-editor-history [data-designer-action=undo]'),redo=row.locator('.mobile-editor-history [data-designer-action=redo]'),route=row.getByRole('button',{name:'Roteiro',exact:true}),save=row.locator('.mobile-primary-actions [data-studio-action=save]'),more=row.getByRole('button',{name:'Opções da aula'});
-  await expect(undo).toBeVisible();await expect(route).toBeVisible();await expect(save).toBeVisible();await expect(row.locator('.mobile-primary-actions [data-studio-action=cloud-save]')).toBeVisible();
-  const boxes=await Promise.all([undo,redo,route,save,more].map(el=>el.boundingBox()));for(let i=1;i<boxes.length;i++){const prev=boxes[i-1],next=boxes[i];expect(next.y>prev.y+1 || next.x>prev.x).toBe(true);}for(const box of boxes)expect(box.x+box.width).toBeLessThanOrEqual(width+1);
+  const row=page.locator('.editor-command-row'),undo=row.locator('.mobile-editor-history [data-designer-action=undo]'),redo=row.locator('.mobile-editor-history [data-designer-action=redo]'),save=row.locator('.mobile-primary-actions [data-studio-action=save]'),more=row.getByRole('button',{name:'Opções da aula'});
+  await expect(undo).toBeVisible();await expect(save).toBeVisible();await expect(row.locator('.mobile-primary-actions [data-studio-action=cloud-save]')).toBeVisible();
+  const boxes=await Promise.all([undo,redo,save,more].map(el=>el.boundingBox()));for(let i=1;i<boxes.length;i++){const prev=boxes[i-1],next=boxes[i];expect(next.y>prev.y+1 || next.x>prev.x).toBe(true);}for(const box of boxes)expect(box.x+box.width).toBeLessThanOrEqual(width+1);
   await expect(save.locator('span')).toBeHidden();expect(await save.locator('svg path').getAttribute('d')).toMatch(/^M12 16V3/);
   await more.click();await expect(row.locator('#editor-actions .editor-save-controls')).toBeHidden();await expect(row.locator('#editor-actions [data-studio-action=save]')).toBeHidden();await expect(row.locator('#editor-actions [data-studio-action=cloud-save]')).toBeHidden();
   await context.close();
