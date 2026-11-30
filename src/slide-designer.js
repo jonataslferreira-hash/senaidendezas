@@ -38,7 +38,7 @@ function elementAnimation(slide,element,open){
   const effect=slide.animations?.find(a=>a.id===element.id);
   const options=Object.entries(elementEffects);
   if(effect&&!Object.hasOwn(elementEffects,effect.effect))options.push([effect.effect,'Efeito importado']);
-  return `<details class="element-animation" ${open?'open':''}><summary aria-label="Animação do elemento" title="Animação do elemento" data-has-effect="${Boolean(effect)}">${studioIcon('animate')} <span class="sr-only">Animação do elemento</span></summary><div class="element-animation-panel">
+  return `<details class="element-animation" ${open?'open':''}><summary aria-label="Animação do elemento" title="Animação do elemento" data-has-effect="${Boolean(effect)}">${studioIcon('animate')} <span class="inspector-action-label" aria-hidden="true">Animar</span></summary><div class="element-animation-panel">
     <label>Efeito<select data-element-animation="effect" aria-label="Efeito"><option value="">Sem animação</option>${options.map(([value,label])=>`<option value="${value}" ${value===effect?.effect?'selected':''}>${label}</option>`).join('')}</select></label>
     ${effect?`<label>Início<select data-element-animation="start"><option value="enter">Ao entrar no slide</option><option value="next" ${effect.group?'selected':''}>Ao avançar</option></select></label>
     ${effect.group?`<label>Ordem do clique<input type="number" min="1" max="100" value="${effect.group}" data-element-animation="group"></label>`:''}
@@ -368,16 +368,17 @@ export class SlideDesigner {
     const h=this.history();
     const slide=this.display();
     return `<div class="designer-toolbar" role="toolbar" aria-label="Ferramentas do slide" data-selection-type="${slide.elements.find(item => item.id === this.selected)?.type || ''}">
+      <button type="button" class="mobile-toolbar-route" data-studio-action="list-activities" aria-label="Roteiro" title="Roteiro">${studioIcon('sequence')}<span>Roteiro</span></button>
       <div class="mobile-object-tools">
         ${btn('mobile-object-edit', 'Editar', 'aria-controls="designer-inspector" aria-expanded="false"')}
         <button type="button" data-font-action="open" class="mobile-object-font">Fonte</button>
-        ${btn('duplicate',studioIcon('duplicate'),'aria-label="Duplicar elemento"')}
-        ${btn('delete',studioIcon('trash'),'aria-label="Excluir elemento"')}
+        ${btn('duplicate',studioIcon('duplicate')+'<span class="mobile-object-quick-label" aria-hidden="true">Duplicar</span>','aria-label="Duplicar elemento"')}
+        ${btn('delete',studioIcon('trash')+'<span class="mobile-object-quick-label" aria-hidden="true">Excluir</span>','aria-label="Excluir elemento"')}
         ${btn('mobile-clear-selection','Concluir')}
       </div>
       <button type="button" class="mobile-inspector-open" data-designer-action="mobile-inspector-open" aria-controls="designer-inspector" aria-expanded="false">${studioIcon('settings')}<span>Ajustes</span></button>
       ${btn('undo', '↶', `class="desktop-history" aria-label="Desfazer" ${h.undo.length ? '' : 'disabled'}`)}${btn('redo', '↷', `class="desktop-history" aria-label="Refazer" ${h.redo.length ? '' : 'disabled'}`)}
-      <span></span>${btn('add-text', studioIcon('text')+'<span>Texto</span>')}${this.studio.groups.canEdit ? `<button type="button" class="mobile-toolbar-route" data-studio-action="list-activities" aria-label="Roteiro" title="Roteiro">${studioIcon('sequence')}<span>Roteiro</span></button>` : ''}${btn('image', studioIcon('image')+'<span>Imagem</span>')}${btn('shape', studioIcon('shape')+'<span>Forma</span>')}${btn('video', studioIcon('video')+'<span>Vídeo</span>')}${btn('model', studioIcon('model')+'<span>Modelo 3D</span>')}${btn('simulation', studioIcon('simulation')+'<span>Simulação</span>')}<details class="designer-insert-more mobile-only-more"><summary><span class="mobile-action-label">${studioIcon('more')}<span>Mais</span></span></summary><div class="mobile-more-grid">${btn('video', studioIcon('video')+'<span>Vídeo</span>')}${btn('model', studioIcon('model')+'<span>Modelo 3D</span>')}${btn('simulation', studioIcon('simulation')+'<span>Simulação</span>')}${btn('mobile-layers', studioIcon('layers')+'<span>Camadas</span>', `aria-controls="designer-layers" aria-expanded="${Boolean(this.mobileLayersOpen)}"`)}</div></details>
+      <span></span>${btn('add-text', studioIcon('text')+'<span>Texto</span>')}${btn('image', studioIcon('image')+'<span>Imagem</span>')}${btn('shape', studioIcon('shape')+'<span>Forma</span>')}${btn('video', studioIcon('video')+'<span>Vídeo</span>')}${btn('model', studioIcon('model')+'<span>Modelo 3D</span>')}${btn('simulation', studioIcon('simulation')+'<span>Simulação</span>')}<details class="designer-insert-more mobile-only-more"><summary><span class="mobile-action-label">${studioIcon('more')}<span>Mais</span></span></summary><div class="mobile-more-grid">${btn('video', studioIcon('video')+'<span>Vídeo</span>')}${btn('model', studioIcon('model')+'<span>Modelo 3D</span>')}${btn('simulation', studioIcon('simulation')+'<span>Simulação</span>')}${btn('mobile-layers', studioIcon('layers')+'<span>Camadas</span>', `aria-controls="designer-layers" aria-expanded="${Boolean(this.mobileLayersOpen)}"`)}</div></details>
       ${slideStylePicker('theme',slide)}${slideStylePicker('layout',slide)}
       <input type="file" id="designer-image-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden><input type="file" id="designer-model-files" accept=".glb,.gltf,.obj,.mtl,.bin,.png,.jpg,.jpeg,.webp,.gif,.ktx2" multiple hidden>
     </div>`;
@@ -392,7 +393,8 @@ export class SlideDesigner {
   inspectorContent() {
     const close = btn('mobile-inspector-close','×','class="mobile-inspector-close" aria-label="Fechar painel de edição"');
     const activities = this.studio.ai.open?'':this.studio.slideActivities();
-    return close+this.inspector()+(activities?'<div class="designer-slide-activities">'+activities+'</div>':'');
+    const heading=!this.selected&&!this.studio.ai.open?'<div class="mobile-inspector-heading"><strong>Ajustes do slide</strong><small>Escolha o que deseja alterar</small></div>':'';
+    return close+heading+this.inspector()+(activities?'<div class="designer-slide-activities">'+activities+'</div>':'');
   }
   backgroundControls(slide) {
     const fill=slide.backgroundFill, mode=fill?.mode||(slide.visualTheme?'theme':'solid');
@@ -469,21 +471,21 @@ export class SlideDesigner {
     if(this.studio.ai.open)return this.studio.ai.inspector(s);
     const layerIdx = e ? s.elements.indexOf(e) : -1;
     return `${!e ? `${this.settingsMarkup(s)}` : `<div class="designer-selected-heading"><strong>${{ text: 'Caixa de texto', image: 'Imagem', model: 'Modelo 3D', shape: 'Forma',simulation:'Simulação',video:'Vídeo' }[e.type]}</strong><span class="inspector-layer-badge">Camada ${layerIdx + 1}/${s.elements.length}</span></div><div class="designer-arrange" aria-label="Organizar elemento">${[
-  ['duplicate', 'duplicate', 'Duplicar elemento'],
-  ['forward', 'forward', 'Trazer à frente'],
+  ['duplicate', 'duplicate', 'Duplicar elemento', 'Duplicar'],
+  ['forward', 'forward', 'Trazer à frente', 'À frente'],
   ['animation'],
-  ['backward', 'backward', 'Enviar para trás'],
-  ['lock', e.locked ? 'unlock' : 'lock', e.locked ? 'Desbloquear elemento' : 'Fixar elemento'],
-  ['delete', 'trash', 'Excluir elemento']
-].map(([action,icon,label])=>action==='animation'?elementAnimation(s,e,this.animationOpen===e.id):btn(action,studioIcon(icon),'aria-label="'+label+'" title="'+label+'"'+(action==='lock'?' aria-pressed="'+Boolean(e.locked)+'"':''))).join('')}</div>${audioEditor(e.audio || (s.audio?.trigger==='element:'+e.id?s.audio:null),'element:'+e.id)}
+  ['backward', 'backward', 'Enviar para trás', 'Para trás'],
+  ['lock', e.locked ? 'unlock' : 'lock', e.locked ? 'Desbloquear elemento' : 'Fixar elemento', e.locked ? 'Desbloquear' : 'Fixar'],
+  ['delete', 'trash', 'Excluir elemento', 'Excluir']
+].map(([action,icon,label,short])=>action==='animation'?elementAnimation(s,e,this.animationOpen===e.id):btn(action,studioIcon(icon)+'<span class="inspector-action-label" aria-hidden="true">'+short+'</span>','aria-label="'+label+'" title="'+label+'"'+(action==='lock'?' aria-pressed="'+Boolean(e.locked)+'"':''))).join('')}</div>${audioEditor(e.audio || (s.audio?.trigger==='element:'+e.id?s.audio:null),'element:'+e.id)}
       ${e.type === 'text' ? `<label>Fonte${fontButton(e,this.studio.draft.customFonts)}</label><label>Texto do elemento<textarea data-element-field="text" aria-label="Texto do elemento">${esc(e.text)}</textarea></label><div class="designer-type-settings">${number('Tamanho', 'fontSize', e.fontSize, 1, 512)}<label>Cor do texto<input type="color" data-element-field="color" value="${e.color}"></label></div><div class="designer-format-row">${btn('bold', '<b>N</b>', `aria-label="Negrito" aria-pressed="${e.bold}"`)}${['left', 'center', 'right'].map((a, i) => btn('align', ['⇤', '↔', '⇥'][i], `data-align="${a}" aria-pressed="${e.align===a}" aria-label="${['Alinhar à esquerda', 'Centralizar texto', 'Alinhar à direita'][i]}"`)).join('')}</div>` : ''}
       ${e.type === 'image' ? `<div class="designer-image-actions" role="group" aria-label="Ações da imagem">${[
-        ['replace-image','image','Trocar imagem'],
-        ['image-reset','reload','Restaurar enquadramento'],
-        ['search-image','search','Pesquisar imagem livre'],
-        ['crop-image','crop',this.imageEditing===e.id?'Concluir enquadramento':'Enquadrar imagem'],
-        ['image-ratio',this.ratioLock?'lock':'unlock','Travar proporção']
-      ].map(([action,icon,label])=>btn(action,studioIcon(icon),`aria-label="${label}" title="${label}" ${action==='crop-image'?`aria-pressed="${this.imageEditing===e.id}"`:''}${action==='image-ratio'?`aria-pressed="${this.ratioLock}"`:''}`)).join('')}</div>
+        ['replace-image','image','Trocar imagem','Trocar'],
+        ['image-reset','reload','Restaurar enquadramento','Restaurar'],
+        ['search-image','search','Pesquisar imagem livre','Pesquisar'],
+        ['crop-image','crop',this.imageEditing===e.id?'Concluir enquadramento':'Enquadrar imagem',this.imageEditing===e.id?'Concluir':'Enquadrar'],
+        ['image-ratio',this.ratioLock?'lock':'unlock','Travar proporção','Proporção']
+      ].map(([action,icon,label,short])=>btn(action,studioIcon(icon)+'<span class="inspector-action-label" aria-hidden="true">'+short+'</span>',`aria-label="${label}" title="${label}" ${action==='crop-image'?`aria-pressed="${this.imageEditing===e.id}"`:''}${action==='image-ratio'?`aria-pressed="${this.ratioLock}"`:''}`)).join('')}</div>
       <label>Ajuste na moldura<select data-element-field="imageFit"><option value="contain">Mostrar inteira</option><option value="cover" ${e.imageFit==='cover'?'selected':''}>Preencher</option><option value="fill" ${e.imageFit==='fill'?'selected':''}>Esticar livremente</option></select></label>
       <div class="image-crop-controls">${btn('image-minus','−','aria-label="Diminuir zoom da imagem"')}<output>${Math.round((e.imageZoom||1)*1000)/10}%</output>${btn('image-plus','+','aria-label="Aumentar zoom da imagem"')}</div>
       ${this.imageEditing===e.id?'<small class="image-crop-hint">Arraste a imagem para mover · Roda do mouse ou puxar o canto inferior para dar zoom.</small>':''}

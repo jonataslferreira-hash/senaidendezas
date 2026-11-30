@@ -38,7 +38,8 @@ test('barra espaçada com salvamento local e na nuvem em telas pequenas',async({
   await page.addInitScript(()=>{localStorage.setItem('sl-tour','done');localStorage.setItem('sl-auto-save','0')});await mockAccounts(page);await page.goto('/');await createProject(page);
   const bar=page.locator('.editor-command-row');const controls=bar.locator('.mobile-editor-history button, .mobile-activity-list, .mobile-primary-actions .editor-save-controls button, .mobile-primary-actions > button, .mobile-direct-menu > summary, .mobile-editor-actions, .mobile-present');
   const boxes=await controls.evaluateAll(nodes=>nodes.filter(n=>{const s=getComputedStyle(n),r=n.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&r.width>0&&r.height>0;}).map(n=>{const r=n.getBoundingClientRect();return {name:n.getAttribute('aria-label')||n.title||n.textContent.trim(),x:r.x,y:r.y,right:r.right,bottom:r.bottom};}));
-  expect(boxes.length).toBe(9);for(const b of boxes){expect(b.x,`${width} ${b.name}`).toBeGreaterThanOrEqual(0);expect(b.right,`${width} ${b.name}`).toBeLessThanOrEqual(width)}
+  expect(boxes.length).toBe(9);for(const b of boxes){expect(b.x,`${width} ${b.name}`).toBeGreaterThanOrEqual(0);expect(b.right,`${width} ${b.name}`).toBeLessThanOrEqual(width);expect(b.right-b.x,`${width} ${b.name} largura`).toBeLessThanOrEqual(60)}
+  const group=await bar.locator('.mobile-right-actions').boundingBox(),history=await bar.locator('.mobile-editor-history').boundingBox();expect(group.x+group.width).toBeGreaterThanOrEqual(width-11);expect(history.x).toBeLessThan(11);expect(group.height).toBeLessThanOrEqual(44);
   const play=boxes.find(b=>b.name==='Apresentar');for(const b of boxes.filter(b=>b!==play))expect(play.y>b.y+1 || (Math.abs(play.y-b.y)<=1&&play.x>b.x),`${width}px apresentar após ${b.name}`).toBe(true);
   for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];if(Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)>1)expect(Math.max(a.x,b.x)-Math.min(a.right,b.right),`${width} ${a.name}/${b.name}`).toBeGreaterThanOrEqual(3)}
   await expect(bar.locator('.mobile-primary-actions [data-studio-action=cloud-save]')).toBeVisible();await expect(bar.locator('.mobile-primary-actions [data-studio-action=save]')).toBeVisible();await context.close();
@@ -50,16 +51,16 @@ test('botão Apresentar no fim da barra ainda abre a apresentação',async({page
  const play=page.locator('.editor-command-row .mobile-present');await expect(play).toBeVisible();await play.click();await expect(page.locator('.share-modal')).toBeVisible({timeout:20000});await expect(page.getByLabel('Link de convite')).toBeVisible();
 });
 
-test('Roteiro fica no meio da barra inferior e continua acessível em outros estados',async({browser})=>{
+test('Roteiro fica antes dos ajustes e permanece embaixo com objeto selecionado',async({browser})=>{
  for(const width of [320,360,390,430,768]){
   const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true});const page=await context.newPage();
   await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/');await createProject(page);
   const top=page.locator('.editor-command-row .mobile-activity-list'),toolbar=page.locator('.visual-workspace .designer-toolbar'),route=toolbar.locator('.mobile-toolbar-route');
   await expect(top).toBeHidden();await expect(route).toBeVisible();
-  const controls=await Promise.all([toolbar.locator('.mobile-inspector-open'),toolbar.locator('[data-designer-action=add-text]'),route,toolbar.locator('[data-designer-action=image]'),toolbar.locator('[data-designer-action=shape]'),toolbar.locator('.designer-insert-more > summary')].map(el=>el.boundingBox()));
+  const controls=await Promise.all([route,toolbar.locator('.mobile-inspector-open'),toolbar.locator('[data-designer-action=add-text]'),toolbar.locator('[data-designer-action=image]'),toolbar.locator('[data-designer-action=shape]'),toolbar.locator('.designer-insert-more > summary')].map(el=>el.boundingBox()));
   for(let i=0;i<controls.length;i++){const box=controls[i];expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);expect(box.height).toBeGreaterThanOrEqual(50);if(i)expect(box.x).toBeGreaterThanOrEqual(controls[i-1].x+controls[i-1].width-1);}
   await route.click();await expect(page.locator('.mobile-stages-dialog')).toBeVisible();await page.getByLabel('Fechar etapas').click();
-  await page.locator('.designer-stage .canvas-object').first().click();await expect(route).toBeHidden();await expect(top).toBeVisible();await top.click();await expect(page.locator('.mobile-stages-dialog')).toBeVisible();await page.getByLabel('Fechar etapas').click();
+  await page.locator('.designer-stage .canvas-object').first().click();await expect(route).toBeVisible();await expect(top).toBeHidden();await route.click();await expect(page.locator('.mobile-stages-dialog')).toBeVisible();await page.getByLabel('Fechar etapas').click();
   await context.close();
  }
 });

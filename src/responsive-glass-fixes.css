@@ -277,13 +277,69 @@ html[data-theme][data-ui-style] body #app .studio-dialog.shape-dialog .shape-pic
   html[data-theme][data-ui-style] body #app .editor-shell .mobile-present{order:7;grid-column:5;width:100%;min-width:0;margin:0}
 }
 
-/* No editor visual móvel, Roteiro fica no centro da barra inferior. O atalho
-   superior permanece disponível nos outros modos e durante a seleção de objetos. */
-#app .editor-shell .designer-toolbar .mobile-toolbar-route{display:none}
+/* Roteiro permanece na barra inferior, inclusive durante a edição de objetos. */
+#app .editor-shell .designer-toolbar .mobile-toolbar-route,
+#app .editor-shell :is(.inspector-action-label,.mobile-inspector-heading){display:none}
+#app .editor-shell .mobile-right-actions{display:contents}
 @media(max-width:900px){
-  html[data-theme][data-ui-style] body #app .editor-shell .studio-editor:has(.visual-workspace .designer-toolbar[data-selection-type=""] .mobile-toolbar-route) .editor-command-row .mobile-activity-list{display:none}
-  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar[data-selection-type=""] > .mobile-toolbar-route{
-    display:flex;flex:1;min-width:0;height:52px;min-height:52px;box-sizing:border-box;
+  html[data-theme][data-ui-style] body #app .editor-shell .studio-editor:has(.visual-workspace .designer-toolbar .mobile-toolbar-route) .editor-command-row .mobile-activity-list{display:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar > .mobile-toolbar-route{
+    display:flex!important;flex:1;min-width:0;height:52px;min-height:52px;box-sizing:border-box;
     flex-direction:column;justify-content:center;align-items:center;gap:3px;font-size:10px;line-height:1.15;padding-inline:2px
   }
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar[data-selection-type]:not([data-selection-type=""]) > .mobile-toolbar-route{flex:0 0 48px}
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar .mobile-object-tools{flex:1;min-width:0;gap:3px}
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar .mobile-object-tools button{min-width:0;padding-inline:5px;font-size:11px}
+
+  /* Um grupo à esquerda e todas as outras ações juntas à direita. */
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history{flex:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-right-actions{display:flex;flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px;margin-left:auto;min-width:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-right-actions .mobile-primary-actions{display:contents}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-present{margin-left:0}
+
+  /* Painéis com títulos e ações identificadas, sem depender apenas de ícones. */
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-inspector{max-height:45dvh;padding:12px 14px 18px;scrollbar-gutter:stable;overscroll-behavior:contain}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-inspector-heading{display:grid;gap:3px;margin:2px 52px 12px 0;color:var(--ui-ink)}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-inspector-heading strong{font-size:15px;line-height:1.25}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-inspector-heading small{font-size:11px;line-height:1.4;color:var(--ui-muted)}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-selected-heading strong{font-size:15px}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector label{font-size:12px;letter-spacing:0;line-height:1.4}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector :is(input:not([type=checkbox]):not([type=radio]),select,textarea){box-sizing:border-box;max-width:100%}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector :is(.designer-arrange,.designer-image-actions){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px;margin-block:10px}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector :is(.designer-arrange button,.designer-arrange summary,.designer-image-actions button){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:56px;padding:6px 3px;line-height:1.15;text-align:center}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .inspector-action-label{display:block;font-size:10px;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange .element-animation{min-width:0;padding:0;border:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .element-animation-panel{position:static;grid-column:1/-1;margin-top:6px;box-shadow:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange:has(.element-animation[open]) .element-animation{grid-column:1/-1}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-position-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .inspector-section-label{font-size:11px}
+}
+@media(max-width:360px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history:not(:empty),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{display:flex}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-right-actions{flex:0 0 auto;max-width:100%}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-present{width:32px;min-width:32px;margin:0}
+}
+@keyframes mobile-editor-panel-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes mobile-editor-menu-enter{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:900px) and (prefers-reduced-motion:no-preference){
+  html:not([data-motion=reduced]) body #app .editor-shell .visual-workspace .designer-inspector:is([data-mobile-panel="slide"],[data-mobile-panel="element"]){animation:mobile-editor-panel-enter .22s cubic-bezier(.2,.8,.2,1) both!important}
+  html:not([data-motion=reduced]) body #app .editor-shell .mobile-editor-actions[aria-expanded=true]+.editor-top-actions{animation:mobile-editor-menu-enter .18s ease-out both;transform-origin:top right}
+  html:not([data-motion=reduced]) body #app .editor-shell .designer-insert-more[open]>div{animation:mobile-editor-panel-enter .18s ease-out both}
+}
+@media(max-width:900px){
+  /* A barra continua acessível enquanto o painel está aberto; as miniaturas
+     cedem o espaço ao conteúdo do painel e voltam ao fechá-lo. */
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .editor-form-area:has(.designer-inspector:is([data-mobile-panel=element],[data-mobile-panel=slide])) .item-toolbar:has(.item-tools){display:flex}
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .editor-form-area:has(.designer-inspector:is([data-mobile-panel=element],[data-mobile-panel=slide])) .mobile-slide-previews{display:none}
+}
+#app .editor-shell .mobile-object-quick-label{display:none}
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-object-tools :is([data-designer-action=duplicate],[data-designer-action=delete]){display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-width:43px;padding:3px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-object-quick-label{display:block;font-size:9px;line-height:1}
+}
+@media(max-width:360px){
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .mobile-editor-history button{width:38px;min-width:38px}
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .mobile-right-actions :is(.mobile-activity-list,.mobile-editor-actions,.mobile-present,.mobile-primary-actions > .studio-btn,.editor-save-controls button,.mobile-direct-menu > summary){width:32px;min-width:32px;max-width:32px}
 }
