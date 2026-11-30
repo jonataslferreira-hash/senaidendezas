@@ -13,6 +13,8 @@ const paths = {
   palette:'M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.3A1 1 0 0 1 15.3 16H18a3 3 0 0 0 3-3c0-6-4-10-9-10ZM7 11h.1M10 7h.1M15 7h.1M17 11h.1',
   sidebar: 'M3 5h18v14H3zM9 5v14',
   animate: 'M8 5l12 7-12 7zM3 8v8',
+  edit:'M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Zm10-13 3 3',
+  check:'m4 12 5 5L20 6',
   duplicate:'M8 8h12v12H8zM4 16V4h12',
   forward:'M4 20h8v-8H4zM15 12V3m-4 4 4-4 4 4',
   backward:'M4 4h8v8H4zM15 12v9m-4-4 4 4 4-4',

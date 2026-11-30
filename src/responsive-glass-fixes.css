@@ -343,3 +343,44 @@ html[data-theme][data-ui-style] body #app .studio-dialog.shape-dialog .shape-pic
   html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .mobile-editor-history button{width:38px;min-width:38px}
   html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .mobile-right-actions :is(.mobile-activity-list,.mobile-editor-actions,.mobile-present,.mobile-primary-actions > .studio-btn,.editor-save-controls button,.mobile-direct-menu > summary){width:32px;min-width:32px;max-width:32px}
 }
+
+/* Ferramentas do elemento: sem Roteiro e com ícone ao lado do nome. */
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar[data-selection-type]:not([data-selection-type=""]) > .mobile-toolbar-route{display:none!important}
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar[data-selection-type]:not([data-selection-type=""]) .mobile-object-tools{width:100%;flex:1;justify-content:stretch;gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar .mobile-object-tools button,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-object-tools :is([data-designer-action=duplicate],[data-designer-action=delete]){
+    display:flex;flex:1 1 auto;min-width:0;min-height:48px;flex-direction:row;justify-content:center;align-items:center;gap:3px;padding:4px 2px;font-size:10px;line-height:1.1;white-space:nowrap
+  }
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-toolbar:not([data-selection-type=text]) .mobile-object-tools .mobile-object-font{display:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-object-tools svg{width:14px;height:14px;flex:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-object-quick-label{font-size:inherit;line-height:inherit}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-insert-more.mobile-only-more>summary::after{display:none}
+
+  /* O cabeçalho reserva espaço só para o botão de fechar; as linhas abaixo usam toda a largura. */
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .mobile-inspector-close{position:static;float:right;width:34px;min-width:34px;height:34px;min-height:34px;padding:0;margin:0 0 0 8px;font-size:18px}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-selected-heading{min-height:34px;box-sizing:border-box;align-items:center}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange{clear:both}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange > [data-designer-action=duplicate]{grid-column:1;grid-row:1}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange > [data-designer-action=forward]{grid-column:2;grid-row:1}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange > .element-animation{grid-column:3;grid-row:1}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange > [data-designer-action=lock]{grid-column:1;grid-row:2}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange > [data-designer-action=backward]{grid-column:2;grid-row:2}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange > [data-designer-action=delete]{grid-column:3;grid-row:2}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange:has(.element-animation[open]) > .element-animation{grid-column:1/-1;grid-row:3}
+
+  /* Uma única superfície para abrir o áudio, em vez de caixa dentro de caixa. */
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector[data-mobile-panel=element] details.inspector-audio{
+    display:block;margin:12px 0;padding:0;border:1px solid var(--ui-line);border-radius:10px;background:var(--ui-soft)!important;overflow:hidden
+  }
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector[data-mobile-panel=element] details.inspector-audio > summary{
+    display:flex;align-items:center;min-height:44px;margin:0;padding:9px 12px;border:0!important;border-radius:0!important;background:transparent!important;font-size:12px;box-sizing:border-box
+  }
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector[data-mobile-panel=element] details.inspector-audio[open] > :not(summary){margin:10px 10px 0}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector[data-mobile-panel=element] details.inspector-audio[open]{padding-bottom:10px}
+}
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar[data-selection-type=""]{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-insert-more.mobile-only-more>summary{width:100%;box-sizing:border-box}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-insert-more.mobile-only-more>summary::after{content:none!important;display:none!important}
+}

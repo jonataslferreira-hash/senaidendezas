@@ -3,13 +3,13 @@ import {newLesson,newSlide} from '../../src/lessons.js';
 import {newElement} from '../../src/canvas-data.js';
 import {createProject} from './project-fixture.js';
 
-test('carregamento do slide acompanha as imagens de verdade',async({page})=>{
+test('troca de slide não bloqueia o editor enquanto a imagem carrega',async({page})=>{
  const lesson=newLesson(),second=newSlide();lesson.title='Aula com imagens';second.kind='canvas';second.title='Slide dois';second.background='#ffffff';second.elements=[newElement('image',{image:'https://example.com/slow-slide.png',imageAlt:'Foto demorada'})];lesson.slides.push(second);
  let release;const wait=new Promise(r=>release=r);const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aX8AAAAASUVORK5CYII=','base64');
  await page.route('https://example.com/slow-slide.png',async route=>{await wait;await route.fulfill({contentType:'image/png',body:png});});
  await page.addInitScript(lesson=>{localStorage.setItem('sl-tour','done');localStorage.setItem('storage-lab-lessons-v1',JSON.stringify([lesson]));},lesson);await page.goto('/');await page.getByRole('button',{name:'Editar aula: Aula com imagens'}).click();
- await page.locator('.outline-item[data-index="1"]').click();const loader=page.locator('.slide-loading');await expect(loader).toBeVisible();await expect(loader.locator('img')).toHaveAttribute('alt','Storage Lab');const bar=loader.getByRole('progressbar');await expect(bar).toHaveAttribute('aria-valuemax',/\d+/);const [done,total]=await Promise.all(['aria-valuenow','aria-valuemax'].map(a=>bar.getAttribute(a)));expect(Number(done)).toBeLessThan(Number(total));
- release();await expect(loader).toHaveCount(0,{timeout:10000});await expect(page.locator('.designer-stage img')).toHaveJSProperty('naturalWidth',1);
+ await page.locator('.outline-item[data-index="1"]').click();await expect(page.locator('.slide-loading')).toHaveCount(0);await expect(page.locator('.outline-item[data-index="1"]')).toHaveClass(/active/);await expect(page.locator('.designer-stage')).toBeVisible();
+ release();await expect(page.locator('.designer-stage img')).toHaveJSProperty('naturalWidth',1);
 });
 
 test('celular: música, histórico, camadas e seletor de ícones são acessíveis',async({page})=>{
@@ -43,5 +43,11 @@ test('seletor permanece navegável em tela estreita, inclusive sem resultados',a
 
 test('falha de imagem não prende o carregamento nem indica conclusão falsa',async({page})=>{
  const lesson=newLesson(),second=newSlide();lesson.title='Aula com falha';second.kind='canvas';second.elements=[newElement('image',{image:'https://example.com/imagem-falha.png'})];lesson.slides.push(second);let release;const wait=new Promise(r=>release=r);
- await page.route('https://example.com/imagem-falha.png',async route=>{await wait;await route.fulfill({status:404});});await page.addInitScript(lesson=>{localStorage.setItem('sl-tour','done');localStorage.setItem('storage-lab-lessons-v1',JSON.stringify([lesson]));},lesson);await page.goto('/');await page.getByRole('button',{name:'Editar aula: Aula com falha'}).click();await page.locator('.outline-item[data-index="1"]').click();await expect(page.locator('.slide-loading')).toBeVisible();release();await expect(page.locator('.slide-loading')).toHaveCount(0);await expect(page.locator('#toast')).toContainText('Alguns recursos do slide não terminaram de carregar');
+ await page.route('https://example.com/imagem-falha.png',async route=>{await wait;await route.fulfill({status:404});});await page.addInitScript(lesson=>{localStorage.setItem('sl-tour','done');localStorage.setItem('storage-lab-lessons-v1',JSON.stringify([lesson]));},lesson);await page.goto('/');await page.getByRole('button',{name:'Editar aula: Aula com falha'}).click();await page.locator('.outline-item[data-index="1"]').click();await expect(page.locator('.slide-loading')).toHaveCount(0);release();await expect(page.locator('#toast')).toContainText('Alguns recursos do slide não terminaram de carregar');
+});
+
+test('trocar novamente de slide cancela acompanhamento anterior sem bloquear ou avisar incorretamente',async({page})=>{
+ const lesson=newLesson(),second=newSlide();lesson.title='Troca rápida';second.kind='canvas';second.elements=[newElement('image',{image:'https://example.com/slow-old.png'})];lesson.slides.push(second);
+ let release;const wait=new Promise(r=>release=r);await page.route('https://example.com/slow-old.png',async route=>{await wait;await route.fulfill({status:404}).catch(()=>{});});
+ await page.addInitScript(lesson=>{localStorage.setItem('sl-tour','done');localStorage.setItem('storage-lab-lessons-v1',JSON.stringify([lesson]));},lesson);await page.goto('/');await page.getByRole('button',{name:'Editar aula: Troca rápida'}).click();await page.locator('.outline-item[data-index="1"]').click();await expect(page.locator('.outline-item[data-index="1"]')).toHaveClass(/active/);await page.locator('.outline-item[data-index="0"]').click();await expect(page.locator('.outline-item[data-index="0"]')).toHaveClass(/active/);release();await page.waitForTimeout(250);await expect(page.locator('.slide-loading')).toHaveCount(0);await expect(page.locator('#toast')).not.toContainText('Alguns recursos do slide');
 });

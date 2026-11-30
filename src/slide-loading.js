@@ -1,7 +1,7 @@
 import brandUrl from './assets/brand.svg';
 
-// Mostramos apenas etapas que realmente terminaram: renderização, fontes,
-// modelos e imagens do slide. Nunca estimamos bytes ou porcentagens de rede.
+// A troca de slide não bloqueia o editor; acompanhamos recursos em segundo
+// plano para avisar sobre falhas sem exibir uma tela de carregamento.
 function waitForImage(image, signal) {
   return new Promise((resolve, reject) => {
     let observer;
@@ -25,45 +25,31 @@ function waitForImage(image, signal) {
 
 export class SlideLoading {
   constructor(studio){this.studio=studio;this.current=null;}
-  cancel(){if(this.current){this.current.controller.abort();this.current.node.remove();this.current=null;}}
+  cancel(){if(this.current){const pending=this.current;this.current=null;pending.controller.abort();}}
   async select(index){
     const studio=this.studio, lesson=studio.draft;
     if(!Number.isInteger(index)||index<0||index>=lesson.slides.length||index===studio.index)return;
     this.cancel();
-    const controller=new AbortController(),node=document.createElement('div');
-    node.className='site-loading slide-loading';node.setAttribute('role','status');node.setAttribute('aria-live','polite');
-    node.innerHTML=`<div class="site-loading-content"><div class="site-loading-logo"><span class="site-loading-orbit" aria-hidden="true"></span><img src="${brandUrl}" alt="Storage Lab"></div><div class="site-loading-copy"><strong>Preparando seu slide</strong><span data-loading-detail>Organizando o conteúdo…</span></div><div class="site-loading-bar is-indeterminate" role="progressbar" aria-label="Carregamento do slide"><span></span></div><small data-loading-count>Aguarde um instante</small></div>`;
-    document.body.append(node);this.current={controller,node};
-    const timer=setTimeout(()=>controller.abort(),15000);
-    let incomplete=false;
+    const controller=new AbortController(), pending={controller};this.current=pending;
+    let timedOut=false;
+    const timer=setTimeout(()=>{timedOut=true;controller.abort();},15000);
     try{
-      await new Promise(resolve=>requestAnimationFrame(resolve));
-      if(controller.signal.aborted||studio.draft!==lesson||studio.view!=='editor')return;
       studio.index=index;studio.designer.selected='';studio.designer.mobilePanel='';studio.designer.mobileLayersOpen=false;
       studio.writeRoute(studio.view,lesson.id,true);studio.callbacks.render();
       const stage=studio.root.querySelector('.designer-stage');
       const images=[...(stage?.querySelectorAll('img[src],img[data-asset-id]')||[])];
       const tasks=[...(studio.designer.loadingTasks||[]),...images.map(image=>waitForImage(image,controller.signal))];
-      const total=1+tasks.length,bar=node.querySelector('[role=progressbar]'),fill=bar.querySelector('span'),count=node.querySelector('[data-loading-count]');
-      let done=1;
-      bar.classList.remove('is-indeterminate');bar.setAttribute('aria-valuemin','0');bar.setAttribute('aria-valuemax',String(total));
-      const paint=()=>{bar.setAttribute('aria-valuenow',String(done));bar.setAttribute('aria-valuetext',`${done} de ${total} etapas concluídas`);fill.style.width=`${done/total*100}%`;count.textContent=`${done} de ${total} etapas prontas`;};
-      paint();node.querySelector('[data-loading-detail]').textContent='Carregando conteúdo do slide';
       const abort=new Promise(resolve=>controller.signal.addEventListener('abort',()=>resolve('abort'),{once:true}));
       const work=Promise.allSettled(tasks.map(task=>Promise.resolve(task).then(result=>{
         if(Array.isArray(result)&&result.some(item=>item.status==='rejected'))throw Error('Fonte indisponível');
-        if(!controller.signal.aborted){done++;paint();}
       })));
       const results=await Promise.race([work,abort]);
-      incomplete=results==='abort'||results.some(result=>result.status==='rejected');
-      if(this.current?.node===node && incomplete)studio.callbacks.toast('Alguns recursos do slide não terminaram de carregar. Confira a conexão ou o arquivo.');
+      const incomplete=results==='abort'?timedOut:results.some(result=>result.status==='rejected');
+      if(this.current===pending && studio.draft===lesson && studio.view==='editor' && studio.index===index && incomplete)
+        studio.callbacks.toast('Alguns recursos do slide não terminaram de carregar. Confira a conexão ou o arquivo.');
     }finally{
       clearTimeout(timer);
-      if(this.current?.node===node){
-        node.classList.add('is-leaving');
-        setTimeout(()=>node.remove(),180);
-        this.current=null;
-      } else node.remove();
+      if(this.current===pending)this.current=null;
     }
   }
 }
