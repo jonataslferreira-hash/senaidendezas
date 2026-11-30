@@ -276,3 +276,14 @@ html[data-theme][data-ui-style] body #app .studio-dialog.shape-dialog .shape-pic
 @media(max-width:360px){
   html[data-theme][data-ui-style] body #app .editor-shell .mobile-present{order:7;grid-column:5;width:100%;min-width:0;margin:0}
 }
+
+/* No editor visual móvel, Roteiro fica no centro da barra inferior. O atalho
+   superior permanece disponível nos outros modos e durante a seleção de objetos. */
+#app .editor-shell .designer-toolbar .mobile-toolbar-route{display:none}
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .studio-editor:has(.visual-workspace .designer-toolbar[data-selection-type=""] .mobile-toolbar-route) .editor-command-row .mobile-activity-list{display:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar[data-selection-type=""] > .mobile-toolbar-route{
+    display:flex;flex:1;min-width:0;height:52px;min-height:52px;box-sizing:border-box;
+    flex-direction:column;justify-content:center;align-items:center;gap:3px;font-size:10px;line-height:1.15;padding-inline:2px
+  }
+}
