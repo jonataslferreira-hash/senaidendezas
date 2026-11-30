@@ -28,7 +28,7 @@ test('ajustes ficam organizados, roláveis e deixam o roteiro na barra inferior'
 test('imagem, texto e forma têm ações identificadas e campos utilizáveis',async({page})=>{
  await page.setViewportSize({width:384,height:717});await openWithElements(page);const panel=page.locator('.designer-inspector'),route=page.locator('.mobile-toolbar-route');
  for(const type of ['image','text','shape']){
-  await page.locator(`.designer-stage [data-type=${type}]`).click();await expect(route).toBeVisible();await expect(page.locator('.editor-command-row .mobile-activity-list')).toBeHidden();await page.locator('[data-designer-action=mobile-object-edit]').click();await insideViewport(route,384,717);
+  await page.locator(`.designer-stage [data-type=${type}]`).click();await expect(route).toBeHidden();await expect(page.locator('.editor-command-row .mobile-activity-list')).toBeHidden();await page.locator('[data-designer-action=mobile-object-edit]').click();await insideViewport(page.locator('.mobile-object-tools'),384,717);
   await expect(panel.locator('.designer-arrange .inspector-action-label').first()).toBeVisible();await expect(panel.getByLabel('Duplicar elemento')).toBeVisible();await expect(panel.getByLabel('Excluir elemento')).toBeVisible();
   if(type==='image'){
    for(const label of ['Trocar imagem','Restaurar enquadramento','Pesquisar imagem livre','Enquadrar imagem','Travar proporção'])await expect(panel.getByLabel(label,{exact:true})).toBeVisible();
@@ -51,6 +51,24 @@ test('respeita preferência de movimento reduzido nos painéis',async({page})=>{
 test('ferramentas do objeto não ficam cortadas no celular estreito',async({page})=>{
  await page.setViewportSize({width:320,height:600});await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/');await createProject(page);
  await page.locator('.designer-stage [data-type=text]').first().click();await page.locator('[data-designer-action=mobile-object-edit]').click();
- for(const control of await page.locator('.mobile-toolbar-route, .mobile-object-tools button:visible').all())await insideViewport(control,320,600);
+ await expect(page.locator('.mobile-toolbar-route')).toBeHidden();for(const control of await page.locator('.mobile-object-tools button:visible').all())await insideViewport(control,320,600);
  await expect(page.locator('.mobile-object-tools').getByText('Duplicar')).toBeVisible();await expect(page.locator('.mobile-object-tools').getByText('Excluir')).toBeVisible();
+});
+
+test('botões do elemento usam ícones lado a lado e painel ocupa a largura',async({page})=>{
+ await page.setViewportSize({width:384,height:717});await openWithElements(page);await page.locator('.designer-stage [data-type=image]').click();
+ const toolbar=page.locator('.mobile-object-tools');await expect(page.locator('.mobile-toolbar-route')).toBeHidden();
+ for(const action of ['mobile-object-edit','duplicate','delete','mobile-clear-selection']){
+  const button=toolbar.locator(`[data-designer-action=${action}]`),icon=button.locator('svg'),label=button.locator('span');await expect(icon).toBeVisible();const [i,l,b]=await Promise.all([icon.boundingBox(),label.boundingBox(),button.boundingBox()]);expect(i.x+i.width).toBeLessThanOrEqual(l.x+1);expect(l.x+l.width).toBeLessThanOrEqual(b.x+b.width+1);
+ }
+ expect(await toolbar.locator('[data-designer-action=mobile-object-edit] svg path').getAttribute('d')).toMatch(/^M4 20/);expect(await toolbar.locator('[data-designer-action=mobile-clear-selection] svg path').getAttribute('d')).toMatch(/^m4 12/);
+ await toolbar.locator('[data-designer-action=mobile-object-edit]').click();const panel=page.locator('.designer-inspector'),grid=panel.locator('.designer-arrange');
+ const [front,back,lock,duplicate,del,close,box]=await Promise.all([panel.getByLabel('Trazer à frente'),panel.getByLabel('Enviar para trás'),panel.getByLabel('Fixar elemento'),panel.getByLabel('Duplicar elemento'),panel.getByLabel('Excluir elemento'),panel.getByLabel('Fechar painel de edição'),panel].map(n=>n.boundingBox()));
+ expect(Math.abs(front.x-back.x)).toBeLessThan(1);expect(back.y).toBeGreaterThan(front.y);expect(Math.abs(lock.x-duplicate.x)).toBeLessThan(1);expect(del.x+del.width).toBeGreaterThan(box.x+box.width-25);expect(close.width).toBeLessThanOrEqual(35);expect(duplicate.y).toBeGreaterThanOrEqual(close.y+close.height-1);
+ const audio=panel.locator('details.inspector-audio');await audio.locator('summary').click();await expect(audio.locator('[data-audio-upload]')).toBeAttached();await expect(audio.getByRole('button',{name:'● Gravar'})).toBeVisible();await audio.locator('summary').click();await expect(audio).not.toHaveAttribute('open');
+});
+
+test('Mais tem a mesma medida de Roteiro e não mostra seta',async({page})=>{
+ await page.setViewportSize({width:320,height:600});await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/');await createProject(page);
+ const route=page.locator('.mobile-toolbar-route'),more=page.locator('.designer-insert-more.mobile-only-more>summary');const [a,b]=await Promise.all([route.boundingBox(),more.boundingBox()]);expect(Math.abs(a.width-b.width)).toBeLessThan(1);expect(Math.abs(a.height-b.height)).toBeLessThan(1);expect(await more.evaluate(el=>getComputedStyle(el,'::after').content)).toBe('none');await more.click();await expect(page.locator('.mobile-more-grid [data-designer-action=video]')).toBeVisible();
 });

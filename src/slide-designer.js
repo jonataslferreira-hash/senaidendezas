@@ -370,11 +370,11 @@ export class SlideDesigner {
     return `<div class="designer-toolbar" role="toolbar" aria-label="Ferramentas do slide" data-selection-type="${slide.elements.find(item => item.id === this.selected)?.type || ''}">
       <button type="button" class="mobile-toolbar-route" data-studio-action="list-activities" aria-label="Roteiro" title="Roteiro">${studioIcon('sequence')}<span>Roteiro</span></button>
       <div class="mobile-object-tools">
-        ${btn('mobile-object-edit', 'Editar', 'aria-controls="designer-inspector" aria-expanded="false"')}
-        <button type="button" data-font-action="open" class="mobile-object-font">Fonte</button>
+        ${btn('mobile-object-edit', studioIcon('edit')+'<span>Editar</span>', 'aria-controls="designer-inspector" aria-expanded="false"')}
+        <button type="button" data-font-action="open" class="mobile-object-font">${studioIcon('text')}<span>Fonte</span></button>
         ${btn('duplicate',studioIcon('duplicate')+'<span class="mobile-object-quick-label" aria-hidden="true">Duplicar</span>','aria-label="Duplicar elemento"')}
         ${btn('delete',studioIcon('trash')+'<span class="mobile-object-quick-label" aria-hidden="true">Excluir</span>','aria-label="Excluir elemento"')}
-        ${btn('mobile-clear-selection','Concluir')}
+        ${btn('mobile-clear-selection',studioIcon('check')+'<span>Concluir</span>')}
       </div>
       <button type="button" class="mobile-inspector-open" data-designer-action="mobile-inspector-open" aria-controls="designer-inspector" aria-expanded="false">${studioIcon('settings')}<span>Ajustes</span></button>
       ${btn('undo', '↶', `class="desktop-history" aria-label="Desfazer" ${h.undo.length ? '' : 'disabled'}`)}${btn('redo', '↷', `class="desktop-history" aria-label="Refazer" ${h.redo.length ? '' : 'disabled'}`)}

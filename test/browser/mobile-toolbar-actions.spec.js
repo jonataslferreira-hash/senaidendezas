@@ -51,7 +51,7 @@ test('botão Apresentar no fim da barra ainda abre a apresentação',async({page
  const play=page.locator('.editor-command-row .mobile-present');await expect(play).toBeVisible();await play.click();await expect(page.locator('.share-modal')).toBeVisible({timeout:20000});await expect(page.getByLabel('Link de convite')).toBeVisible();
 });
 
-test('Roteiro fica antes dos ajustes e permanece embaixo com objeto selecionado',async({browser})=>{
+test('Roteiro fica antes dos ajustes e some quando um objeto é selecionado',async({browser})=>{
  for(const width of [320,360,390,430,768]){
   const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true});const page=await context.newPage();
   await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/');await createProject(page);
@@ -60,7 +60,6 @@ test('Roteiro fica antes dos ajustes e permanece embaixo com objeto selecionado'
   const controls=await Promise.all([route,toolbar.locator('.mobile-inspector-open'),toolbar.locator('[data-designer-action=add-text]'),toolbar.locator('[data-designer-action=image]'),toolbar.locator('[data-designer-action=shape]'),toolbar.locator('.designer-insert-more > summary')].map(el=>el.boundingBox()));
   for(let i=0;i<controls.length;i++){const box=controls[i];expect(box.x).toBeGreaterThanOrEqual(0);expect(box.x+box.width).toBeLessThanOrEqual(width);expect(box.height).toBeGreaterThanOrEqual(50);if(i)expect(box.x).toBeGreaterThanOrEqual(controls[i-1].x+controls[i-1].width-1);}
   await route.click();await expect(page.locator('.mobile-stages-dialog')).toBeVisible();await page.getByLabel('Fechar etapas').click();
-  await page.locator('.designer-stage .canvas-object').first().click();await expect(route).toBeVisible();await expect(top).toBeHidden();await route.click();await expect(page.locator('.mobile-stages-dialog')).toBeVisible();await page.getByLabel('Fechar etapas').click();
-  await context.close();
+  await page.locator('.designer-stage .canvas-object').first().click();await expect(route).toBeHidden();await expect(top).toBeHidden();await context.close();
  }
 });
