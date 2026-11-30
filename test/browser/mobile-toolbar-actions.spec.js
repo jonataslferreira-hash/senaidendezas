@@ -16,10 +16,11 @@ for (const width of [320, 360, 390, 430, 768]) {
   await page.goto('/');
   await page.locator('.lesson-card [data-studio-action=edit]').first().click();
   const bar=page.locator('.editor-command-row');
-  const controls=bar.locator('.mobile-editor-history button, .mobile-activity-list, .mobile-primary-actions .editor-save-controls button, .mobile-primary-actions > button, .mobile-direct-menu > summary, .mobile-editor-actions');
+  const controls=bar.locator('.mobile-editor-history button, .mobile-activity-list, .mobile-primary-actions .editor-save-controls button, .mobile-primary-actions > button, .mobile-direct-menu > summary, .mobile-editor-actions, .mobile-present');
   const boxes=await controls.evaluateAll(nodes=>nodes.filter(n=>{const s=getComputedStyle(n),r=n.getBoundingClientRect();return s.display!=='none' && s.visibility!=='hidden' && r.width>0 && r.height>0;}).map(n=>{const r=n.getBoundingClientRect();return {name:n.getAttribute('aria-label')||n.title||n.textContent.trim(),x:r.x,y:r.y,right:r.right,bottom:r.bottom,width:r.width,height:r.height};}));
   expect(boxes.length).toBeGreaterThanOrEqual(8);
   for(const b of boxes){expect(b.x, b.name).toBeGreaterThanOrEqual(0);expect(b.right,b.name).toBeLessThanOrEqual(width);expect(b.height,b.name).toBeGreaterThanOrEqual(40);}
+  const play=boxes.find(b=>b.name==='Apresentar');for(const b of boxes.filter(b=>b!==play))expect(play.y>b.y+1 || (Math.abs(play.y-b.y)<=1&&play.x>b.x),`${width}px apresentar após ${b.name}`).toBe(true);
   for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
    const a=boxes[i],b=boxes[j];const overlapY=Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y);
    if(overlapY>1){const space=Math.max(a.x,b.x)-Math.min(a.right,b.right);expect(space,`${width}px ${a.name} / ${b.name}`).toBeGreaterThanOrEqual(3);}
@@ -35,10 +36,16 @@ test('barra espaçada com salvamento local e na nuvem em telas pequenas',async({
  for(const width of [320,360,390,400,401,414,430,440,441,450,480]){
   const context=await browser.newContext({viewport:{width,height:844},isMobile:true,hasTouch:true});const page=await context.newPage();
   await page.addInitScript(()=>{localStorage.setItem('sl-tour','done');localStorage.setItem('sl-auto-save','0')});await mockAccounts(page);await page.goto('/');await createProject(page);
-  const bar=page.locator('.editor-command-row');const controls=bar.locator('.mobile-editor-history button, .mobile-activity-list, .mobile-primary-actions .editor-save-controls button, .mobile-primary-actions > button, .mobile-direct-menu > summary, .mobile-editor-actions');
+  const bar=page.locator('.editor-command-row');const controls=bar.locator('.mobile-editor-history button, .mobile-activity-list, .mobile-primary-actions .editor-save-controls button, .mobile-primary-actions > button, .mobile-direct-menu > summary, .mobile-editor-actions, .mobile-present');
   const boxes=await controls.evaluateAll(nodes=>nodes.filter(n=>{const s=getComputedStyle(n),r=n.getBoundingClientRect();return s.display!=='none'&&s.visibility!=='hidden'&&r.width>0&&r.height>0;}).map(n=>{const r=n.getBoundingClientRect();return {name:n.getAttribute('aria-label')||n.title||n.textContent.trim(),x:r.x,y:r.y,right:r.right,bottom:r.bottom};}));
   expect(boxes.length).toBe(10);for(const b of boxes){expect(b.x,`${width} ${b.name}`).toBeGreaterThanOrEqual(0);expect(b.right,`${width} ${b.name}`).toBeLessThanOrEqual(width)}
+  const play=boxes.find(b=>b.name==='Apresentar');for(const b of boxes.filter(b=>b!==play))expect(play.y>b.y+1 || (Math.abs(play.y-b.y)<=1&&play.x>b.x),`${width}px apresentar após ${b.name}`).toBe(true);
   for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){const a=boxes[i],b=boxes[j];if(Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)>1)expect(Math.max(a.x,b.x)-Math.min(a.right,b.right),`${width} ${a.name}/${b.name}`).toBeGreaterThanOrEqual(3)}
   await expect(bar.locator('.mobile-primary-actions [data-studio-action=cloud-save]')).toBeVisible();await expect(bar.locator('.mobile-primary-actions [data-studio-action=save]')).toBeVisible();await context.close();
  }
+});
+
+test('botão Apresentar no fim da barra ainda abre a apresentação',async({page})=>{
+ await page.setViewportSize({width:390,height:844});await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/?localSignal');await createProject(page);
+ const play=page.locator('.editor-command-row .mobile-present');await expect(play).toBeVisible();await play.click();await expect(page.locator('.share-modal')).toBeVisible({timeout:20000});await expect(page.getByLabel('Link de convite')).toBeVisible();
 });

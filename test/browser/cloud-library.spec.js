@@ -51,7 +51,7 @@ test('salvar HDD e SSD na nuvem atualiza a conta e a aula reaparece ao recarrega
  });
  await page.goto('/');await expect(page.locator('.cloud-status')).toHaveText('Consultando aulas na nuvem…');await expect(page.locator('[data-cloud-library]')).not.toContainText('Nenhuma aula');releaseFirst();await expect(page.locator('.cloud-status')).toHaveText('');
  await page.locator('.lesson-card [data-studio-action=edit]').first().click();await expect(page.locator('.editor-title')).toContainText('HDD e SSD');
- await page.getByRole('button',{name:'Salvar na nuvem',exact:true}).click();await expect.poll(()=>files.size).toBe(1);await expect(page.getByRole('button',{name:'Salvar na nuvem',exact:true})).toBeEnabled();
+ await page.getByRole('button',{name:'Salvar na nuvem',exact:true}).click();await expect.poll(()=>files.size).toBe(1);await expect(page.getByRole('button',{name:'Salvar neste dispositivo e na nuvem',exact:true})).toBeVisible();await expect(page.getByRole('button',{name:'Salvar na nuvem',exact:true})).toHaveCount(0);
  await page.getByRole('button',{name:'Voltar',exact:true}).click();await expect(page.locator('.cloud-lesson-card .storage-state')).toContainText('Na nuvem');await expect(page.locator('.cloud-status')).toHaveText('');
  await page.reload();await expect(page.locator('.cloud-lesson-card .storage-state')).toContainText('Na nuvem');await page.getByRole('button',{name:'Editar aula: HDD e SSD: por dentro dos seus dados',exact:true}).click();await expect(page.locator('.editor-title')).toContainText('HDD e SSD');
 });

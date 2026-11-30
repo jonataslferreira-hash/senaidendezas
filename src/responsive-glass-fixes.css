@@ -263,3 +263,16 @@ html[data-theme][data-ui-style] body #app .studio-dialog.shape-dialog .shape-pic
   html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions>.editor-sharing{order:5}
   html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-actions{order:6}
 }
+
+/* Apresentar é a última ação da barra móvel; a ordem visual também é a do teclado. */
+#app .editor-shell .mobile-present{display:none}
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions{display:contents}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-present{display:inline-flex;align-items:center;justify-content:center;flex:none;margin-left:auto;min-width:36px;min-height:40px;height:40px;padding:0 7px}
+}
+@media(max-width:440px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-present{width:32px;min-width:32px;height:42px;min-height:42px;padding:0}
+}
+@media(max-width:360px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-present{order:7;grid-column:5;width:100%;min-width:0;margin:0}
+}
