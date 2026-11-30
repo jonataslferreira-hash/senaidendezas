@@ -20,3 +20,10 @@ test('recusa de câmera exibe orientação para usar o código da sala',async({p
  await page.goto('/?page=join',{waitUntil:'domcontentloaded'});await page.getByRole('button',{name:/Ler QR Code/}).click();
  await expect(page.getByText('Permita a câmera para ler o QR Code. Você também pode digitar o código da sala.')).toBeVisible();
 });
+
+test('capas personalizadas da biblioteca carregam sob demanda sem perder a imagem',async({page})=>{
+ const {newLesson}=await import('../../src/lessons.js');const lesson=newLesson();lesson.title='Aula com capa';lesson.thumbnail='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aX8AAAAASUVORK5CYII=';
+ await page.addInitScript(lesson=>{localStorage.setItem('sl-tour','done');localStorage.setItem('storage-lab-lessons-v1',JSON.stringify([lesson]));},lesson);
+ await page.setViewportSize({width:390,height:844});await page.goto('/');
+ const cover=page.locator('.lesson-card').filter({hasText:'Aula com capa'}).locator('img.lesson-cover-image');await expect(cover).toHaveAttribute('loading','lazy');await expect(cover).toHaveAttribute('decoding','async');await cover.scrollIntoViewIfNeeded();await expect.poll(()=>cover.evaluate(img=>img.complete&&img.naturalWidth>0)).toBe(true);
+});
