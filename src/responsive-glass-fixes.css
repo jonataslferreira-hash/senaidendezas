@@ -221,3 +221,45 @@ html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-s
 #app .shape-picker-tabs button[aria-selected=true]{background:var(--ui-tint)!important;border-color:var(--ui-accent)!important;box-shadow:inset 0 -3px 0 var(--ui-accent)}
 #app .shape-picker-tabs button:focus-visible,#app .shape-search input:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}
 html[data-theme][data-ui-style] body #app .studio-dialog.shape-dialog .shape-picker-tabs button[aria-selected=true]{background:var(--ui-tint)!important;border-color:var(--ui-accent)!important;box-shadow:inset 0 -3px 0 var(--ui-accent)!important}
+
+/* Espaçamento consistente entre as ações do editor no celular. Em telas
+   estreitas os grupos podem passar para outra linha, sem cortar menus. */
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row{gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{gap:4px}
+}
+@media(max-width:440px){
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row{flex-wrap:wrap;justify-content:flex-start;gap:4px;overflow:visible;padding-inline:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-activity-list span{display:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions{display:contents}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history{flex:none;gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{flex:none;gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell :is(.mobile-activity-list,.mobile-editor-actions),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions > :is(.studio-btn,.editor-icon),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls button,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-direct-menu summary{width:32px;min-width:32px;height:42px;min-height:42px;padding:0;box-sizing:border-box}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history button{width:38px;min-width:38px;height:42px}
+}
+@media(max-width:360px){
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));justify-content:stretch;gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history:not(:empty),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{display:contents}
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row :is(.mobile-editor-history button,.mobile-activity-list,.mobile-editor-actions),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions > :is(.studio-btn,.editor-icon),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls button,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-direct-menu summary{width:100%;min-width:0}
+}
+@media(max-width:360px){
+  /* O salvamento local é o primeiro dentro do grupo, sem saltar para o início da barra. */
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history button{order:-2}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-activity-list{order:-1}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls [data-studio-action=save]{order:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls [data-studio-action=cloud-save]{order:1}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions>.ai-tool{order:2}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions>.studio-launch{order:3}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions>.editor-download{order:4}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions>.editor-sharing{order:5}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-actions{order:6}
+}
