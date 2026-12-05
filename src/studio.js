@@ -636,9 +636,9 @@ export class Studio {
     ];
     const links = tabs.map(([action, icon, text, label]) => {
       const active = this.view === action;
-      return button(action, studioIcon(icon) + ' ' + text, active ? 'rail-link active' : 'rail-link', `aria-label="${label}"${active ? ' aria-current="page"' : ''}`);
+      return button(action, studioIcon(icon) + ' ' + text, active ? 'rail-link active' : 'rail-link', `aria-label="${label}" title="${label}"${active ? ' aria-current="page"' : ''}`);
     }).join('');
-    return `<nav>${links}<button type="button" class="studio-btn rail-link" data-social-action="open" aria-label="Chat">${studioIcon('chat')} Chat <b data-chat-badge class="chat-badge" ${this.social.badge?'':'hidden'}>${this.social.badge||''}</b></button></nav>`;
+    return `<nav>${links}<button type="button" class="studio-btn rail-link" data-social-action="open" aria-label="Chat" title="Chat">${studioIcon('chat')} Chat <b data-chat-badge class="chat-badge" ${this.social.badge?'':'hidden'}>${this.social.badge||''}</b></button></nav>`;
   }
   railMarkup(closeButton = '') {
     const brand = this.brandMarkup();
@@ -652,6 +652,9 @@ export class Studio {
       <div class="rail-profile" data-account-profile>${this.account.profile()}</div>
       </div>
     </aside>`;
+  }
+  compactFlashcardsRailMarkup() {
+    return `<aside class="studio-rail fc-compact-rail"><button type="button" class="ai-nav-toggle fc-open-navigation" data-studio-action="open-navigation" aria-label="Abrir menu" aria-controls="studio-navigation" aria-expanded="false" title="Abrir menu">${studioIcon('sidebar')}</button>${this.navigationMarkup()}<div class="rail-footer"><div class="rail-quick-actions">${button('new',studioIcon('add')+'<span>Nova aula</span>','quiet','aria-label="Nova aula" title="Nova aula"')}${button('upload-slides',studioIcon('upload')+'<span>Importar slides</span>','quiet','aria-label="Importar slides" title="Importar slides"')}</div></div></aside>`;
   }
   // Barra superior do celular: logo, perfil e um único botão que abre o menu
   // lateral. Antes os atalhos ficavam espremidos ao lado da logo e o perfil
@@ -667,7 +670,8 @@ export class Studio {
     const editor = this.view === 'editor';
     const ai = this.view === 'storage-ai';
     const header = editor ? '' : ai ? this.ai.navigationMarkup() : this.topbarMarkup();
-    return `<div class="studio-shell ${editor ? 'editor-shell' : ai ? 'ai-shell' : ''}">${editor || ai ? '' : this.railMarkup()}<div class="studio-body">${header}${content}</div></div>${this.dialogMarkup()}${this.importMarkup()}${this.sharing.markup()}<div data-remote-dialog>${this.remote.dialog()}</div><div data-account-dialog></div><div data-chat-slot>${this.chat.markup()}</div><div data-social-slot>${this.social.markup()}</div><input type="file" id="import-slides-file" accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>`;
+    const focusCards=this.view==='flashcards'&&this.flashcards.screen==='study';
+    return `<div class="studio-shell ${editor ? 'editor-shell' : ai ? 'ai-shell' : focusCards ? 'fc-focus-shell' : ''}">${editor || ai ? '' : focusCards ? this.compactFlashcardsRailMarkup() : this.railMarkup()}<div class="studio-body">${header}${content}</div></div>${this.dialogMarkup()}${this.importMarkup()}${this.sharing.markup()}<div data-remote-dialog>${this.remote.dialog()}</div><div data-account-dialog></div><div data-chat-slot>${this.chat.markup()}</div><div data-social-slot>${this.social.markup()}</div><input type="file" id="import-slides-file" accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>`;
   }
   markup() {
     if (this.view==='ai-generation') return this.shell(this.ai.generationMarkup());
@@ -1160,7 +1164,7 @@ export class Studio {
       }
       return;
     }
-    if(action==='open-navigation'){const drawer=this.root.querySelector('#studio-navigation');if(drawer&&!drawer.open){drawer.showModal();drawer.querySelector('[data-studio-action="close-navigation"]')?.focus();}return;}
+    if(action==='open-navigation'){const drawer=this.root.querySelector('#studio-navigation');if(drawer&&!drawer.open){target.setAttribute('aria-expanded','true');drawer.addEventListener('close',()=>target.setAttribute('aria-expanded','false'),{once:true});drawer.showModal();drawer.querySelector('[data-studio-action="close-navigation"]')?.focus();}return;}
     if(action==='close-navigation'){target.closest('dialog')?.close();return;}
     if(this.view==='editor'&&this.groups.live&&!this.groups.canEdit&&!['library','select-slide','select-question','tab-slides','tab-quiz','toggle-visual','list-activities','preview-draft','present-draft','share-presentation','export-draft','stage-ai-assist'].includes(action)){this.callbacks.toast('Sua permissão permite '+(this.groups.role==='commenter'?'comentar':'visualizar')+' esta aula.');return;}
     if (this.importing && action !== 'cancel-import') return;
