@@ -108,9 +108,12 @@ html[data-theme][data-ui-style] #app .flashcards-page .fc-self-check button[aria
   #app .fc-focus-shell>.fc-compact-rail .rail-quick-actions{grid-template-columns:1fr;margin:0;gap:5px}
   #app .fc-focus-shell>.fc-compact-rail .rail-quick-actions .studio-btn{width:100%;min-height:40px;padding:7px;gap:0}
   #app .fc-focus-shell>.fc-compact-rail .rail-quick-actions .studio-btn span{font-size:0}
-  #app .fc-focus-shell #studio-navigation{width:min(260px,calc(100vw - 24px))}
+  #app .fc-focus-shell #studio-navigation{width:min(var(--studio-rail-width),calc(100vw - 24px))}
   #app .fc-focus-shell #studio-navigation>.studio-rail{box-sizing:border-box;padding:18px 14px;height:100%;display:flex;flex-direction:column;align-items:stretch;overflow:auto}
   #app .fc-focus-shell #studio-navigation nav{margin-top:20px}
+  #app .fc-focus-shell #studio-navigation .ai-rail-brand .studio-wordmark{width:auto;flex:1 1 auto;min-width:0;gap:7px;font-size:19px;letter-spacing:-1px}
+  #app .fc-focus-shell #studio-navigation .ai-rail-brand .studio-wordmark .lab-logo{width:34px;height:34px;flex:none}
+  #app .fc-focus-shell #studio-navigation .ai-rail-brand .ai-nav-toggle{flex:0 0 26px;width:26px;height:26px}
 }
 /* Os cartões curtos cabem melhor em telas baixas; textos longos ainda podem crescer. */
 #app .fc-focus-shell .flashcards-page{padding-top:clamp(12px,2vh,22px);padding-bottom:24px}
@@ -138,3 +141,8 @@ html[data-theme][data-ui-style] #app .flashcards-page .fc-self-check button[aria
 @media(prefers-reduced-motion:reduce){html:not([data-motion=normal]) #app .fc-focus-shell .flashcards-page .fc-card-inner{transition:none}html:not([data-motion=normal]) #app .fc-focus-shell .flashcards-page .fc-card.fc-turning{animation:none}}
 html[data-motion=reduced] #app .fc-focus-shell .flashcards-page .fc-card-inner{transition:none}
 html[data-motion=reduced] #app .fc-focus-shell .flashcards-page .fc-card.fc-turning{animation:none}
+
+@media(min-width:901px) and (max-width:1200px){
+  #app .fc-focus-shell #studio-navigation .ai-rail-brand .studio-wordmark{font-size:16px;gap:5px}
+  #app .fc-focus-shell #studio-navigation .ai-rail-brand .studio-wordmark .lab-logo{width:30px;height:30px}
+}
