@@ -663,8 +663,9 @@ export class Studio {
   topbarMarkup() {
     const closeIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
     const close = `<button type="button" class="ai-nav-toggle" data-studio-action="close-navigation" aria-label="Fechar menu" title="Fechar menu" autofocus>${closeIcon}</button>`;
+    const outsideClose = this.view === 'flashcards' && this.flashcards.screen === 'study' ? `<button type="button" class="ai-nav-toggle fc-drawer-close" data-studio-action="close-navigation" aria-label="Fechar menu" title="Fechar menu">${closeIcon}</button>` : '';
     return `<header class="studio-header studio-topbar"><button type="button" class="ai-nav-toggle" data-studio-action="open-navigation" aria-label="Abrir menu" aria-controls="studio-navigation" aria-expanded="false" title="Abrir menu">${studioIcon('sidebar')}</button>${this.brandMarkup()}<span data-account-profile>${this.account.profile()}</span></header>
-      <dialog id="studio-navigation" class="ai-drawer studio-drawer" aria-label="Menu do Storage Lab">${this.railMarkup(close)}</dialog>`;
+      <dialog id="studio-navigation" class="ai-drawer studio-drawer" aria-label="Menu do Storage Lab">${this.railMarkup(close)}${outsideClose}</dialog>`;
   }
   shell(content) {
     const editor = this.view === 'editor';
@@ -1164,7 +1165,7 @@ export class Studio {
       }
       return;
     }
-    if(action==='open-navigation'){const drawer=this.root.querySelector('#studio-navigation');if(drawer&&!drawer.open){target.setAttribute('aria-expanded','true');drawer.addEventListener('close',()=>target.setAttribute('aria-expanded','false'),{once:true});drawer.showModal();drawer.querySelector('[data-studio-action="close-navigation"]')?.focus();}return;}
+    if(action==='open-navigation'){const drawer=this.root.querySelector('#studio-navigation');if(drawer&&!drawer.open){target.setAttribute('aria-expanded','true');drawer.addEventListener('close',()=>target.setAttribute('aria-expanded','false'),{once:true});drawer.showModal();const externalClose=drawer.querySelector('.fc-drawer-close');(externalClose?.getClientRects().length?externalClose:drawer.querySelector('[data-studio-action="close-navigation"]'))?.focus();}return;}
     if(action==='close-navigation'){target.closest('dialog')?.close();return;}
     if(this.view==='editor'&&this.groups.live&&!this.groups.canEdit&&!['library','select-slide','select-question','tab-slides','tab-quiz','toggle-visual','list-activities','preview-draft','present-draft','share-presentation','export-draft','stage-ai-assist'].includes(action)){this.callbacks.toast('Sua permissão permite '+(this.groups.role==='commenter'?'comentar':'visualizar')+' esta aula.');return;}
     if (this.importing && action !== 'cancel-import') return;
