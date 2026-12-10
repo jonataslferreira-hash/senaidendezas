@@ -170,7 +170,7 @@ export class LessonLibrary {
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed)) throw Error();
         this.lessons = parsed.map(lesson => validateLesson(lesson, { draft: true }));
-        const oldDemo = this.lessons.findIndex(lesson => lesson.id === 'motherboard-demo' && lesson.updatedAt === 0 && lesson.slides.some(slide => slide.id === 'mb-missao'));
+        const oldDemo = this.lessons.findIndex(lesson => lesson.id === 'motherboard-demo' && lesson.updatedAt === 0 && !lesson.slides.some(slide => slide.id === 'mb-desafio' && slide.title === 'Desafio da turma'));
         if (oldDemo !== -1) {
           const upgraded = this.lessons.map((lesson, index) => index === oldDemo ? motherboardDemoLesson() : lesson);
           try { this.persist(upgraded); }

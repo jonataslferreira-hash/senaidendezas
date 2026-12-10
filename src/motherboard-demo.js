@@ -3,7 +3,7 @@ const paper = '#edf9f5';
 const mint = '#74f0c4';
 const muted = '#bfd2d2';
 
-function makeSlide({ id, title, tag, lead, cards, note, transition = 'fade', prompt, answer }) {
+function makeSlide({ id, title, tag, lead, cards, note, transition = 'fade', prompt, answer, showModel = false }) {
   const modelId = id + '-model';
   const elements = [];
   const animations = [];
@@ -17,27 +17,30 @@ function makeSlide({ id, title, tag, lead, cards, note, transition = 'fade', pro
   }, animation);
   const enter = (delay, effect = 'fadeIn') => ({ effect, direction: 'up', duration: 480, delay });
 
-  add('accent', 'shape', { shapeType: 'rectangle', background: mint, x: 5, y: 10, w: 0.45, h: 34 });
-  text('tag', tag, { x: 7, y: 8, w: 86, h: 7 }, { fontSize: 18, bold: true, color: mint }, enter(40));
-  text('title', title, { x: 7, y: 16, w: 86, h: 16 }, { role: 'title', fontSize: 53, bold: true }, enter(100, 'floatIn'));
-  text('lead', lead, { x: 7, y: 34, w: 86, h: 12 }, { fontSize: 24, color: muted }, enter(220));
+  const headerWidth = showModel ? 48 : 86;
+  add('accent', 'shape', { shapeType: 'rectangle', background: mint, x: 5, y: 10, w: 0.45, h: showModel ? 53 : 34 });
+  text('tag', tag, { x: 7, y: 8, w: headerWidth, h: 7 }, { fontSize: 18, bold: true, color: mint }, enter(40));
+  text('title', title, { x: 7, y: 16, w: headerWidth, h: showModel ? 28 : 16 }, { role: 'title', fontSize: 53, bold: true }, enter(100, 'floatIn'));
+  text('lead', lead, { x: 7, y: showModel ? 45 : 34, w: headerWidth, h: showModel ? 18 : 12 }, { fontSize: 24, color: muted }, enter(220));
 
   const gap = 2;
   const width = (86 - (cards.length - 1) * gap) / cards.length;
+  const panelY = showModel ? 69 : 52;
+  const panelHeight = showModel ? 23 : 34;
   cards.forEach(([name, body], index) => {
     const x = 7 + index * (width + gap);
     const delay = 320 + index * 115;
     add('panel-' + index, 'shape', {
-      shapeType: 'rectangle', x, y: 52, w: width, h: 34, background: '#142830',
+      shapeType: 'rectangle', x, y: panelY, w: width, h: panelHeight, background: '#142830',
       borderColor: '#36565b', borderWidth: 1, cornerRadius: 14,
     }, enter(delay, 'floatIn'));
-    text('name-' + index, name, { x: x + 1.6, y: 54, w: width - 3.2, h: 9 }, { fontSize: 23, color: mint, bold: true }, enter(delay + 100));
-    text('body-' + index, body, { x: x + 1.6, y: 64, w: width - 3.2, h: 18 }, { fontSize: 20 }, enter(delay + 145));
+    text('name-' + index, name, { x: x + 1.6, y: panelY + 2, w: width - 3.2, h: 9 }, { fontSize: 23, color: mint, bold: true }, enter(delay + 100));
+    text('body-' + index, body, { x: x + 1.6, y: panelY + 12, w: width - 3.2, h: panelHeight - 14 }, { fontSize: 20 }, enter(delay + 145));
   });
 
   add('model', 'model', {
     model: 'motherboard', modelLabel: 'Placa-mãe ASRock G31M-GA',
-    x: 56, y: 8, w: 38, h: 80, hidden: true,
+    x: 56, y: 7, w: 37, h: 60, hidden: !showModel, modelDetailsHidden: showModel,
   });
 
   return {
@@ -52,9 +55,10 @@ function makeSlide({ id, title, tag, lead, cards, note, transition = 'fade', pro
 export const motherboardSlides = [
   {
     id: 'mb-capa', title: 'Desvendando a Placa-Mãe', tag: 'ASRock G31M-GA · SENAI · Grupo 4',
-    lead: 'Como CPU, memória e armazenamento se conectam para o computador funcionar.',
+    lead: 'A placa-mãe é a base que conecta processador, memória e armazenamento e permite que eles troquem dados.',
+    showModel: true,
     cards: [['LGA 775', 'Soquete do processador'], ['DDR2', 'Memória de trabalho'], ['Intel G31 + ICH7', 'Comunicação entre componentes']],
-    note: 'Integrantes: Jonatas Lago, Kaliel Vitor, Murillo José, Rakelly Coelho e Victor Mathias. Turma 103581.',
+    note: 'Integrantes: Jonatas Lago, Kaliel Vitor, Murillo José, Rakelly Coelho e Victor Mathias. Turma 103581. O documento identifica a placa recebida como G31M-GA e cita G31M-GS na ficha. Confira a inscrição na placa antes de atribuir especificações à revisão.',
     transition: 'iris',
   },
   {
@@ -89,10 +93,21 @@ export const motherboardSlides = [
     id: 'mb-fim', title: 'Da leitura do arquivo até a tela', tag: 'Os componentes trabalhando juntos',
     lead: 'Ao abrir um arquivo, armazenamento, memória e processador trabalham em sequência.',
     cards: [['1 · SSD ou HD', 'O dispositivo entrega os dados pela conexão SATA.'], ['2 · Memória DDR2', 'Os dados utilizados pelo programa são carregados na RAM.'], ['3 · Processador', 'A CPU processa os dados, e o sistema gráfico exibe o resultado.']],
-    prompt: 'Qual conexão leva os dados do SSD à placa-mãe neste exemplo?',
-    answer: 'SATA. A memória DDR2 recebe os dados de trabalho depois da leitura.',
     note: 'Retome no modelo a posição provável do conector SATA e dos slots DDR2.',
     transition: 'fade',
+  },
+  {
+    id: 'mb-desafio', title: 'Desafio da turma', tag: 'Identifique os componentes da ASRock',
+    lead: 'Respondam em voz alta. Depois, apontem cada componente no modelo 3D.',
+    cards: [
+      ['1 · Processador', 'Qual componente da placa-mãe é responsável por encaixar o processador?'],
+      ['2 · Armazenamento', 'Em qual conector da placa entra o cabo de dados de um SSD SATA?'],
+      ['3 · Energia', 'Qual componente mantém o relógio interno quando o computador está fora da tomada?'],
+    ],
+    prompt: 'Já localizaram os três componentes?',
+    answer: '1. Soquete LGA 775. 2. Conector SATA. 3. Bateria CMOS CR2032.',
+    note: 'A primeira pergunta vem da atividade do grupo. Abra o modelo 3D para conferir as respostas apontando os componentes.',
+    transition: 'rise',
   },
 ].map(makeSlide);
 
