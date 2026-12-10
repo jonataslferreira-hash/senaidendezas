@@ -30,7 +30,7 @@ const photos = {
 
 const photoPath = name => './catalog-photos/' + name + '.webp';
 const photoPaths = new Set(Object.keys(photos).map(photoPath));
-const artwork = new Set(['morango', 'flor', 'citrus', 'xicara', 'pauta-wide', 'pauta-tall', 'pauta-square', 'placa-mae',
+const artwork = new Set(['morango', 'flor', 'citrus', 'xicara', 'pauta-wide', 'pauta-tall', 'pauta-square', 'placa-mae', 'illit',
   ...['wide', 'tall', 'square'].flatMap(size => ['rosa', 'erva'].map(color => 'convite-' + size + '-' + color))
 ]);
 const artPath = name => './catalog-art/' + name + '.webp';

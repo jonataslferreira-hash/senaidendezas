@@ -62,12 +62,11 @@ export function newQuestion() {
 export function newLesson() {
   return { version: 1, id: uid(), title: 'Minha nova aula', description: '',gameSettings:validateGameSettings(),activityOrder:['slides','quiz'],lobbyAudio:null,questionAudio:null,quizAudio:null, updatedAt: Date.now(), slides: [newSlide()], questions: [] };
 }
-// Capa provisória do deck de demonstração, até existir uma arte 3D própria.
-// Fica no catálogo público do site, então aparece para todo mundo, com ou sem conta.
-export const MOTHERBOARD_DEMO_THUMBNAIL = './catalog-art/placa-mae.webp';
+// Foto temporária do cartão, obtida de silvakyle/illit-fanpage (illit/pics/wall1.jpg).
+export const MOTHERBOARD_DEMO_THUMBNAIL = './catalog-art/illit.webp';
 
 export function motherboardDemoLesson() {
-  return { version: 1, id: 'motherboard-demo', title: 'Desvendando a Placa-Mãe · ASRock G31M-GA', description: 'Laboratório de Investigação · SENAI · Turma 103581 · Grupo 4 · 10–12 minutos', updatedAt: 0, gameSettings: validateGameSettings(), activityOrder: ['slides','quiz'], lobbyAudio: null, questionAudio: null, quizAudio: null, thumbnail: MOTHERBOARD_DEMO_THUMBNAIL,
+  return { version: 1, id: 'motherboard-demo', title: 'Desvendando a Placa-Mãe · ASRock G31M-GA', description: 'Um tour pela placa-mãe, dos encaixes ao caminho dos dados, com demonstração 3D interativa.', updatedAt: 0, gameSettings: validateGameSettings(), activityOrder: ['slides','quiz'], lobbyAudio: null, questionAudio: null, quizAudio: null, thumbnail: MOTHERBOARD_DEMO_THUMBNAIL,
     slides: motherboardSlides.map((slide) => ({ ...clone(slide) })),
     questions: motherboardQuestions.map((q, i) => ({ ...clone(q), id: 'motherboard-question-' + i })) };
 }
@@ -171,6 +170,12 @@ export class LessonLibrary {
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed)) throw Error();
         this.lessons = parsed.map(lesson => validateLesson(lesson, { draft: true }));
+        const oldDemo = this.lessons.findIndex(lesson => lesson.id === 'motherboard-demo' && lesson.updatedAt === 0 && lesson.slides.some(slide => slide.id === 'mb-missao'));
+        if (oldDemo !== -1) {
+          const upgraded = this.lessons.map((lesson, index) => index === oldDemo ? motherboardDemoLesson() : lesson);
+          try { this.persist(upgraded); }
+          catch { this.lessons = upgraded; }
+        }
         // Migração aditiva: garante a aula de demonstração “Desvendando a
         // Placa-Mãe” ao lado da de HDD/SSD sem tocar em nada do usuário.
         let migrated = null;
@@ -184,7 +189,8 @@ export class LessonLibrary {
         // imagem da capa. Aditivo e só o campo — o resto (inclusive edições
         // feitas pelo usuário) fica intacto.
         const demoIndex = this.lessons.findIndex(lesson => lesson?.id === 'motherboard-demo');
-        if (demoIndex >= 0 && this.lessons[demoIndex]?.thumbnail !== MOTHERBOARD_DEMO_THUMBNAIL) {
+        const previousCover = this.lessons[demoIndex]?.thumbnail;
+        if (demoIndex >= 0 && (!previousCover || previousCover === './catalog-art/placa-mae.webp')) {
           const upgraded = [...this.lessons];
           upgraded[demoIndex] = { ...upgraded[demoIndex], thumbnail: MOTHERBOARD_DEMO_THUMBNAIL };
           try { this.persist(upgraded); } catch { this.lessons = upgraded; }
