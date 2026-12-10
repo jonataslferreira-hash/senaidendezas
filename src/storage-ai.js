@@ -521,6 +521,18 @@ export class StorageAI {
         this.setScopeOpen(!this.scopeOpen);
         return;
       }
+      if(action==='suggest'){
+        const prompt=event.target.closest('[data-storage-ai=suggest]')?.dataset.prompt||'';
+        const field=studio.root.querySelector('#storage-ai-prompt');
+        if(field){
+          field.value=prompt;
+          this.editPrompt=prompt;
+          if(this.scopeOpen)this.setScopeOpen(false);
+          field.focus();
+          field.setSelectionRange?.(field.value.length,field.value.length);
+        }
+        return;
+      }
     });
     studio.root.addEventListener('input',event=>{
       if(event.target.id==='storage-ai-create-prompt'){this.draftPrompt=event.target.value;this.closeCount();}
@@ -1480,7 +1492,7 @@ export class StorageAI {
     const selection=this.scope==='selection';
     return `<section class="storage-ai-inspector">
       <header><div class="ai-inspector-brand">${brandMark}<div><h2>${label}</h2><span>Assistente de edição</span></div></div><button type="button" data-storage-ai="toggle" aria-label="Fechar Storage AI">${closeIcon}</button></header>
-      <div class="storage-ai-messages" role="log">${this.editMessages.length?'':'<p data-role="assistant">Me diga o que você quer mudar.</p>'}${this.editMessages.map(m=>`<p data-role="${m.role}">${esc(m.text)}</p>`).join('')}${this.busy?`<p data-role="assistant" class="ai-status" data-ai-status><span class="ai-status-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>${esc(this.editStatus||'Pensando…')}</span></p>`:''}</div>
+      <div class="storage-ai-messages" role="log">${this.editMessages.length?'':`<div class="ai-empty-state"><span class="ai-empty-mark">${studioIcon('sparkle')}</span><h3>O que você quer mudar?</h3><p>Descreva em uma frase o que deve ficar diferente no ${selection?'elemento selecionado':'slide aberto'} — eu edito para você.</p><div class="ai-suggestions" role="group" aria-label="Sugestões de pedido">${[['Reescrever o título deste slide para ficar mais direto','Reescrever o título'],['Encurtar o texto deste slide, mantendo a ideia principal','Encurtar o texto'],['Colocar uma imagem de fundo que combine com o tema','Sugerir imagem de fundo'],['Criar uma pergunta sobre o conteúdo deste slide','Criar uma pergunta']].map(([prompt,label_])=>`<button type="button" class="ai-suggestion" data-storage-ai="suggest" data-prompt="${esc(prompt)}">${esc(label_)}</button>`).join('')}</div></div>`}${this.editMessages.map(m=>`<p data-role="${m.role}">${esc(m.text)}</p>`).join('')}${this.busy?`<p data-role="assistant" class="ai-status" data-ai-status><span class="ai-status-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>${esc(this.editStatus||'Pensando…')}</span></p>`:''}</div>
       <form id="storage-ai-edit" aria-busy="${this.busy}"><label class="sr-only" for="storage-ai-prompt">Pedido para Storage AI</label>
       <div class="ai-scope-panel" ${this.scopeOpen?'':'hidden'}>
         <div class="storage-ai-scope" role="group" aria-label="Escopo da edição">
