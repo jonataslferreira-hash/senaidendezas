@@ -169,7 +169,7 @@ html[data-theme][data-ui-style=aero][data-appearance] body #app .transition-prev
   border: 1px solid var(--aero-line) !important;
   box-shadow: var(--aero-shadow) !important;
   color: var(--aero-ink) !important;
-  border-radius: 999px !important;
+  border-radius: 12px !important;
 }
 @keyframes tp-slide { from { transform: translateX(48%); opacity: 0; } }
 @keyframes tp-fade { from { opacity: 0; } }
@@ -437,4 +437,35 @@ html[data-theme][data-ui-style] body #app .designer-inspector :is(.inspector-aud
   height: 40px !important;
   min-width: 40px !important;
   border-radius: 13px !important;
+}
+/* ================================================================== */
+/* Rodada 2026-11b: correções pelos prints image-238…243.              */
+/* ================================================================== */
+
+/* Etapa "Slides ··· / Quiz ··· / +": a caixa não estica mais a linha   */
+/* inteira com espaço morto dentro — abraça o conteúdo (com shrink e    */
+/* rolagem preservados em telas estreitas).                             */
+html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs {
+  flex: 0 1 auto !important;
+  width: max-content !important;
+  max-width: 100% !important;
+}
+
+/* Fim do visual de pílula no inspetor e na área do slide:              */
+/* --control-radius vira 12px aqui dentro (vence a herança do Aero,     */
+/* que definia 999px no html) — botões, resumos e controles quadrados.  */
+html[data-theme][data-ui-style] body #app .editor-shell :is(.designer-inspector, .editor-form-area) {
+  --control-radius: 12px !important;
+}
+html[data-theme][data-ui-style][data-appearance] body #app .editor-shell .designer-inspector :is(input:not([type=color]):not([type=checkbox]):not([type=radio]), select, textarea) {
+  border-radius: 12px !important;
+}
+/* Abas do inspetor: raio garantido (a regra do Aero ganhava antes).    */
+html[data-theme][data-ui-style][data-appearance] body #app .editor-shell :is(.designer-notes, .editor-details.slide-activities, .inspector-audio, .inspector-background) > summary {
+  border-radius: 12px !important;
+}
+/* Wrapper da seção de atividades: menos "caixa dentro de caixa".        */
+html[data-theme][data-ui-style] body #app .editor-shell .slide-activities {
+  padding: 6px 8px !important;
+  margin-top: 12px !important;
 }
