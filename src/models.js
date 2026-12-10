@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { modelMeta, isBuiltinModel } from './model-catalog.js';
 import { PART_DETAILS, buildBuiltinModel } from './model-builders.js';
+import { loadModelCamera, saveModelCamera } from './model-camera-state.js';
 
 export class HardwareViewer {
   constructor({ defer = false } = {}) {
@@ -10,6 +11,7 @@ export class HardwareViewer {
     this.el.className = 'hardware-view';
     this.el.innerHTML = '<div class="model-fallback" hidden>Visualização 3D indisponível neste dispositivo. As explicações e o quiz continuam disponíveis.</div><div class="part-detail" aria-live="polite"><span class="part-dot"></span><div><strong>Explore por dentro</strong><p>Arraste para girar · toque em uma peça para descobrir</p></div></div>';
     this.detail = this.el.querySelector('.part-detail');
+    this.stateKey = '';
     if (!defer) this.initialize();
   }
 
@@ -93,6 +95,7 @@ export class HardwareViewer {
     this.observer = new ResizeObserver(() => this.resize());
     this.observer.observe(this.el);
     this.controls.addEventListener('change', () => this.invalidate());
+    this.controls.addEventListener('end', () => this.saveCameraState());
     this.onVisibility = () => {
       if (!document.hidden) this.invalidate();
       else {
@@ -147,6 +150,22 @@ export class HardwareViewer {
     if (defaultModel) this.setModel('ssd', true);
   }
 
+  setCameraKey(key) { this.stateKey = key || ''; }
+  // Restaura a câmera que o espectador deixou neste aparelho (só roda na carga do modelo).
+  applyCameraState() {
+    if (!this.stateKey || !this.controls) return;
+    const saved = loadModelCamera(this.stateKey);
+    if (!saved) return;
+    this.camera.position.set(saved.position[0], saved.position[1], saved.position[2]);
+    this.controls.target.set(saved.target[0], saved.target[1], saved.target[2]);
+    this.controls.update();
+    this.dirty = true;
+    this.invalidate();
+  }
+  saveCameraState() {
+    if (!this.stateKey || !this.camera || !this.controls) return;
+    saveModelCamera(this.stateKey, this.camera.position, this.controls.target);
+  }
   invalidate(dirty = true) {
     if (dirty) this.dirty = true;
     if (this.disposed || !this.renderer || this.frameTimer || this.frameId) return;
@@ -249,6 +268,7 @@ export class HardwareViewer {
       );
       buildBuiltinModel(this.group, type);
       this.reset();
+      this.applyCameraState();
       this.select(meta.defaultPart);
     }
     this.exploded = Boolean(exploded);
@@ -301,6 +321,7 @@ export class HardwareViewer {
       heading.textContent = this.customLabel;
       this.detail.querySelector('p').textContent = 'Modelo enviado · arraste para girar, aproxime com dois dedos e toque nas peças.';
       this.reset();
+      this.applyCameraState();
       this.dirty = true;
       this.resize();
       this.el.dataset.customLoaded = 'true';
@@ -316,6 +337,7 @@ export class HardwareViewer {
   }
 
   dispose() {
+    this.saveCameraState();
     this.disposed = true;
     this.loadVersion = (this.loadVersion || 0) + 1;
     clearTimeout(this.frameTimer);

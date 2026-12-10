@@ -72,7 +72,7 @@ export class GroupsPanel {
     const photo=this.studio.people.get(p.uid).photo||this.photos.get(p.uid);
     const index=this.studio.draft?.slides.findIndex(slide=>slide.id===p.slideId)??-1;
     const label=p.name+(index>=0?' · Slide '+(index+1):'')+(p.editing?' · editando':'');
-    return `<span data-editing="${Boolean(p.editing)}" title="${esc(label)}" aria-label="${esc(label)}" style="--avatar-hue:${parseInt(p.uid.slice(0,4),16)%360}">${photo?`<img src="${esc(photo)}" alt="">`:esc(p.name.slice(0,1).toUpperCase())}</span>`;
+    return `<span data-editing="${Boolean(p.editing)}" data-tip="${esc(label)}" aria-label="${esc(label)}" tabindex="0" style="--avatar-hue:${parseInt(p.uid.slice(0,4),16)%360}">${photo?`<img src="${esc(photo)}" alt="">`:esc(p.name.slice(0,1).toUpperCase())}</span>`;
   }
   statusMarkup(){return this.live?`<span class="collab-dot"></span><span>${esc(this.live.status)}</span><div class="collaborator-avatars">${this.live.people.map(p=>this.presenceAvatar(p)).join('')}</div>`:'';}
   paint(){
@@ -84,6 +84,7 @@ export class GroupsPanel {
       slot.innerHTML=people.map(p=>this.presenceAvatar(p)).join('');
     }
     this.loadPhotos();
+    this.live?.renderCursors?.();
     for(const node of this.studio.root.querySelectorAll('[data-person]')){const person=this.studio.people.get(node.dataset.person);if(person.photo&&!node.querySelector('img'))node.innerHTML=`<img src="${esc(person.photo)}" alt="">`;}
   }
   afterRender(){const dialog=this.studio.root.querySelector('[data-group-dialog]');if(dialog&&!dialog.open){dialog.showModal();dialog.addEventListener('cancel',e=>{e.preventDefault();this.shareDialog=false;this.studio.callbacks.render();});}this.paint();}

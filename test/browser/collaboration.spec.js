@@ -69,6 +69,14 @@ test('duas contas editam o mesmo texto ao vivo, salvam versões concorrentes e r
   }
   const ana=await makeUser(1,'Ana'),bruno=await makeUser(2,'Bruno');
   try{
+    const stageBox=await ana.page.locator('.designer-stage').boundingBox();
+    await ana.page.mouse.move(stageBox.x+stageBox.width/2,stageBox.y+stageBox.height/2);
+    await expect(bruno.page.locator('.live-cursor')).toHaveCount(1,{timeout:12000});
+    await expect(bruno.page.locator('.live-cursor-name')).toHaveText('Ana');
+    await expect(bruno.page.locator('.live-cursor-photo')).toContainText(/./);
+    // E Bruno enxerga o próprio cursor de Ana ao sair do palco? Ana sai: o cursor some.
+    await ana.page.mouse.move(5,5);
+    await expect(bruno.page.locator('.live-cursor')).toHaveCount(0,{timeout:12000});
     delayed=true;
     await ana.page.getByLabel('Texto do elemento',{exact:true}).fill('AxB');
     await bruno.page.getByLabel('Texto do elemento',{exact:true}).fill('AyB');

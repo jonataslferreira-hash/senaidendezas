@@ -95,7 +95,7 @@ const number = (v, fallback) => Number.isFinite(Number(v)) ? Number(v) : fallbac
 export const imageZoomValue = value => Math.max(.001, number(value, 1));
 export function newElement(type, overrides = {}) {
   return { id: createUuid(), type, simulation:'projectile', x: 8, y: 15, w: type === 'text' ? 65 : 42, h: type === 'text' ? 18 : 60,
-    text: 'Escreva sua ideia', role: '', fontSize: 36,fontFamily:'Arial',italic:false,rotation:0,verticalAlign:'start',textPadding:[0,0,0,0], color: '#f1eaff', bold: false, align: 'left', background: '#b7a0e8', image: '', imageAlt: '', imageZoom:1,imageX:0,imageY:0, model: 'ssd', modelLabel: '', modelDescription: '', modelDetailsHidden:false, customModel: null, locked: false, ...overrides };
+    text: 'Escreva sua ideia', role: '', fontSize: 36,fontFamily:'Arial',italic:false,rotation:0,verticalAlign:'start',textPadding:[0,0,0,0], color: '#f1eaff', bold: false, align: 'left', background: '#b7a0e8', image: '', imageAlt: '', imageZoom:1,imageX:0,imageY:0, model: 'ssd', modelLabel: '', modelDescription: '', modelDetailsHidden:false, hidden:false, customModel: null, locked: false, ...overrides };
 }
 export function normalizeElements(elements, draft, validateImage) {
   if (!Array.isArray(elements) || elements.length > MAX_CANVAS_ELEMENTS) throw Error(`Um slide livre pode ter até ${MAX_CANVAS_ELEMENTS} elementos.`);
@@ -123,7 +123,7 @@ export function normalizeElements(elements, draft, validateImage) {
         imageCredit: String(e.imageCredit || '').slice(0, 120)
       } : {}),
       ...(e.type === 'video' ? { video: validVideo(e.video) } : {}),
-      ...(assetId ? { assetId } : {}), model: isValidModelId(e.model) ? e.model : 'ssd', customModel, modelLabel: typeof e.modelLabel === 'string' ? e.modelLabel.slice(0, 120) : '', modelDescription:typeof e.modelDescription==='string'?e.modelDescription.slice(0,500):'', modelDetailsHidden:Boolean(e.modelDetailsHidden), ...(e.type==='shape'?shapeFields(e):{}), ...(e.audio?{audio:validateAudio(e.audio)}:{}), locked: Boolean(e.locked) };
+      ...(assetId ? { assetId } : {}), model: isValidModelId(e.model) ? e.model : 'ssd', customModel, modelLabel: typeof e.modelLabel === 'string' ? e.modelLabel.slice(0, 120) : '', modelDescription:typeof e.modelDescription==='string'?e.modelDescription.slice(0,500):'', modelDetailsHidden:Boolean(e.modelDetailsHidden), hidden:Boolean(e.hidden), ...(e.type==='shape'?shapeFields(e):{}), ...(e.audio?{audio:validateAudio(e.audio)}:{}), locked: Boolean(e.locked) };
   });
 }
 export function canvasFromSlide(slide) {

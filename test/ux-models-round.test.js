@@ -19,9 +19,9 @@ import { Room } from '../src/room.js';
 import { readAutoSavePreference, writeAutoSavePreference } from '../src/autosave-preference.js';
 import { simulationGroups, simulationMarkup } from '../src/simulations.js';
 
-test('3D Models: 15 builtin models across Sciences & Tech (no Português/Artes/Matemática) with valid Three.js geometry and part details', () => {
-  assert.equal(BUILTIN_MODELS.length, 15, 'must provide exactly 15 builtin 3D models');
-  assert.equal(new Set(BUILTIN_MODEL_IDS).size, 15, 'all 15 model IDs must be unique');
+test('3D Models: 16 builtin models across Sciences & Tech (no Português/Artes/Matemática) with valid Three.js geometry and part details', () => {
+  assert.equal(BUILTIN_MODELS.length, 16, 'must provide exactly 16 builtin 3D models');
+  assert.equal(new Set(BUILTIN_MODEL_IDS).size, 16, 'all 16 model IDs must be unique');
 
   const expectedSubjects = ['Tecnologia', 'Física', 'Química', 'Biologia', 'Geografia'];
   const actualSubjects = modelGroups.map(([s]) => s);

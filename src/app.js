@@ -30,6 +30,7 @@ import { loadPublicPresentation, validPublicCode, resolvePublicCode } from './pu
 function publicLinkParam() { const query = new URLSearchParams(location.search); return query.get('presentation') || (validPublicCode(query.get('p')) ? query.get('p') : ''); }
 import brandUrl from './assets/brand.svg';
 import { PageMotion } from './motion.js';
+import { modelCameraKey } from './model-camera-state.js';
 import { avatars } from './content.js';
 import { demoLesson, validateLesson, clone, imageURL } from './lessons.js';
 import { loadPresenterSettings, savePresenterSettings, presentationTools, pinnedInvite, liveEditDialog, qrCorners } from './presenter.js';
@@ -263,7 +264,7 @@ function modelPanel(landing = false) {
       ? HARDWARE_MODEL_IDS.map(id => [id, modelMeta(id).shortName])
       : [[activeId, activeMeta.shortName], ...HARDWARE_MODEL_IDS.map(id => [id, modelMeta(id).shortName])];
   const choices = [...baseChoices, ...(custom ? [['custom', 'Meu modelo']] : [])];
-  const headingLabel = landing ? 'EXPLORADOR 3D · 13 MODELOS' : `${activeMeta.subject.toUpperCase()} · 3D`;
+  const headingLabel = landing ? `EXPLORADOR 3D · ${BUILTIN_MODELS.length} MODELOS` : `${activeMeta.subject.toUpperCase()} · 3D`;
   return `<section class="model-panel ${landing ? 'hero-model' : ''}" aria-label="Explorador de modelos em 3D">
     <div class="model-heading"><span class="eyebrow">${icon('cube')} ${esc(headingLabel)}</span><span class="live-pill">3D INTERATIVO</span></div>
     <div class="model-tabs" role="group" aria-label="Escolher modelo">${choices.map(([type, label]) => `<button class="model-tab ${localModel === type ? 'active' : ''}" data-model="${type}" aria-pressed="${localModel === type}" ${state && !host && type !== state.model ? 'disabled title="O professor escolhe o modelo deste slide"' : ''}>${esc(label)}</button>`).join('')}</div>
@@ -582,7 +583,7 @@ function applyRender() {
   }
   if (!state && joinNameTouched && draftName!==undefined && document.querySelector('#player-name')) document.querySelector('#player-name').value = draftName;
   const slot = document.querySelector('#viewer-slot');
-  if (slot) { slot.append(viewer.el); if (localModel === 'custom' && slides[state.slide]?.customModel) viewer.setCustomModel(slides[state.slide].customModel); else viewer.setModel(localModel, localExploded); requestAnimationFrame(() => viewer.resize()); }
+  if (slot) { slot.append(viewer.el); const nativeSlide = slides[state.slide]; viewer.setCameraKey(modelCameraKey({ type: 'model', model: localModel, customModel: nativeSlide?.customModel })); if (localModel === 'custom' && slides[state.slide]?.customModel) viewer.setCustomModel(slides[state.slide].customModel); else viewer.setModel(localModel, localExploded); requestAnimationFrame(() => viewer.resize()); }
   canvasModels.mount(state?.phase === 'lesson' ? app : null, state?.phase === 'lesson' ? presentationSlide(slides[state.slide]) : null);
   const upcoming = state?.phase === 'lesson' ? slides[state.slide + 1] : null;
   canvasModels.preload(upcoming ? presentationSlide(upcoming) : null);
@@ -1131,3 +1132,4 @@ app.addEventListener('account-changed',()=>{avatarChanged=false;joinNameTouched=
 import './account-live.css';
 import './workspace-styles.css';
 import './finishing.css';
+import './collaboration-polish.css';
