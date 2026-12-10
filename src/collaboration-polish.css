@@ -172,3 +172,41 @@ html:not([data-motion=reduced]) dialog.stage-options.stage-confirm {animation:st
 @media (min-width:901px){
   html[data-theme][data-ui-style] body #app .editor-shell .editor-context{gap:clamp(28px,4.2vw,72px)!important}
 }
+
+/* ================================================================== */
+/* Chrome do editor flutuante (Frutiger Aero): nada colado nas        */
+/* extremidades, respiro igual em cima e embaixo, lados só com o       */
+/* mínimo necessário.                                                   */
+/* ================================================================== */
+html[data-theme][data-ui-style] body #app .editor-shell .studio-editor { padding: 10px 12px 10px !important; }
+html[data-theme][data-ui-style] body #app .editor-shell .editor-heading {
+  border: 1px solid var(--aero-line, var(--ui-line, #9fd4e0)) !important;
+  border-radius: 18px !important;
+  padding: 10px clamp(14px, 1.8vw, 24px) !important;
+  margin: 0 0 10px !important;
+  min-height: 0 !important;
+}
+/* Botão fantasma atrás da música e do perfil não existe mais: o contexto é transparente */
+html[data-theme][data-ui-style] body #app .editor-shell .editor-context { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; margin: 0 !important; }
+/* Ritmo vertical uniforme entre cabeçalho e barra de comandos */
+html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row { margin: 0 0 10px !important; }
+/* Palco do slide: quase toda a largura disponível e centralizado na vertical —
+   antes ficava limitado a 900px com folgas enormes nas laterais e sem respiro em cima */
+html[data-theme][data-ui-style] body #app .editor-shell .designer-stage-wrap { padding: 10px 12px !important; gap: 8px !important; }
+html[data-theme][data-ui-style] body #app .editor-shell .designer-stage { width: min(100%, 1180px, max(1px, calc((100cqh - 64px) * var(--slide-aspect, 1.777778)))) !important; margin: auto !important; }
+/* Faixa de camadas: mais alta (não achatada), cara de vidro Frutiger Aero,
+   cantos esquerdos retos e respiro vertical igual acima/abaixo */
+html[data-theme][data-ui-style] body #app .designer-layer-list {
+  min-height: 46px !important; max-height: none !important;
+  margin: 8px 0 0 !important; padding: 6px 10px !important; gap: 8px !important;
+  border: 1px solid var(--aero-line, var(--ui-line)) !important;
+  border-radius: 16px !important;
+  border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important;
+  scrollbar-width: thin;
+}
+html[data-theme][data-ui-style] body #app .designer-layer-list button { min-height: 33px !important; font-size: 11px !important; padding: 6px 12px !important; border-radius: 11px !important; }
+/* Painéis do inspetor com cantos esquerdos retos (pedido) */
+html[data-theme][data-ui-style] body #app .designer-notes,
+html[data-theme][data-ui-style] body #app .editor-details.slide-activities { border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
+html[data-theme][data-ui-style] body #app .designer-notes > summary,
+html[data-theme][data-ui-style] body #app .slide-activities > summary { border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }

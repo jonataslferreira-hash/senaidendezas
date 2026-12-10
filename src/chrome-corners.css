@@ -1,0 +1,15 @@
+/* Chrome do editor por cima de tudo: cantos esquerdos do conteúdo retos (pedido),
+   faixa de camadas destacada e respiro uniforme. Vem depois dos overrides do
+   collaboration-polish para ganhar a cascata. */
+html[data-theme][data-ui-style] body #app .designer-layer-list {
+  border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important;
+}
+html[data-theme][data-ui-style] body #app .designer-notes,
+html[data-theme][data-ui-style] body #app .editor-details.slide-activities {
+  border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important;
+  overflow: hidden;
+}
+html[data-theme][data-ui-style] body #app .designer-notes > summary,
+html[data-theme][data-ui-style] body #app .slide-activities > summary {
+  border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important;
+}
