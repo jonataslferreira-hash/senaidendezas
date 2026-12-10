@@ -140,7 +140,7 @@ export class Studio {
       const menuAction=e.target.closest('.editor-sharing button,.designer-insert-more button');
       if(menuAction)menuAction.closest('details').open=false;
       const target = e.target.closest('[data-studio-action]');
-      if (target && !target.disabled) { this.action(target.dataset.studioAction, target).catch(err => callbacks.toast(err.message)); return; }
+      if (target && !target.disabled) { this.action(target.dataset.studioAction, target).catch(err => { console.error('[studio] ação falhou:', err); callbacks.toast(err?.message || 'Não foi possível agora. Tente de novo.'); }); return; }
       if (this.view === 'templates' && this.templateStore.handleClick(e.target, root)) return;
     });
     root.addEventListener('click',async e=>{const b=e.target.closest('[data-record-audio]');if(!b)return;try{const file=await recordAudio();if(file)await this.uploadAudio(file,b.dataset.recordAudio);}catch(error){callbacks.toast(error.message);}});

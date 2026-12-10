@@ -222,7 +222,7 @@ async function decodeAndCompress(rawBytes, targetBytes = TARGET_COMPRESSED_BYTES
     const mono = mixToMono(decoded);
     return encodeCompactWav(mono, decoded.sampleRate, targetBytes);
   } finally {
-    ctx.close?.().catch?.(() => {});
+    try { ctx?.close?.()?.catch?.(() => {}); } catch { /* contexto já fechado */ }
   }
 }
 

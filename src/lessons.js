@@ -62,8 +62,12 @@ export function newQuestion() {
 export function newLesson() {
   return { version: 1, id: uid(), title: 'Minha nova aula', description: '',gameSettings:validateGameSettings(),activityOrder:['slides','quiz'],lobbyAudio:null,questionAudio:null,quizAudio:null, updatedAt: Date.now(), slides: [newSlide()], questions: [] };
 }
+// Capa provisória do deck de demonstração, até existir uma arte 3D própria.
+// Fica no catálogo público do site, então aparece para todo mundo, com ou sem conta.
+export const MOTHERBOARD_DEMO_THUMBNAIL = './catalog-art/placa-mae.webp';
+
 export function motherboardDemoLesson() {
-  return { version: 1, id: 'motherboard-demo', title: 'Desvendando a Placa-Mãe · ASRock G31M-GA', description: 'Laboratório de Investigação · SENAI · Turma 103581 · Grupo 4 · 10–12 minutos', updatedAt: 0, gameSettings: validateGameSettings(), activityOrder: ['slides','quiz'], lobbyAudio: null, questionAudio: null, quizAudio: null,
+  return { version: 1, id: 'motherboard-demo', title: 'Desvendando a Placa-Mãe · ASRock G31M-GA', description: 'Laboratório de Investigação · SENAI · Turma 103581 · Grupo 4 · 10–12 minutos', updatedAt: 0, gameSettings: validateGameSettings(), activityOrder: ['slides','quiz'], lobbyAudio: null, questionAudio: null, quizAudio: null, thumbnail: MOTHERBOARD_DEMO_THUMBNAIL,
     slides: motherboardSlides.map((slide) => ({ ...clone(slide) })),
     questions: motherboardQuestions.map((q, i) => ({ ...clone(q), id: 'motherboard-question-' + i })) };
 }
@@ -103,6 +107,9 @@ export function validateLesson(input, { draft = false } = {}) {
   if (!draft && !title.trim()) throw Error('Dê um título para a aula.');
   const result = { version: 1, id: text(input.id, 100) || uid(), title, description: text(input.description, 500), updatedAt: Number(input.updatedAt) || 0, gameSettings:validateGameSettings(input.gameSettings), activityOrder:Array.isArray(input.activityOrder)&&input.activityOrder[0]==='quiz'?['quiz','slides']:['slides','quiz'], lobbyAudio:validateAudio(input.lobbyAudio),questionAudio:validateAudio(input.questionAudio), quizAudio: validateAudio(input.quizAudio) };
   if(typeof input.thumbnail==='string'&&input.thumbnail.length<65000&&/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(input.thumbnail))result.thumbnail=input.thumbnail;
+  // Capas integradas do catálogo (ex.: placa-mae.webp) também valem — elas já
+  // são servidas junto com o site e não incham a biblioteca salva.
+  if(!result.thumbnail&&typeof input.thumbnail==='string'&&isCatalogPhoto(input.thumbnail))result.thumbnail=input.thumbnail;
   if(input.generatedByAI===true)result.generatedByAI=true;
   result.slides = input.slides.map((s, i) => {
     if (!s || !['text', 'image', 'model', 'document', 'canvas'].includes(s.kind)) throw Error('Tipo inválido no slide ' + (i + 1) + '.');
@@ -172,6 +179,15 @@ export class LessonLibrary {
           const upgraded = [...this.lessons.slice(0, 1), motherboardDemoLesson(), ...this.lessons.slice(1)];
           try { this.persist(upgraded); }
           catch { this.lessons = upgraded; }
+        }
+        // Capa provisória: quem já tinha a aula no navegador recebe a mesma
+        // imagem da capa. Aditivo e só o campo — o resto (inclusive edições
+        // feitas pelo usuário) fica intacto.
+        const demoIndex = this.lessons.findIndex(lesson => lesson?.id === 'motherboard-demo');
+        if (demoIndex >= 0 && this.lessons[demoIndex]?.thumbnail !== MOTHERBOARD_DEMO_THUMBNAIL) {
+          const upgraded = [...this.lessons];
+          upgraded[demoIndex] = { ...upgraded[demoIndex], thumbnail: MOTHERBOARD_DEMO_THUMBNAIL };
+          try { this.persist(upgraded); } catch { this.lessons = upgraded; }
         }
         try { storage.setItem(MOTHERBOARD_DEMO_MIGRATION_KEY, '1'); } catch { /* sem quota: migra de novo depois, sem duplicar */ }
       } catch {

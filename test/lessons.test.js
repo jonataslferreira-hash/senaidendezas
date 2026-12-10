@@ -122,3 +122,20 @@ test('editar o slide atual preserva identidade, valida conteúdo e atualiza a sa
   restored.control('quiz');
   assert.throws(() => restored.control('edit-slide', { index: 0, slide: restored.slides[0] }), /disponível/);
 });
+
+test('aula Desvendando a Placa-Mãe: capa provisória no seed, preservada pelo validate e migrada para quem já tinha o deck', async () => {
+  const { motherboardDemoLesson, MOTHERBOARD_DEMO_THUMBNAIL } = await import('../src/lessons.js');
+  const demo = motherboardDemoLesson();
+  assert.equal(demo.thumbnail, MOTHERBOARD_DEMO_THUMBNAIL);
+  const validated = validateLesson(JSON.parse(JSON.stringify(demo)), { draft: true });
+  assert.equal(validated.thumbnail, MOTHERBOARD_DEMO_THUMBNAIL);
+  // Quem já tinha a demonstração salva sem capa recebe só o campo novo — o resto fica intacto.
+  const stored = JSON.parse(JSON.stringify(demo));
+  delete stored.thumbnail;
+  stored.title = 'Desvendando a Placa-Mãe (editada pelo usuário)';
+  const disk = storage(JSON.stringify([stored]));
+  const library = new LessonLibrary(disk);
+  const migrated = library.lessons.find(l => l.id === 'motherboard-demo');
+  assert.equal(migrated.thumbnail, MOTHERBOARD_DEMO_THUMBNAIL);
+  assert.equal(migrated.title, 'Desvendando a Placa-Mãe (editada pelo usuário)');
+});

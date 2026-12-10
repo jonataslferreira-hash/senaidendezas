@@ -20,12 +20,11 @@ const CREAM = '#f6f1ff', MUTED = '#bdb2d8', GOLD = '#ffd166', CYAN = '#8dcaf7',
   CARD = '#16233f', CARD_LINE = '#2c3f63', DIM = '#8f86b3';
 
 export const motherboardSlides = [
-  // 01 · CAPA — o modelo entra em cena como protagonista.
+  // 01 · CAPA — o modelo entra em cena como protagonista sobre um macro de PCB.
   base('mb-capa', 'Desvendando a Placa-Mãe', {
     transition: 'iris',
     elements: [
-      shape('mb-capa-glow-1', { shapeType: 'ellipse', background: '#16294a', x: -16, y: -24, w: 52, h: 62, rotation: 0 }),
-      shape('mb-capa-glow-2', { shapeType: 'ellipse', background: '#221638', x: 62, y: 48, w: 56, h: 60 }),
+      { id: 'mb-capa-backdrop', type: 'image', image: './catalog-art/placa-mae.webp', imageAlt: 'Macro de uma placa-mãe com trilhas douradas e pontos de solda', imageFit: 'cover', x: 0, y: 0, w: 100, h: 100 },
       text('mb-capa-kicker', { text: 'L A B O R A T Ó R I O   D E   I N V E S T I G A Ç Ã O', x: 6, y: 13.5, w: 46, h: 6, fontSize: 15, bold: true, color: CYAN, fontFamily: 'Segoe UI' }),
       text('mb-capa-title', { role: 'title', text: 'Desvendando\na Placa-Mãe', x: 5.6, y: 19, w: 47, h: 40, fontSize: 76, bold: true, color: CREAM, fontFamily: 'Georgia', verticalAlign: 'middle' }),
       text('mb-capa-sub', { text: 'A missão do Grupo 4 com a ASRock G31M-GA: montar, identificar e ensinar a turma a entender como ela funciona.', x: 6, y: 58.5, w: 45, h: 12, fontSize: 16, color: MUTED, fontFamily: 'Segoe UI' }),
@@ -36,9 +35,11 @@ export const motherboardSlides = [
       shape('mb-capa-chip-3', { shapeType: 'rectangle', background: CARD, cornerRadius: 15, borderWidth: 1, borderColor: CARD_LINE, x: 31.2, y: 73.5, w: 13.4, h: 5.6 }),
       text('mb-capa-chip-3t', { text: '09 · 12 · 2026', x: 31.2, y: 73.5, w: 13.4, h: 5.6, fontSize: 13, bold: true, color: GOLD, align: 'center', verticalAlign: 'middle' }),
       shape('mb-capa-star', { shapeType: 'star', background: GOLD, borderWidth: 0, x: 47.5, y: 9.5, w: 4.6, h: 7.2, rotation: 12 }),
+      shape('mb-capa-star-2', { shapeType: 'star', background: '#8dcaf7', borderWidth: 0, x: 44.5, y: 21, w: 2.2, h: 3.4, rotation: -8 }),
       model('mb-capa-model', { x: 53, y: 4, w: 43, h: 88, modelDetailsHidden: true }),
     ],
     animations: [
+      { id: 'mb-capa-backdrop', group: 0, effect: 'fadeIn', duration: 1000, delay: 0 },
       { id: 'mb-capa-kicker', group: 0, effect: 'fadeIn', duration: 420, delay: 60 },
       { id: 'mb-capa-title', group: 0, effect: 'flyIn', direction: 'left', duration: 720, delay: 140 },
       { id: 'mb-capa-sub', group: 0, effect: 'fadeIn', duration: 520, delay: 380 },
@@ -47,6 +48,7 @@ export const motherboardSlides = [
       { id: 'mb-capa-chip-2', group: 0, effect: 'floatIn', direction: 'up', duration: 500, delay: 520 },
       { id: 'mb-capa-chip-3', group: 0, effect: 'floatIn', direction: 'up', duration: 500, delay: 610 },
       { id: 'mb-capa-star', group: 0, effect: 'zoomIn', duration: 600, delay: 700 },
+      { id: 'mb-capa-star-2', group: 0, effect: 'zoomIn', duration: 620, delay: 780 },
     ],
   }),
 
