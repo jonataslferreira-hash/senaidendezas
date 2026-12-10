@@ -22,7 +22,7 @@ export class GroupsPanel {
     studio.root.addEventListener('compositionstart',()=>{if(this.live)this.live.composing=true;});
     studio.root.addEventListener('compositionend',()=>{if(this.live){this.live.composing=false;this.live.schedule();this.live.drain();}});
     studio.root.addEventListener('account-changed',()=>{
-      if(this.live&&!this.live.current()){this.live.close();this.live=null;studio.draft=null;studio.dirty=false;studio.view='library';studio.callbacks.render();}
+      if(this.live&&!this.live.current()){try{this.live.close();}catch{/* já encerrada */}this.live=null;studio.draft=null;studio.dirty=false;studio.view='library';studio.callbacks.render();}
       this.inviteGeneration++;this.inviteContacts=[];this.inviteMatches=[];this.inviteQuery='';this.documents=[];this.groups=[];this.lessonIds.clear();this.resolvedSharedDocuments.clear();this.sharedLessons.clear();this.resume().catch(e=>{this.message=e.message;this.paint();});
     });
     queueMicrotask(()=>this.resume().catch(e=>{this.message=e.message;this.paint();}));
@@ -196,7 +196,12 @@ export class GroupsPanel {
     const row=await rpc(this.client,'sl_publish_group_doc',{p_group_id:group.id,p_doc_id:id,p_expected_version:0,p_revision:revision,p_title:portable.title});
     this.groups.push(group);await this.enter(row,doc);
   }
-  async stop(){if(!this.live)return;await this.live.persist();this.live.close();this.live=null;for(const photo of this.photos.values())if(photo)URL.revokeObjectURL(photo);this.photos.clear();}
+  async stop(){if(!this.live)return;const live=this.live;this.live=null;
+    // A saída (Voltar) nunca pode ficar presa por uma falha de salvamento do
+    // grupo: tenta salvar; se não der, fecha a conexão ao vivo mesmo assim.
+    try{await live.persist();}catch(error){console.error('[colab] Falha ao salvar antes de sair:',error);}
+    try{live.close();}catch(error){console.error('[colab] Falha ao fechar a aula ao vivo:',error);}
+    for(const photo of this.photos.values())if(photo)URL.revokeObjectURL(photo);this.photos.clear();return;}
   async action(action,button){
     if(action==='refresh'){await this.refresh();this.studio.callbacks.render();return;}
     if(action==='open'){await this.open(button.dataset.doc);return;}

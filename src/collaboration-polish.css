@@ -144,6 +144,15 @@ html:not([data-motion=reduced]) dialog.stage-options.stage-confirm {animation:st
 .live-cursor-name{overflow:hidden;text-overflow:ellipsis}
 @media (prefers-reduced-motion:reduce){.live-cursor{transition:none}}
 
+/* Pedido do dono: some o fundo em pílula atrás da barra de ferramentas do slide.
+   Só os botões mantêm o vidro próprio; o contêiner fica transparente. */
+@media (min-width:901px){
+  html[data-theme][data-ui-style] body #app .editor-shell .item-toolbar:has(.item-tools),
+  html[data-theme][data-ui-style] body #app .editor-shell .item-tools,
+  html[data-theme][data-ui-style] body #app .editor-shell .item-tools .designer-toolbar{background:transparent!important;border-color:transparent!important;border-radius:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  /* Barra do editor com margens iguais dos dois lados (título à esq, música/avatar à dir). */
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-heading{padding-inline:clamp(10px,2.5vw,44px);box-sizing:border-box}
+}
 
 /* Fotinha de presença: ao passar o mouse (ou focar pelo teclado), mostra o nome
    e o slide em que a pessoa está, com tooltip imediato estilo Canva. */
@@ -158,3 +167,8 @@ html:not([data-motion=reduced]) dialog.stage-options.stage-confirm {animation:st
 @keyframes collab-tip{to{opacity:1;transform:translate(-50%,0)}}
 @media (prefers-reduced-motion:reduce){.collaborator-avatars [data-tip]:is(:hover,:focus-visible)::after,.outline-presence [data-tip]:is(:hover,:focus-visible)::after{animation:none;opacity:1;transform:translate(-50%,0)}}
 
+/* Barra do editor: mantém título à esquerda e agrupa música + avatar à direita,
+   com respiro maior entre os dois (espaçamento certo, não grudados). */
+@media (min-width:901px){
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-context{gap:clamp(28px,4.2vw,72px)!important}
+}

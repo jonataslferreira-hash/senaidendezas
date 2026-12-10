@@ -56,7 +56,7 @@ export function cropSheet(bitmap, { title = 'Ajuste sua foto', output = 480 } = 
       y += (after.side - before.side) * (cy - .5) / bitmap.height;
       clamp(); paint();
     };
-    const close = value => { dialog.close?.(); dialog.remove(); bitmap.close?.(); resolve(value); };
+    const close = value => { dialog?.close?.(); dialog.remove(); bitmap?.close?.(); resolve(value); };
     const toBlob = async () => {
       const box = rect(), out = document.createElement('canvas');
       out.width = out.height = output;

@@ -92,7 +92,9 @@ export class Account {
     const finish=()=>{if(this.panelVersion!==version)return;this.closing=false;if(this.mode==='profile')this.settings.cancel();this.mode='';this.returnRoomCode=undefined;this.returnToActiveRoom=false;this.paint();this.returnFocus?.focus?.();this.returnFocus=null;};
     if(!dialog){finish();return;}this.closing=true;
     const reduced=prefersReducedMotion();
-    dialog.animate(reduced?[{opacity:1},{opacity:0}]:[{opacity:1,transform:'translateY(0) scale(1)'},{opacity:0,transform:'translateY(16px) scale(.97)'}],{duration:reduced?100:190,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'}).finished.then(finish,finish);
+    const animation=dialog.animate?dialog.animate(reduced?[{opacity:1},{opacity:0}]:[{opacity:1,transform:'translateY(0) scale(1)'},{opacity:0,transform:'translateY(16px) scale(.97)'}],{duration:reduced?100:190,easing:'cubic-bezier(.4,0,1,1)',fill:'forwards'}):null;
+    if(!animation?.finished?.then){this.closing=false;finish();return;}
+    animation.finished.then(finish,finish);
   }
 
   googleConnected(){return Boolean(this.user?.identities?.some(i=>i.provider==='google')||this.user?.app_metadata?.providers?.includes('google'));}

@@ -7,11 +7,11 @@ const listItem = (list,id,index) => list instanceof Y.Map ? list.get('items').ge
 export class LiveDocument {
   constructor(studio,row,doc,onStatus) {
     this.studio=studio;this.client=studio.account.client;this.row=row;this.doc=doc;this.onStatus=onStatus;this.uid=studio.account.user.id;
-    this.clientId=createUuid();this.version=0;this.savedVersion=0;this.queue=[];this.people=[];this.cursors=new Map();this.cursor=null;this.positionKey='';this.cursorKey='';this.presenceSentAt=0;this.status='Conectando ao grupo…';
+    this.clientId=createUuid();this.version=0;this.savedVersion=0;this.queue=[];this.people=[];this.cursors=new Map();this.cursor=null;this.positionKey='';this.cursorKey='';this.presenceSentAt=0;this.status='Conectando ao grupo…';this.lastConnectedAt=0;
     this.update=(update,origin)=>{
       if(this.closed||origin==='snapshot'||!this.studio.groups.canEdit)return;
-      this.version++;this.studio.dirty=true;this.status='Alterações por salvar';this.paint();
-      if(origin==='local') {
+      if(origin==='local'){
+        this.version++;this.studio.dirty=true;this.status='Alterações por salvar';this.paint();
         if(update.length<24000)rpc(this.client,'sl_broadcast_document',{p_document_id:this.row.id,p_event:'update',p_data:encode(update),p_client:this.clientId}).catch(error=>this.fail(error));
         else this.status='Enviando arquivo ao grupo…';
       }
@@ -72,10 +72,10 @@ export class LiveDocument {
     const positionKey=slideId+':'+editing,cursorKey=cursor?cursor.x+','+cursor.y:'-';
     const positionChanged=positionKey!==this.positionKey,cursorChanged=cursorKey!==this.cursorKey;
     if(!force&&!positionChanged&&!cursorChanged)return;
-    // Mudança só de posição do mouse: no máximo ~11 envios por segundo.
-    if(!force&&!positionChanged&&cursorChanged&&now-this.presenceSentAt<90){
+    // Mudança só de posição do mouse: no máximo ~4 envios por segundo.
+    if(!force&&!positionChanged&&cursorChanged&&now-this.presenceSentAt<240){
       clearTimeout(this.presenceTimer);
-      this.presenceTimer=setTimeout(()=>{this.positionKey='';this.cursorKey='';this.trackPosition(true);},95-(now-this.presenceSentAt));
+      this.presenceTimer=setTimeout(()=>{this.positionKey='';this.cursorKey='';this.trackPosition(true);},250-(now-this.presenceSentAt));
       return;
     }
     this.presenceSentAt=now;this.positionKey=positionKey;this.cursorKey=cursorKey;
@@ -117,7 +117,7 @@ export class LiveDocument {
       .subscribe(async status=>{
         if(!this.current()||channel!==this.channel)return;
         if(status==='SUBSCRIBED'){
-          this.realtimeConnected=true;this.retries=0;clearTimeout(this.retryTimer);
+          this.realtimeConnected=true;this.retries=0;this.lastConnectedAt=Date.now();clearTimeout(this.retryTimer);
           this.status=this.studio.groups.canEdit?'Edição ao vivo conectada':'Acompanhando a aula ao vivo';this.paint();
           this.presenceReady=true;this.trackPosition(true);
           this.recover();
@@ -133,7 +133,13 @@ export class LiveDocument {
   offline(){
     if(!this.current())return;
     this.retries=(this.retries||0)+1;
-    this.status=this.retries<=3?'Reconectando ao grupo':this.version!==this.savedVersion?'Alterações por salvar':'Salvo no grupo';this.paint();
+    // Falha transitória (queda rápida ou rate limit do Realtime): não troca o que
+    // aparece no botão Salvar enquanto o estado recente ainda for considerado bom.
+    const recentlyConnected=this.lastConnectedAt&&(Date.now()-this.lastConnectedAt)<60000;
+    if(!(recentlyConnected&&this.retries<=5)){
+      this.status=this.retries<=3?'Reconectando ao grupo':this.version!==this.savedVersion?'Alterações por salvar':'Salvo no grupo';
+    }
+    this.paint();
     clearTimeout(this.retryTimer);this.retryTimer=setTimeout(()=>this.reconnect(),Math.min(30000,1500*2**(this.retries-1)));
   }
   async reconnect(){
@@ -169,11 +175,11 @@ export class LiveDocument {
     const visit=node=>{if(!node||typeof node!=='object')return;if(node.assetId){const id=node.assetId;pending.push(getPageImage(id).then(data=>{if(node.assetId===id){node[Object.hasOwn(node,'image')?'image':'data']=data;delete node.assetId;}}));}for(const value of Object.values(node))if(value&&typeof value==='object')Array.isArray(value)?value.forEach(visit):visit(value);};
     visit(this.studio.draft);await Promise.all(pending);
   }
-  schedule(){if(!this.current()||!this.studio.groups.canEdit)return;this.setEditing(true);clearTimeout(this.editTimer);this.editTimer=setTimeout(()=>this.setEditing(false),1800);queueMicrotask(()=>this.ensurePortable().then(()=>{if(this.current())this.flush();}).catch(e=>this.fail(e)));}
+  schedule(){if(!this.current()||!this.studio.groups.canEdit)return;this.setEditing(true);clearTimeout(this.editTimer);this.editTimer=setTimeout(()=>this.setEditing(false),1800);queueMicrotask(async()=>{try{await this.ensurePortable();}catch{/* Assets podem falhar; a edição ainda deve fluir em tempo real. */}if(this.current()){try{this.flush();}catch(e){this.fail(e);}}});}
   async drain(){
     if(!this.current())return;
     if(this.studio.designer.drag || this.studio.designer.cropPointers?.size || this.composing){clearTimeout(this.queueTimer);this.queueTimer=setTimeout(()=>this.drain(),60);return;}
-    await this.ensurePortable();if(!this.current())return;this.flush();const caret=this.captureCaret();
+    try{await this.ensurePortable();}catch{/* Falha de asset não pode travar o recebimento. */}if(!this.current())return;try{this.flush();}catch{/* O documento remoto ainda assim é aplicado. */}const caret=this.captureCaret();
     try{const queued=this.queue.splice(0);for(const data of queued)Y.applyUpdate(this.doc,decode(data),'remote');if(queued.length)this.project(caret);}
     catch{this.status='Uma alteração não pôde ser aplicada. Recarregue a aula do grupo.';this.paint();}
   }
@@ -226,7 +232,7 @@ export class LiveDocument {
   }
   persist(){if(!this.studio.groups.canEdit)return Promise.resolve();if(this.saving)return this.saving;this.saving=this.saveLoop().finally(()=>{this.saving=null;});return this.saving;}
   async saveLoop(){
-    clearTimeout(this.saveTimer);await this.ensurePortable();this.flush();
+    clearTimeout(this.saveTimer);try{await this.ensurePortable();}catch{/* Ativo indisponível não pode impedir a sincronização. */}this.flush();
     for(let attempt=0;attempt<4;attempt++){
       if(!this.current())throw Error('A conta mudou.');
       if(await this.syncRemote(true)){this.mirrorLibrary();this.savedVersion=this.version;this.studio.dirty=false;this.status='Salvo no grupo';this.paint();return;}
@@ -243,5 +249,5 @@ export class LiveDocument {
     }throw Error('O grupo está salvando muitas alterações. Tente salvar novamente.');
   }
   async cleanup(revision){try{await groupRequest(this.client,`/groups/${this.row.group_id}/${revision}`,{method:'DELETE'});}catch{/* Keep recovery possible when cleanup fails. */}}
-  close(){this.closed=true;clearTimeout(this.retryTimer);clearTimeout(this.presenceTimer);if(this.pointerMove)this.studio.root.removeEventListener('pointermove',this.pointerMove);if(this.pointerLeave)this.studio.root.removeEventListener('pointerleave',this.pointerLeave);if(this.pointerOut)document.removeEventListener('pointerout',this.pointerOut);if(this.cursorLayer){this.cursorLayer.remove();this.cursorLayer=null;}if(this.wake){removeEventListener('online',this.wake);document.removeEventListener('visibilitychange',this.wake);}clearInterval(this.recoveryTimer);clearTimeout(this.saveTimer);clearTimeout(this.queueTimer);clearTimeout(this.editTimer);if(this.roleChannel)this.client.removeChannel(this.roleChannel);this.doc.off('update',this.update);if(this.channel)this.client.removeChannel(this.channel);this.doc.destroy();}
+  close(){this.closed=true;clearTimeout(this.retryTimer);clearTimeout(this.presenceTimer);if(this.pointerMove)this.studio.root.removeEventListener('pointermove',this.pointerMove);if(this.pointerLeave)this.studio.root.removeEventListener('pointerleave',this.pointerLeave);if(this.pointerOut)document.removeEventListener('pointerout',this.pointerOut);if(this.cursorLayer){this.cursorLayer.remove();this.cursorLayer=null;}if(this.wake){removeEventListener('online',this.wake);document.removeEventListener('visibilitychange',this.wake);}clearInterval(this.recoveryTimer);clearTimeout(this.saveTimer);clearTimeout(this.queueTimer);clearTimeout(this.editTimer);if(this.roleChannel)try{this.client.removeChannel(this.roleChannel);}catch{/* já encerrado */}this.doc.off('update',this.update);if(this.channel)try{this.client.removeChannel(this.channel);}catch{/* já encerrado */}try{this.doc.destroy();}catch{/* documento já destruído */}}
 }
