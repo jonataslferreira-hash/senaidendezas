@@ -247,5 +247,21 @@ html[data-appearance=dark] body .music-panel.music-panel-v3{
 @keyframes mp3-eq{from{height:4px}to{height:14px}}
 @media(max-width:440px){
   .music-panel.music-panel-v3 .mp3-actions{grid-template-columns:1fr}
-  .music-panel.music-panel-v3 .mp3-controls{grid-template-columns:1fr}
+  .music-panel.music-panel-v3 .mp3-controls{grid-template-columns:minmax(0,1fr) auto;gap:6px}
+  .music-panel.music-panel-v3 .mp3-vol{padding-inline:7px;gap:5px}
+  .music-panel.music-panel-v3 .mp3-vol input[type=range]{min-width:0}
+  .music-panel.music-panel-v3 .mp3-speed{padding-inline:8px;gap:5px}
 }
+
+.music-panel.music-panel-v3 .mp3-playback-modes{display:grid;grid-template-columns:1fr 1fr;gap:8px;flex:none}
+.music-panel.music-panel-v3 .mp3-playback-modes button{display:flex;align-items:center;justify-content:center;gap:8px;min-height:38px;padding:7px 9px;border:1px solid var(--ui-line);border-radius:11px;background:var(--ui-soft);color:var(--ui-ink);font:inherit;font-size:11.5px;cursor:pointer}
+.music-panel.music-panel-v3 .mp3-playback-modes button[aria-pressed=true],.music-panel.music-panel-v3 .mp3-playback-modes button:not([aria-label="Repetição: desligada"]):last-child{background:var(--ui-tint);border-color:var(--ui-accent)}
+.music-panel.music-panel-v3 .mp3-playback-modes svg{width:16px;height:16px;flex:none}
+.music-panel.music-panel-v3 .mp3-playback-modes strong{font-weight:750}
+.music-panel.music-panel-v3 .mp3-playback-modes button:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}
+@media(max-height:750px){html body .music-panel.music-panel-v3{overflow-y:auto!important;overflow-x:hidden!important}.music-panel.music-panel-v3 .mp3-tracks{flex:none;max-height:180px}}
+
+.music-panel.music-panel-v3 .mp3-playback-modes button:disabled{opacity:.55;cursor:not-allowed}
+.music-panel.music-panel-v3 .mp3-playback-modes{grid-template-columns:repeat(3,minmax(0,1fr))}
+.music-panel.music-panel-v3 .mp3-playback-modes button{min-width:0;gap:4px;font-size:11px}
+.music-panel.music-panel-v3 .mp3-provider-note{margin:0;color:var(--ui-muted);font-size:11px;line-height:1.4}

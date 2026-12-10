@@ -4,26 +4,42 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="theme-color" content="#101016" />
-    <meta name="description" content="Crie aulas e slides interativos, convide alunos pelo celular e ensine com imagens, modelos 3D e quizzes ao vivo." />
+    <meta name="description" content="Crie aulas e slides interativos, convide sua turma e ensine com jogos, modelos 3D e quizzes ao vivo." />
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="pt_BR" />
+    <meta property="og:site_name" content="Storage Lab" />
+    <meta property="og:title" content="Storage Lab — Aulas que ganham vida" />
+    <meta property="og:description" content="Crie slides, jogos e quizzes ao vivo para envolver sua turma." />
+    <meta property="og:url" content="https://jonataslferreira-hash.github.io/senaidendezas/" />
+    <meta property="og:image" content="https://jonataslferreira-hash.github.io/senaidendezas/social-preview.jpg" />
+    <meta property="og:image:secure_url" content="https://jonataslferreira-hash.github.io/senaidendezas/social-preview.jpg" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Logo e nome do Storage Lab centralizados em fundo escuro." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Storage Lab — Aulas que ganham vida" />
+    <meta name="twitter:description" content="Crie slides, jogos e quizzes ao vivo para envolver sua turma." />
+    <meta name="twitter:image" content="https://jonataslferreira-hash.github.io/senaidendezas/social-preview.jpg" />
+    <meta name="twitter:image:alt" content="Logo e nome do Storage Lab centralizados em fundo escuro." />
     <title>Storage Lab — Aulas interativas</title>
     <link rel="icon" type="image/svg+xml" href="./src/assets/brand.svg" />
     <link rel="stylesheet" href="./src/style.css" />
+    <link rel="stylesheet" href="./src/slide-loading.css" />
   </head>
   <body>
-    <div id="app"><p style="padding:3rem;font:18px system-ui;color:#d6c4ed">Preparando seu espaço de ensino…</p></div>
+    <div id="app"><div class="site-loading" role="status"><div class="site-loading-content"><div class="site-loading-logo"><span class="site-loading-orbit" aria-hidden="true"></span><img src="./src/assets/brand.svg" alt="Storage Lab"></div><div class="site-loading-copy"><strong>Preparando seu espaço</strong><span>Suas ideias estão chegando</span></div><div class="site-loading-bar is-indeterminate" aria-hidden="true"><span></span></div></div></div></div>
     <div id="toast" role="status" aria-live="polite"></div>
     <script>
-      window.addEventListener('load', function () {
-        setTimeout(function () {
+      setTimeout(function () {
           if (document.documentElement.dataset.appReady === 'true') return;
           var app = document.getElementById('app');
           app.textContent = '';
           var box = document.createElement('div'); box.style.cssText = 'padding:3rem;font:18px system-ui;color:#d6c4ed';
-          var text = document.createElement('p'); text.textContent = 'O site não terminou de carregar. Tente recarregar para buscar a versão atual.';
+          var text = document.createElement('p'); text.textContent = 'O site está demorando para carregar. Confira sua conexão ou se esta rede permite o GitHub Pages e tente recarregar. Recursos como chat e salas também dependem de outros serviços.';
           var button = document.createElement('button'); button.textContent = 'Recarregar site'; button.style.cssText = 'padding:12px 20px;cursor:pointer'; button.onclick = function () { var url = new URL(location.href); url.searchParams.set('reload', Date.now()); location.replace(url.href); };
           box.append(text, button); app.append(box);
-        }, 12000);
-      });
+      }, 8000);
     </script>
     <script type="module" src="./src/app.js"></script>
   </body>

@@ -1,0 +1,386 @@
+/* A janela intermediária usa a mesma estrutura estável do editor desktop. */
+@media (min-width:901px) and (max-width:999px) {
+  #app .editor-shell .studio-editor {display:flex;flex-direction:column;height:100dvh;min-height:0;padding:14px 20px 12px;box-sizing:border-box}
+  #app .editor-shell .editor-workspace {flex:1;min-height:0;overflow:hidden;align-items:stretch}
+  #app .editor-shell .editor-outline {overflow:auto;min-height:0}
+  #app .editor-shell .editor-form-area:has(.designer-stage) {display:flex;flex-direction:column;overflow:hidden;min-height:0}
+  #app .editor-shell .editor-form-area:not(:has(.designer-stage)) {overflow:auto;min-height:0}
+  #app .editor-shell .slide-designer {display:flex;flex-direction:column;flex:1;min-height:0}
+  html[data-theme][data-ui-style] #app .editor-shell .designer-workspace:not(.fields-only) {display:grid;grid-template-columns:minmax(0,1fr) 235px;grid-template-rows:minmax(0,1fr);flex:1;min-height:0;overflow:hidden}
+  html[data-theme][data-ui-style] #app .editor-shell .designer-stage-wrap {height:100%;min-height:0;overflow:auto;box-sizing:border-box;container-type:size}
+  html[data-theme][data-ui-style] #app .editor-shell .designer-inspector {height:100%;max-height:none;min-height:0;overflow:auto;box-sizing:border-box}
+  #app .editor-shell .designer-stage {width:min(100%,900px,max(1px,calc((100cqh - 44px) * var(--slide-aspect,1.777778))));height:auto;aspect-ratio:var(--slide-aspect,1.777778);margin-inline:auto;flex-shrink:0}
+}
+/* Em larguras intermediárias a barra inteira tem sua própria linha, em vez
+   de invadir a identificação e empilhar opções sobre outros controles. */
+@media (min-width:901px) and (max-width:1250px) {
+  html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools) {display:grid;grid-template-columns:minmax(0,1fr) auto;gap:5px;padding:8px 12px;min-width:0}
+  html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools) > .item-identity {position:static;transform:none;grid-column:1;grid-row:1;display:flex;flex-direction:row;align-items:center}
+  html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools) > .item-tools {grid-column:1/-1;grid-row:2;max-width:100%;width:100%;margin:0}
+  html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools) > .item-actions {grid-column:2;grid-row:1}
+  #app .editor-shell .designer-toolbar {justify-content:center}
+}
+/* Vidro não deve transformar botões retangulares em círculos. */
+html[data-ui-style=glass] {--control-radius:10px}
+html[data-theme][data-ui-style=glass] #app :is(.studio-btn,.studio-account-button,.designer-toolbar button,.profile-shortcuts button):not(.avatar):not([data-profile-theme]) {border-radius:10px!important}
+html[data-ui-style=glass] #app :is(.studio-btn,.designer-toolbar button,.profile-shortcuts button) > svg {flex:none}
+/* O visual da mensagem depende do autor, não do tema de quem lê. */
+html[data-appearance] #app .lesson-chat .chat-message[data-sender-style=glass] > div {
+  background:linear-gradient(140deg,hsl(var(--sender-hue,275) 70% 85% / .55),hsl(var(--sender-hue,275) 55% 92% / .24))!important;
+  border:1px solid hsl(var(--sender-hue,275) 65% 85% / .8)!important;
+  box-shadow:inset 0 1px 0 #ffffffcc,inset 0 -1px 0 #ffffff35,0 5px 18px #1a13321a;
+  -webkit-backdrop-filter:blur(18px) saturate(160%);backdrop-filter:blur(18px) saturate(160%);color:#262130;
+}
+html[data-appearance=dark] #app .lesson-chat .chat-message[data-sender-style=glass] > div {
+  background:linear-gradient(140deg,hsl(var(--sender-hue,275) 48% 55% / .35),hsl(var(--sender-hue,275) 35% 26% / .45))!important;
+  border-color:hsl(var(--sender-hue,275) 65% 80% / .48)!important;
+  box-shadow:inset 0 1px 0 #ffffff70,inset 0 -1px 0 #ffffff20,0 6px 20px #0003;color:#faf7ff;
+}
+@media(prefers-reduced-transparency:reduce) {
+  html[data-appearance] #app .lesson-chat .chat-message[data-sender-style=glass] > div {backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--ui-panel)!important;color:var(--ui-ink)}
+}
+#app .editor-music .music-header-status{display:block;white-space:normal;overflow-wrap:anywhere;font-size:10px;line-height:1.3;color:var(--ui-ink);margin-top:4px}
+/* Em 100% no desktop, mantenha as etapas e ações na mesma linha. A lista
+   desliza em vez de empurrar o palco para baixo quando há muitas etapas. */
+@media (min-width:901px) {
+ html[data-theme][data-ui-style] #app .editor-shell .editor-command-row{flex-wrap:nowrap;min-width:0}
+ html[data-theme][data-ui-style] #app .editor-shell .editor-command-row .editor-tabs{flex:1 1 0;min-width:0;max-width:100%;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;white-space:nowrap}
+ html[data-theme][data-ui-style] #app .editor-shell .editor-command-row .editor-tabs > *{flex:0 0 auto}
+ html[data-theme][data-ui-style] #app .editor-shell .editor-top-actions{flex:0 0 auto}
+}
+
+.mini-canvas-preview{width:100%;aspect-ratio:16/9;overflow:hidden;border-radius:10px;pointer-events:none}
+.slide-thumbnail .canvas-model-slot .model-thumbnail-image{display:block;width:100%;height:100%;object-fit:contain}
+
+/* Identificação e ferramentas têm faixas próprias; a barra não sobrepõe o estado de salvamento. */
+@media (min-width:901px) {
+ html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools){display:grid;grid-template-columns:minmax(0,1fr);gap:6px;padding:8px 12px;box-sizing:border-box}
+ html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools)>.item-identity{position:static;transform:none;grid-column:1;grid-row:1;justify-self:start;min-width:0}
+ html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools)>.item-tools{grid-column:1;grid-row:2;justify-self:stretch;width:100%;max-width:100%;min-width:0;margin:0;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin}
+ html[data-theme][data-ui-style] #app .editor-shell .item-tools .designer-toolbar{width:max-content;min-width:100%;flex-wrap:nowrap;justify-content:safe center}
+ html[data-theme][data-ui-style] #app .editor-shell .item-tools .designer-toolbar>*{flex:none;white-space:nowrap}
+}
+.publish-direct-link{display:block;max-width:100%;overflow-wrap:anywhere;word-break:break-word}
+/* A identificação ocupa sua própria coluna, sem reservar uma linha vazia. */
+@media (min-width:901px) {
+ html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools){grid-template-columns:minmax(100px,150px) minmax(0,1fr) minmax(100px,150px);gap:8px;align-items:center;padding:6px 10px}
+ html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools)>.item-identity{grid-column:1;grid-row:1;white-space:nowrap}
+ html[data-theme][data-ui-style] #app .editor-shell .item-toolbar:has(.item-tools)>.item-tools{grid-column:2;grid-row:1}
+}
+/* Controles de slide legíveis e com margens consistentes nas quatro abas. */
+#app .editor-shell .slide-setting-panel{padding:12px;box-sizing:border-box;min-width:0}
+#app .editor-shell .slide-settings-tabs{gap:8px;margin-bottom:10px}
+#app .editor-shell .slide-settings-tabs button{min-height:44px;padding:9px 10px}
+#app .editor-shell .inspector-animations{gap:10px}
+#app .editor-shell .inspector-anim-section{padding:11px;min-width:0;box-sizing:border-box}
+#app .editor-shell .inspector-anim-head{align-items:flex-start;flex-wrap:wrap;gap:4px 8px}
+#app .editor-shell .inspector-anim-head strong{overflow-wrap:anywhere}
+#app .editor-shell .inspector-anim-field select,#app .editor-shell .slide-setting-panel select{max-width:100%;box-sizing:border-box}
+#app .editor-shell .audio-editor-v2{min-width:0;box-sizing:border-box}
+#app .publish-file-options{display:grid;gap:12px;padding:16px;margin-top:18px}
+#app .publish-file-options>div{display:flex;flex-wrap:wrap;gap:10px}
+#app .publish-file-options .studio-btn{min-height:40px}
+#app .editor-shell .slide-setting-panel{background:var(--ui-panel);gap:10px}
+#app .editor-shell .inspector-animations{gap:10px}
+#app .editor-shell .inspector-anim-section{background:var(--ui-soft);border-radius:10px}
+#app .editor-shell .inspector-anim-head small{flex-basis:100%;line-height:1.35}
+#app .editor-shell .slide-setting-panel :is(input,select,textarea){min-width:0;max-width:100%}
+#app .editor-shell .audio-editor-v2 .audio-source-actions{gap:8px}
+#app .editor-shell .audio-editor-v2 .audio-format-hint{line-height:1.5}
+/* Os painéis precisam prevalecer sobre estilos genéricos do inspector. */
+html[data-theme][data-ui-style] #app .editor-shell .designer-inspector .slide-setting-panel{display:grid;gap:12px;padding:14px;width:100%;box-sizing:border-box;border:1px solid var(--ui-line);border-radius:14px;background:var(--ui-soft);color:var(--ui-ink)}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel[data-setting-tab=background]>label{display:grid;gap:7px;margin:0;min-width:0;color:var(--ui-ink);font-size:12px;font-weight:700;line-height:1.35}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel[data-setting-tab=background]>label :is(select,input[type=color]){display:block;width:100%;min-width:0;min-height:38px;margin:0;padding:6px 9px;border:1px solid var(--ui-line);border-radius:9px;background:var(--ui-panel);color:var(--ui-ink);font:inherit;box-sizing:border-box}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel[data-setting-tab=background] input[type=color]{padding:4px;height:40px;cursor:pointer}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel[data-setting-tab=background] input[type=range]{width:100%;margin:0;accent-color:var(--ui-accent)}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-animations{display:grid;gap:10px;min-width:0}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-section{display:grid;gap:8px;padding:12px;min-width:0;background:var(--ui-panel);border:1px solid var(--ui-line);border-radius:10px}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-head{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-head strong{font-size:12px;line-height:1.35;flex:1 1 auto}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-head small{flex:1 1 100%;font-size:11px;line-height:1.4;color:var(--ui-muted)}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-empty{margin:0;line-height:1.5}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-editor-v2{display:grid;gap:11px;margin:0;padding:0;border:0;background:transparent!important}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-editor-v2 .audio-source-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-editor-v2 .audio-source-btn{display:flex;align-items:center;justify-content:center;min-width:0;min-height:40px;margin:0;padding:6px;font-size:11.5px;line-height:1.2;white-space:nowrap}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-editor-v2 .audio-source-btn>span{display:inline;white-space:nowrap;font-size:inherit;line-height:inherit;color:inherit}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-format-hint{font-size:10.5px;line-height:1.5;color:var(--ui-muted)}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-head{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:5px 6px}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-head small{grid-column:1/-1}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .inspector-anim-empty{padding:0}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-editor-v2 .audio-source-btn{font-size:11px!important;letter-spacing:normal}
+html[data-theme][data-ui-style] #app .editor-shell .slide-setting-panel .audio-source-btn input[type=file]{box-sizing:border-box;border:0;padding:0;margin:0}
+
+/* Controles do editor móvel: histórico, roteiro, ações e menu, nessa ordem. */
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell #editor-actions>.editor-save-controls{display:none!important}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{display:flex;gap:3px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls [data-studio-action=cloud-save]:not(.is-unified){display:inline-flex}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls [data-studio-action=save]{order:-1}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls button span{display:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls button{font-size:0;width:34px;min-width:34px;padding:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-actions{margin-left:0}
+}
+@media(max-width:400px){
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row{padding-inline:4px;gap:2px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions{gap:2px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history button{width:30px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions :is(.studio-btn,.editor-icon){width:32px;min-width:32px;padding:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-actions{min-width:32px;width:32px;padding:0}
+}
+
+/* O gesto de pinça amplia somente o slide, mantendo o zoom da página acessível. */
+.designer-zoom-viewport,.designer-zoom-space{display:contents}
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-zoom-viewport{
+    display:block;position:relative;flex:1 1 0;align-self:stretch;min-height:0;width:100%;overflow:auto;
+    container-type:size;touch-action:none;overscroll-behavior:contain;
+  }
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-zoom-space{
+    display:flex;align-items:center;justify-content:center;min-height:100%;
+    width:max(100%, calc(min(100cqw, 100cqh * var(--slide-aspect, 1.777778)) * var(--zoom-scale, 1)));
+  }
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-zoom-viewport .designer-stage{
+    flex:none;align-self:center;margin:auto!important;max-width:none!important;max-height:none!important;height:auto!important;
+    width:calc(min(100cqw, 100cqh * var(--slide-aspect, 1.777778)) * var(--zoom-scale, 1))!important;
+    aspect-ratio:var(--slide-aspect,1.777778);transform:none;
+  }
+}
+
+@media(max-width:400px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-activity-list span{display:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-activity-list{width:30px;min-width:30px;padding:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-direct-menu summary{width:30px;min-width:30px;padding:0}
+}
+@media(max-width:340px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history{gap:2px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history button,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-activity-list,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions :is(.studio-btn,.editor-icon),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls button,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-direct-menu summary,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-actions{width:28px;min-width:28px;padding:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{gap:2px}
+}
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .mobile-direct-menu>div .studio-btn{
+    width:100%;min-width:0;height:auto;min-height:40px;padding:8px;justify-content:flex-start;white-space:normal;text-align:left
+  }
+}
+
+/* Alvos de histórico mais confortáveis sem empurrar as outras ações para fora. */
+@media(max-width:400px){
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row{gap:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history{gap:1px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history button{width:38px;min-width:38px;height:42px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{gap:1px}
+}
+@media(max-width:340px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history button{width:38px;min-width:38px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{gap:0}
+}
+@media(max-width:900px){
+  html[data-ui-style] body #app .editor-shell .designer-insert-more.mobile-only-more,
+  html[data-ui-style] body #app .editor-shell .designer-insert-more.mobile-only-more>summary{height:100%;min-height:56px;box-sizing:border-box}
+}
+/* Seletor compacto, com busca e área de rolagem própria. */
+#app .shape-dialog:has(.shape-picker){width:min(520px,calc(100vw - 24px));max-height:min(80dvh,660px);padding:0;overflow:hidden}
+#app .shape-picker{display:flex;flex-direction:column;max-height:min(80dvh,660px);min-height:0}
+#app .shape-picker header{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;padding:18px 18px 10px}
+#app .shape-picker h2{margin:0;font-size:19px;line-height:1.2}
+#app .shape-picker header p{margin:4px 0 0;font-size:12px;color:var(--ui-muted)}
+#app .shape-picker header button{width:38px;min-height:38px;padding:0;font-size:22px}
+#app .shape-picker-tabs{display:flex;gap:6px;padding:0 18px 8px}
+#app .shape-picker-tabs button{flex:1;min-height:40px;font-weight:700}
+#app .shape-picker-tabs button[aria-selected=true]{background:var(--ui-tint);border-color:var(--ui-accent)}
+#app .shape-search{margin:0;padding:0 18px 10px}
+#app .shape-search span{display:block;margin-bottom:5px;font-size:11px;color:var(--ui-muted)}
+#app .shape-search input{box-sizing:border-box;width:100%;height:42px;padding:0 12px;border:1px solid var(--ui-line);border-radius:10px;background:var(--ui-soft);color:var(--ui-ink);font:inherit;font-size:16px}
+#app .shape-picker-scroll{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:3px 18px 14px}
+#app .shape-picker [hidden]{display:none!important}
+#app .shape-picker .shape-empty{font-size:13px;color:var(--ui-muted)}
+#app .shape-picker footer{display:flex;justify-content:flex-end;flex:none;padding:10px 18px 14px;border-top:1px solid var(--ui-line)}
+#app .shape-picker footer button{min-height:42px}
+@media(max-width:600px){
+  #app .shape-dialog:has(.shape-picker),#app .shape-picker{max-height:min(84dvh,640px)}
+  #app .shape-picker header{padding:14px 14px 8px}
+  #app .shape-picker-tabs{padding-inline:14px}
+  #app .shape-search{padding-inline:14px}
+  #app .shape-picker-scroll{padding-inline:14px}
+  #app .shape-dialog .shape-picker .shape-options.shape-icons{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  #app .shape-dialog .shape-picker .shape-options.shape-icons button{min-width:0;min-height:64px;padding:6px 3px;gap:3px;line-height:1.2;overflow-wrap:anywhere}
+  #app .shape-dialog .shape-picker .shape-options.shape-icons .shape-option-preview{width:27px;height:27px}
+  #app .shape-dialog .shape-picker .shape-options.shape-icons .shape-option-preview svg{width:25px;height:25px}
+}
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-toolbar[data-selection-type=""] > :is(.mobile-inspector-open,[data-designer-action=add-text],[data-designer-action=image],[data-designer-action=shape]),
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-toolbar[data-selection-type=""] > .designer-insert-more.mobile-only-more,
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-toolbar[data-selection-type=""] > .designer-insert-more.mobile-only-more > summary{height:52px;min-height:52px;box-sizing:border-box}
+}
+#app .shape-picker-tabs button[aria-selected=true]{background:var(--ui-tint)!important;border-color:var(--ui-accent)!important;box-shadow:inset 0 -3px 0 var(--ui-accent)}
+#app .shape-picker-tabs button:focus-visible,#app .shape-search input:focus-visible{outline:2px solid var(--ui-accent);outline-offset:2px}
+html[data-theme][data-ui-style] body #app .studio-dialog.shape-dialog .shape-picker-tabs button[aria-selected=true]{background:var(--ui-tint)!important;border-color:var(--ui-accent)!important;box-shadow:inset 0 -3px 0 var(--ui-accent)!important}
+
+/* Espaçamento consistente entre as ações do editor no celular. Em telas
+   estreitas os grupos podem passar para outra linha, sem cortar menus. */
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row{gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{gap:4px}
+}
+@media(max-width:440px){
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row{flex-wrap:wrap;justify-content:flex-start;gap:4px;overflow:visible;padding-inline:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-activity-list span{display:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions{display:contents}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history{flex:none;gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{flex:none;gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell :is(.mobile-activity-list,.mobile-editor-actions),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions > :is(.studio-btn,.editor-icon),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls button,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-direct-menu summary{width:32px;min-width:32px;height:42px;min-height:42px;padding:0;box-sizing:border-box}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history button{width:38px;min-width:38px;height:42px}
+}
+@media(max-width:360px){
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));justify-content:stretch;gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history:not(:empty),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{display:contents}
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row :is(.mobile-editor-history button,.mobile-activity-list,.mobile-editor-actions),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions > :is(.studio-btn,.editor-icon),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls button,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-direct-menu summary{width:100%;min-width:0}
+}
+@media(max-width:360px){
+  /* O salvamento local é o primeiro dentro do grupo, sem saltar para o início da barra. */
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history button{order:-2}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-activity-list{order:-1}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls [data-studio-action=save]{order:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls [data-studio-action=cloud-save]{order:1}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions>.ai-tool{order:2}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions>.studio-launch{order:3}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions>.editor-download{order:4}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions>.editor-sharing{order:5}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-actions{order:6}
+}
+
+/* Apresentar é a última ação da barra móvel; a ordem visual também é a do teclado. */
+#app .editor-shell .mobile-present{display:none}
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions{display:contents}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-present{display:inline-flex;align-items:center;justify-content:center;flex:none;margin-left:auto;min-width:36px;min-height:40px;height:40px;padding:0 7px}
+}
+@media(max-width:440px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-present{width:32px;min-width:32px;height:42px;min-height:42px;padding:0}
+}
+@media(max-width:360px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-present{order:7;grid-column:5;width:100%;min-width:0;margin:0}
+}
+
+/* Roteiro permanece na barra inferior, inclusive durante a edição de objetos. */
+#app .editor-shell .designer-toolbar .mobile-toolbar-route,
+#app .editor-shell :is(.inspector-action-label,.mobile-inspector-heading){display:none}
+#app .editor-shell .mobile-right-actions{display:contents}
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .studio-editor:has(.visual-workspace .designer-toolbar .mobile-toolbar-route) .editor-command-row .mobile-activity-list{display:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar > .mobile-toolbar-route{
+    display:flex!important;flex:1;min-width:0;height:52px;min-height:52px;box-sizing:border-box;
+    flex-direction:column;justify-content:center;align-items:center;gap:3px;font-size:10px;line-height:1.15;padding-inline:2px
+  }
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar[data-selection-type]:not([data-selection-type=""]) > .mobile-toolbar-route{flex:0 0 48px}
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar .mobile-object-tools{flex:1;min-width:0;gap:3px}
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar .mobile-object-tools button{min-width:0;padding-inline:5px;font-size:11px}
+
+  /* Um grupo à esquerda e todas as outras ações juntas à direita. */
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history{flex:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-right-actions{display:flex;flex:0 1 auto;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:4px;margin-left:auto;min-width:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-right-actions .mobile-primary-actions{display:contents}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-present{margin-left:0}
+
+  /* Painéis com títulos e ações identificadas, sem depender apenas de ícones. */
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-inspector{max-height:45dvh;padding:12px 14px 18px;scrollbar-gutter:stable;overscroll-behavior:contain}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-inspector-heading{display:grid;gap:3px;margin:2px 52px 12px 0;color:var(--ui-ink)}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-inspector-heading strong{font-size:15px;line-height:1.25}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-inspector-heading small{font-size:11px;line-height:1.4;color:var(--ui-muted)}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-selected-heading strong{font-size:15px}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector label{font-size:12px;letter-spacing:0;line-height:1.4}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector :is(input:not([type=checkbox]):not([type=radio]),select,textarea){box-sizing:border-box;max-width:100%}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector :is(.designer-arrange,.designer-image-actions){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:6px;margin-block:10px}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector :is(.designer-arrange button,.designer-arrange summary,.designer-image-actions button){display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:56px;padding:6px 3px;line-height:1.15;text-align:center}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .inspector-action-label{display:block;font-size:10px;line-height:1.15;white-space:normal;overflow-wrap:anywhere}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange .element-animation{min-width:0;padding:0;border:0}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .element-animation-panel{position:static;grid-column:1/-1;margin-top:6px;box-shadow:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange:has(.element-animation[open]) .element-animation{grid-column:1/-1}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-position-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .inspector-section-label{font-size:11px}
+}
+@media(max-width:360px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-editor-history:not(:empty),
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-primary-actions .editor-save-controls{display:flex}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-right-actions{flex:0 0 auto;max-width:100%}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-present{width:32px;min-width:32px;margin:0}
+}
+@keyframes mobile-editor-panel-enter{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes mobile-editor-menu-enter{from{opacity:0;transform:translateY(-6px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@media(max-width:900px) and (prefers-reduced-motion:no-preference){
+  html:not([data-motion=reduced]) body #app .editor-shell .visual-workspace .designer-inspector:is([data-mobile-panel="slide"],[data-mobile-panel="element"]){animation:mobile-editor-panel-enter .22s cubic-bezier(.2,.8,.2,1) both!important}
+  html:not([data-motion=reduced]) body #app .editor-shell .mobile-editor-actions[aria-expanded=true]+.editor-top-actions{animation:mobile-editor-menu-enter .18s ease-out both;transform-origin:top right}
+  html:not([data-motion=reduced]) body #app .editor-shell .designer-insert-more[open]>div{animation:mobile-editor-panel-enter .18s ease-out both}
+}
+@media(max-width:900px){
+  /* A barra continua acessível enquanto o painel está aberto; as miniaturas
+     cedem o espaço ao conteúdo do painel e voltam ao fechá-lo. */
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .editor-form-area:has(.designer-inspector:is([data-mobile-panel=element],[data-mobile-panel=slide])) .item-toolbar:has(.item-tools){display:flex}
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .editor-form-area:has(.designer-inspector:is([data-mobile-panel=element],[data-mobile-panel=slide])) .mobile-slide-previews{display:none}
+}
+#app .editor-shell .mobile-object-quick-label{display:none}
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-object-tools :is([data-designer-action=duplicate],[data-designer-action=delete]){display:flex;flex-direction:column;justify-content:center;align-items:center;gap:2px;min-width:43px;padding:3px}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-object-quick-label{display:block;font-size:9px;line-height:1}
+}
+@media(max-width:360px){
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .mobile-editor-history button{width:38px;min-width:38px}
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .mobile-right-actions :is(.mobile-activity-list,.mobile-editor-actions,.mobile-present,.mobile-primary-actions > .studio-btn,.editor-save-controls button,.mobile-direct-menu > summary){width:32px;min-width:32px;max-width:32px}
+}
+
+/* Ferramentas do elemento: sem Roteiro e com ícone ao lado do nome. */
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar[data-selection-type]:not([data-selection-type=""]) > .mobile-toolbar-route{display:none!important}
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar[data-selection-type]:not([data-selection-type=""]) .mobile-object-tools{width:100%;flex:1;justify-content:stretch;gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar .mobile-object-tools button,
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-object-tools :is([data-designer-action=duplicate],[data-designer-action=delete]){
+    display:flex;flex:1 1 auto;min-width:0;min-height:48px;flex-direction:row;justify-content:center;align-items:center;gap:3px;padding:4px 2px;font-size:10px;line-height:1.1;white-space:nowrap
+  }
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-toolbar:not([data-selection-type=text]) .mobile-object-tools .mobile-object-font{display:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-object-tools svg{width:14px;height:14px;flex:none}
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-object-quick-label{font-size:inherit;line-height:inherit}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-insert-more.mobile-only-more>summary::after{display:none}
+
+  /* O cabeçalho reserva espaço só para o botão de fechar; as linhas abaixo usam toda a largura. */
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .mobile-inspector-close{position:static;float:right;width:34px;min-width:34px;height:34px;min-height:34px;padding:0;margin:0 0 0 8px;font-size:18px}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-selected-heading{min-height:34px;box-sizing:border-box;align-items:center}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange{clear:both}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange > [data-designer-action=duplicate]{grid-column:1;grid-row:1}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange > [data-designer-action=forward]{grid-column:2;grid-row:1}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange > .element-animation{grid-column:3;grid-row:1}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange > [data-designer-action=lock]{grid-column:1;grid-row:2}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange > [data-designer-action=backward]{grid-column:2;grid-row:2}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange > [data-designer-action=delete]{grid-column:3;grid-row:2}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector .designer-arrange:has(.element-animation[open]) > .element-animation{grid-column:1/-1;grid-row:3}
+
+  /* Uma única superfície para abrir o áudio, em vez de caixa dentro de caixa. */
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector[data-mobile-panel=element] details.inspector-audio{
+    display:block;margin:12px 0;padding:0;border:1px solid var(--ui-line);border-radius:10px;background:var(--ui-soft)!important;overflow:hidden
+  }
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector[data-mobile-panel=element] details.inspector-audio > summary{
+    display:flex;align-items:center;min-height:44px;margin:0;padding:9px 12px;border:0!important;border-radius:0!important;background:transparent!important;font-size:12px;box-sizing:border-box
+  }
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector[data-mobile-panel=element] details.inspector-audio[open] > :not(summary){margin:10px 10px 0}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector[data-mobile-panel=element] details.inspector-audio[open]{padding-bottom:10px}
+}
+@media(max-width:900px){
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar[data-selection-type=""]{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-insert-more.mobile-only-more>summary{width:100%;box-sizing:border-box}
+  html[data-theme][data-ui-style] body #app .editor-shell .designer-insert-more.mobile-only-more>summary::after{content:none!important;display:none!important}
+}

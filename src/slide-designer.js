@@ -1,6 +1,7 @@
 import {loadCustomSims,saveCustomSims,parseExperimentFile,customSimMarkup,experimentTemplate,experimentName,experimentSubject,isCustomExperiment,CUSTOM_SIM_MAX} from './custom-sim.js';
 import {videoSource,videoMarkup} from './video-embed.js';
 import { createUuid } from './uuid.js';
+import { SlideZoom } from './slide-zoom.js';
 import { pickShape } from './shapes.js';
 import { studioIcon } from './studio-icons.js';
 import {Simulations,simulationMarkup,simulationNames,simulationGroups,simulationSubjects} from './simulations.js';
@@ -9,11 +10,11 @@ import {presentationSlide} from './slide-display.js';
 import { audioEditor } from './audio-editor.js';
 import { applyAudioPlayback } from './audio-data.js';
 import { optimizeImage } from './image-optimize.js';
-import { MAX_CANVAS_ELEMENTS, canvasFromSlide, newElement, canvasThemes, applyCanvasTheme, slideBackground, normalizeBackground, imageZoomValue } from './canvas-data.js';
+import { MAX_CANVAS_ELEMENTS, canvasFromSlide, newElement, canvasThemes, applyCanvasTheme, hasCreativeArtwork, slideBackground, normalizeBackground, imageZoomValue } from './canvas-data.js';
 import {openLayouts, applyOpenLayout} from './open-slide-layouts.js';
 import {slideStylePicker,localLayouts} from './slide-style-picker.js';
 import { canvasMarkup, CanvasModels, esc } from './canvas-view.js';
-import { reconcileCanvas } from './stage-keep.js';
+import { reconcileCanvas, stageCache, invalidateStageSource } from './stage-keep.js';
 import { importModelFiles } from './model-files.js';
 import { openOnlineLibrary } from './online-library.js';
 import { modelOptionsMarkup, modelSubject, modelShortName } from './model-catalog.js';
@@ -37,7 +38,7 @@ function elementAnimation(slide,element,open){
   const effect=slide.animations?.find(a=>a.id===element.id);
   const options=Object.entries(elementEffects);
   if(effect&&!Object.hasOwn(elementEffects,effect.effect))options.push([effect.effect,'Efeito importado']);
-  return `<details class="element-animation" ${open?'open':''}><summary aria-label="Animação do elemento" title="Animação do elemento" data-has-effect="${Boolean(effect)}">${studioIcon('animate')} <span class="sr-only">Animação do elemento</span></summary><div class="element-animation-panel">
+  return `<details class="element-animation" ${open?'open':''}><summary aria-label="Animação do elemento" title="Animação do elemento" data-has-effect="${Boolean(effect)}">${studioIcon('animate')} <span class="inspector-action-label" aria-hidden="true">Animar</span></summary><div class="element-animation-panel">
     <label>Efeito<select data-element-animation="effect" aria-label="Efeito"><option value="">Sem animação</option>${options.map(([value,label])=>`<option value="${value}" ${value===effect?.effect?'selected':''}>${label}</option>`).join('')}</select></label>
     ${effect?`<label>Início<select data-element-animation="start"><option value="enter">Ao entrar no slide</option><option value="next" ${effect.group?'selected':''}>Ao avançar</option></select></label>
     ${effect.group?`<label>Ordem do clique<input type="number" min="1" max="100" value="${effect.group}" data-element-animation="group"></label>`:''}
@@ -98,7 +99,7 @@ export class SlideDesigner {
         if(!option||option.contains(event.relatedTarget))return;
         this.clearStylePreview();
         this.styleTimer=setTimeout(()=>{
-          if(option.isConnected&&option.closest(':popover-open'))this.previewStyle(option);
+          if(option.isConnected&&(option.closest(':popover-open')||option.closest('.slide-style-inline')))this.previewStyle(option);
         },1000);
       });
       root.addEventListener(leave,event=>{
@@ -119,6 +120,7 @@ export class SlideDesigner {
     });
     root.addEventListener('click', e => { const b = e.target.closest('[data-designer-action]'); if (b) this.action(b.dataset.designerAction, b, e).catch(error => studio.callbacks.toast(error.message)); });
     this.cropPointers=new Map();
+    this.slideZoom=new SlideZoom(this);
     root.addEventListener('wheel',e=>this.cropWheel(e),{passive:false});
     root.addEventListener('wheel',e=>{const strip=e.target.closest('.designer-layer-list');if(!strip||Math.abs(e.deltaY)<Math.abs(e.deltaX))return;strip.scrollLeft+=e.deltaY;e.preventDefault();},{passive:false});
     root.addEventListener('pointerdown', event => {
@@ -147,9 +149,9 @@ export class SlideDesigner {
       }
     });
     root.addEventListener('input', e => this.input(e));
-    root.addEventListener('focusout', e => { if (e.target.matches('.canvas-text[contenteditable]')) { e.target.removeAttribute('contenteditable'); this.lastTap = null; } });
+    root.addEventListener('focusout', e => { if(this.lastInputTarget===e.target){this.lastInput=0;this.lastInputTarget=null;} if (e.target.matches('.canvas-text[contenteditable]')) { e.target.removeAttribute('contenteditable'); this.lastTap = null; } });
     root.addEventListener('change', e => this.change(e).catch(error => studio.callbacks.toast(error.message)));
-    root.addEventListener('keydown', e => this.key(e));
+    document.addEventListener('keydown', e => this.key(e));
   }
   get original() { return this.studio.draft.slides[this.studio.index]; }
   selectionIds(){
@@ -167,6 +169,7 @@ export class SlideDesigner {
     this.selected=group.has(id)?id:[...group].at(-1)||null;
     this.interacting='';
     this.mobilePanel='';
+    this.mobileLayersOpen=Boolean(this.selected);
     this.refreshSelection();
   }
   display() {
@@ -183,20 +186,40 @@ export class SlideDesigner {
     if (!this.histories.has(id)) this.histories.set(id, { undo: [], redo: [] });
     return this.histories.get(id);
   }
+  syncHistoryButtons() {
+    const h=this.history();
+    for(const b of this.studio.root.querySelectorAll('[data-designer-action="undo"],[data-designer-action="redo"]'))
+      b.disabled=!this.studio.groups.canEdit||!h[b.dataset.designerAction].length;
+  }
   record(before = copy(this.original)) {
     const h = this.history(before.id); h.undo.push(before); if (h.undo.length > 40) h.undo.shift(); h.redo = [];
+    this.lastInput=0;this.lastInputTarget=null;
+    const cache=stageCache();if(cache?.node?.isConnected){
+      cache.html=null;
+      if(before.kind==='canvas'&&this.original.kind==='canvas')for(const element of this.original.elements){
+        const previous=before.elements.find(item=>item.id===element.id);
+        if(previous&&JSON.stringify(previous)!==JSON.stringify(element))invalidateStageSource(cache.node.querySelector('[data-object-id="'+CSS.escape(element.id)+'"]'));
+      }
+    }
+    if(before.id===this.original.id)this.syncHistoryButtons();
+  }
+  recordInput(target) {
+    const now=Date.now();
+    if(this.lastInputTarget!==target||!this.lastInput||now-this.lastInput>700)this.record();
+    this.lastInputTarget=target;this.lastInput=now;
   }
   mutate(fn, preserveInspector = false) {
     const scroll = preserveInspector ? this.studio.root.querySelector("#designer-inspector")?.scrollTop : undefined;
-    const before = copy(this.original); this.record(before);
+    const before = copy(this.original), previousSelection=this.selected; this.record(before);
     try { fn(this.ensure()); } catch (error) { this.studio.draft.slides[this.studio.index] = before; this.history().undo.pop(); throw error; }
+    if(this.selected && this.selected!==previousSelection)this.mobileLayersOpen=true;
     this.studio.markDirty(); this.studio.callbacks.render();
     const inspector = this.studio.root.querySelector("#designer-inspector");
     if (inspector && scroll !== undefined) inspector.scrollTop = scroll;
   }
   applyStyle(slide, kind, value) {
     if(kind==='theme'){
-      if(applyCanvasTheme(slide,value)&&canvasThemes[value].layout)applyOpenLayout(slide,canvasThemes[value].layout);
+      if(applyCanvasTheme(slide,value)&&canvasThemes[value].layout&&!hasCreativeArtwork(slide))applyOpenLayout(slide,canvasThemes[value].layout);
       return;
     }
     if(applyOpenLayout(slide,value)||!Object.hasOwn(localLayouts,value))return;
@@ -251,7 +274,7 @@ export class SlideDesigner {
     if(!option||!this.studio.groups.canEdit)return;
     const {styleKind,styleValue}=option.dataset;
     this.clearStylePreview();
-    if(!option.closest('.slide-style-menu').querySelector('[data-style-all]:checked')){
+    if(!option.closest('.slide-style-menu,.slide-style-inline').querySelector('[data-style-all]:checked')){
       this.mutate(slide=>this.applyStyle(slide,styleKind,styleValue));
       return;
     }
@@ -345,16 +368,17 @@ export class SlideDesigner {
     const h=this.history();
     const slide=this.display();
     return `<div class="designer-toolbar" role="toolbar" aria-label="Ferramentas do slide" data-selection-type="${slide.elements.find(item => item.id === this.selected)?.type || ''}">
+      <button type="button" class="mobile-toolbar-route" data-studio-action="list-activities" aria-label="Roteiro" title="Roteiro">${studioIcon('sequence')}<span>Roteiro</span></button>
       <div class="mobile-object-tools">
-        ${btn('mobile-object-edit', 'Editar', 'aria-controls="designer-inspector" aria-expanded="false"')}
-        <button type="button" data-font-action="open" class="mobile-object-font">Fonte</button>
-        ${btn('duplicate',studioIcon('duplicate'),'aria-label="Duplicar elemento"')}
-        ${btn('delete',studioIcon('trash'),'aria-label="Excluir elemento"')}
-        ${btn('mobile-clear-selection','Concluir')}
+        ${btn('mobile-object-edit', studioIcon('edit')+'<span>Editar</span>', 'aria-controls="designer-inspector" aria-expanded="false"')}
+        <button type="button" data-font-action="open" class="mobile-object-font">${studioIcon('text')}<span>Fonte</span></button>
+        ${btn('duplicate',studioIcon('duplicate')+'<span class="mobile-object-quick-label" aria-hidden="true">Duplicar</span>','aria-label="Duplicar elemento"')}
+        ${btn('delete',studioIcon('trash')+'<span class="mobile-object-quick-label" aria-hidden="true">Excluir</span>','aria-label="Excluir elemento"')}
+        ${btn('mobile-clear-selection',studioIcon('check')+'<span>Concluir</span>')}
       </div>
       <button type="button" class="mobile-inspector-open" data-designer-action="mobile-inspector-open" aria-controls="designer-inspector" aria-expanded="false">${studioIcon('settings')}<span>Ajustes</span></button>
       ${btn('undo', '↶', `class="desktop-history" aria-label="Desfazer" ${h.undo.length ? '' : 'disabled'}`)}${btn('redo', '↷', `class="desktop-history" aria-label="Refazer" ${h.redo.length ? '' : 'disabled'}`)}
-      <span></span>${btn('add-text', studioIcon('text')+'<span>Texto</span>')}${btn('image', studioIcon('image')+'<span>Imagem</span>')}${btn('shape', studioIcon('shape')+'<span>Forma</span>')}${btn('video', studioIcon('video')+'<span>Vídeo</span>')}${btn('model', studioIcon('model')+'<span>Modelo 3D</span>')}${btn('simulation', studioIcon('simulation')+'<span>Simulação</span>')}<details class="designer-insert-more mobile-only-more"><summary><span class="mobile-action-label">${studioIcon('more')}<span>Mais</span></span></summary><div class="mobile-more-grid">${btn('video', studioIcon('video')+'<span>Vídeo</span>')}${btn('model', studioIcon('model')+'<span>Modelo 3D</span>')}${btn('simulation', studioIcon('simulation')+'<span>Simulação</span>')}${btn('mobile-layers', studioIcon('layers')+'<span>Camadas</span>', 'aria-controls="designer-layers" aria-expanded="false"')}${btn('undo', studioIcon('undo')+'<span>Desfazer</span>', h.undo.length ? '' : 'disabled')}${btn('redo', studioIcon('redo')+'<span>Refazer</span>', h.redo.length ? '' : 'disabled')}</div></details>
+      <span></span>${btn('add-text', studioIcon('text')+'<span>Texto</span>')}${btn('image', studioIcon('image')+'<span>Imagem</span>')}${btn('shape', studioIcon('shape')+'<span>Forma</span>')}${btn('video', studioIcon('video')+'<span>Vídeo</span>')}${btn('model', studioIcon('model')+'<span>Modelo 3D</span>')}${btn('simulation', studioIcon('simulation')+'<span>Simulação</span>')}<details class="designer-insert-more mobile-only-more"><summary><span class="mobile-action-label">${studioIcon('more')}<span>Mais</span></span></summary><div class="mobile-more-grid">${btn('video', studioIcon('video')+'<span>Vídeo</span>')}${btn('model', studioIcon('model')+'<span>Modelo 3D</span>')}${btn('simulation', studioIcon('simulation')+'<span>Simulação</span>')}${btn('mobile-layers', studioIcon('layers')+'<span>Camadas</span>', `aria-controls="designer-layers" aria-expanded="${Boolean(this.mobileLayersOpen)}"`)}</div></details>
       ${slideStylePicker('theme',slide)}${slideStylePicker('layout',slide)}
       <input type="file" id="designer-image-file" accept="image/png,image/jpeg,image/webp,image/gif" hidden><input type="file" id="designer-model-files" accept=".glb,.gltf,.obj,.mtl,.bin,.png,.jpg,.jpeg,.webp,.gif,.ktx2" multiple hidden>
     </div>`;
@@ -363,13 +387,14 @@ export class SlideDesigner {
     const slide = this.display();
     if(this.selected!==null&&!slide.elements.some(e => e.id === this.selected)) this.selected = (slide.elements.find(e=>!e.locked)||slide.elements[0])?.id || '';
     const unavailable=[...new Set((slide.importWarnings||[]).map(w=>/^Fonte indisponível neste dispositivo: (.+)\.$/.exec(w)?.[1]).filter(Boolean))];
-    return `<div class="slide-designer">${slide.importWarnings?.length?`<details class="pptx-compatibility"><summary>Compatibilidade do PPTX · ${slide.importWarnings.length} observações</summary><ul>${slide.importWarnings.map(w=>'<li>'+esc(w)+'</li>').join('')}</ul>${unavailable.map(font=>`<div class="pptx-font-replace"><span>“${esc(font)}” não existe aqui. Trocar por:</span><select data-missing-font="${esc(font)}">${['Arial','Verdana','Georgia','Trebuchet MS','Times New Roman'].map(name=>`<option value="${name}">${name}</option>`).join('')}</select>${btn('replace-font','Aplicar fonte',`data-source-font="${esc(font)}"`)}</div>`).join('')}</details>`:''}${showTools?this.toolbarMarkup():''}<div class="designer-workspace ${fieldsOnly ? 'fields-only' : ''}">${fieldsOnly ? '' : `<div class="designer-stage-wrap"><div class="designer-stage" style="--slide-aspect:${slide.sourceType&&slide.pageWidth&&slide.pageHeight?slide.pageWidth/slide.pageHeight:16/9}">${canvasMarkup(slide, { editing: true, selected: this.selected, interacting: this.interacting })}</div><div class="designer-layer-list" id="designer-layers" aria-label="Camadas do slide">${slide.elements.map((e, i) => `<span class="designer-layer-row" data-layer-row="${esc(e.id)}">${btn('select', (i + 1) + ' · ' + esc(e.type === 'text' ? e.text.slice(0, 25) || 'Texto' : e.type === 'model' ? (e.modelLabel || (e.model === 'custom' ? e.customModel?.name || 'Modelo 3D' : modelShortName(e.model))) : e.type === 'shape' ? 'Forma' : e.type === 'simulation' ? experimentName(e) : e.type === 'video' ? 'Vídeo' : 'Imagem'), `data-id="${e.id}" aria-pressed="${e.id === this.selected}"`)}${this.studio.groups.canEdit ? `<span class="layer-grip" data-layer-grip="${esc(e.id)}" title="Arraste para mover a camada" aria-hidden="true">&#8942;</span>` : ''}</span>`).join('')}</div></div>`}
+    return `<div class="slide-designer">${slide.importWarnings?.length?`<details class="pptx-compatibility"><summary>Compatibilidade do PPTX · ${slide.importWarnings.length} observações</summary><ul>${slide.importWarnings.map(w=>'<li>'+esc(w)+'</li>').join('')}</ul>${unavailable.map(font=>`<div class="pptx-font-replace"><span>“${esc(font)}” não existe aqui. Trocar por:</span><select data-missing-font="${esc(font)}">${['Arial','Verdana','Georgia','Trebuchet MS','Times New Roman'].map(name=>`<option value="${name}">${name}</option>`).join('')}</select>${btn('replace-font','Aplicar fonte',`data-source-font="${esc(font)}"`)}</div>`).join('')}</details>`:''}${showTools?this.toolbarMarkup():''}<div class="designer-workspace ${fieldsOnly ? 'fields-only' : ''}">${fieldsOnly ? '' : `<div class="designer-stage-wrap"><div class="designer-zoom-viewport" tabindex="0" aria-label="Área do slide. Use dois dedos para ampliar, reduzir ou mover; no teclado, use mais, menos ou zero." style="--slide-aspect:${slide.pageWidth&&slide.pageHeight?slide.pageWidth/slide.pageHeight:16/9};${this.slideZoom.prepare(this.studio.draft.id,slide.id)}"><div class="designer-zoom-space"><div class="designer-stage" style="--slide-aspect:${slide.pageWidth&&slide.pageHeight?slide.pageWidth/slide.pageHeight:16/9}">${canvasMarkup(slide, { editing: true, selected: this.selected, interacting: this.interacting })}</div></div></div><div class="designer-layer-list" id="designer-layers" aria-label="Camadas do slide" ${this.mobileLayersOpen?'data-mobile-open':''}>${slide.elements.map((e, i) => `<span class="designer-layer-row" data-layer-row="${esc(e.id)}">${btn('select', (i + 1) + ' · ' + esc(e.type === 'text' ? e.text.slice(0, 25) || 'Texto' : e.type === 'model' ? (e.modelLabel || (e.model === 'custom' ? e.customModel?.name || 'Modelo 3D' : modelShortName(e.model))) : e.type === 'shape' ? 'Forma' : e.type === 'simulation' ? experimentName(e) : e.type === 'video' ? 'Vídeo' : 'Imagem'), `data-id="${e.id}" aria-pressed="${e.id === this.selected}"`)}${this.studio.groups.canEdit ? `<span class="layer-grip" data-layer-grip="${esc(e.id)}" title="Arraste para mover a camada" aria-hidden="true">&#8942;</span>` : ''}</span>`).join('')}</div></div>`}
       <aside class="designer-inspector" id="designer-inspector" data-mobile-panel="${this.mobilePanel||''}">${this.inspectorContent()}</aside></div></div>`;
   }
   inspectorContent() {
     const close = btn('mobile-inspector-close','×','class="mobile-inspector-close" aria-label="Fechar painel de edição"');
     const activities = this.studio.ai.open?'':this.studio.slideActivities();
-    return close+this.inspector()+(activities?'<div class="designer-slide-activities">'+activities+'</div>':'');
+    const heading=!this.selected&&!this.studio.ai.open?'<div class="mobile-inspector-heading"><strong>Ajustes do slide</strong><small>Escolha o que deseja alterar</small></div>':'';
+    return close+heading+this.inspector()+(activities?'<div class="designer-slide-activities">'+activities+'</div>':'');
   }
   backgroundControls(slide) {
     const fill=slide.backgroundFill, mode=fill?.mode||(slide.visualTheme?'theme':'solid');
@@ -446,21 +471,21 @@ export class SlideDesigner {
     if(this.studio.ai.open)return this.studio.ai.inspector(s);
     const layerIdx = e ? s.elements.indexOf(e) : -1;
     return `${!e ? `${this.settingsMarkup(s)}` : `<div class="designer-selected-heading"><strong>${{ text: 'Caixa de texto', image: 'Imagem', model: 'Modelo 3D', shape: 'Forma',simulation:'Simulação',video:'Vídeo' }[e.type]}</strong><span class="inspector-layer-badge">Camada ${layerIdx + 1}/${s.elements.length}</span></div><div class="designer-arrange" aria-label="Organizar elemento">${[
-  ['duplicate', 'duplicate', 'Duplicar elemento'],
-  ['forward', 'forward', 'Trazer à frente'],
+  ['duplicate', 'duplicate', 'Duplicar elemento', 'Duplicar'],
+  ['forward', 'forward', 'Trazer à frente', 'À frente'],
   ['animation'],
-  ['backward', 'backward', 'Enviar para trás'],
-  ['lock', e.locked ? 'unlock' : 'lock', e.locked ? 'Desbloquear elemento' : 'Fixar elemento'],
-  ['delete', 'trash', 'Excluir elemento']
-].map(([action,icon,label])=>action==='animation'?elementAnimation(s,e,this.animationOpen===e.id):btn(action,studioIcon(icon),'aria-label="'+label+'" title="'+label+'"'+(action==='lock'?' aria-pressed="'+Boolean(e.locked)+'"':''))).join('')}</div>${audioEditor(e.audio || (s.audio?.trigger==='element:'+e.id?s.audio:null),'element:'+e.id)}
+  ['backward', 'backward', 'Enviar para trás', 'Para trás'],
+  ['lock', e.locked ? 'unlock' : 'lock', e.locked ? 'Desbloquear elemento' : 'Fixar elemento', e.locked ? 'Desbloquear' : 'Fixar'],
+  ['delete', 'trash', 'Excluir elemento', 'Excluir']
+].map(([action,icon,label,short])=>action==='animation'?elementAnimation(s,e,this.animationOpen===e.id):btn(action,studioIcon(icon)+'<span class="inspector-action-label" aria-hidden="true">'+short+'</span>','aria-label="'+label+'" title="'+label+'"'+(action==='lock'?' aria-pressed="'+Boolean(e.locked)+'"':''))).join('')}</div>${audioEditor(e.audio || (s.audio?.trigger==='element:'+e.id?s.audio:null),'element:'+e.id)}
       ${e.type === 'text' ? `<label>Fonte${fontButton(e,this.studio.draft.customFonts)}</label><label>Texto do elemento<textarea data-element-field="text" aria-label="Texto do elemento">${esc(e.text)}</textarea></label><div class="designer-type-settings">${number('Tamanho', 'fontSize', e.fontSize, 1, 512)}<label>Cor do texto<input type="color" data-element-field="color" value="${e.color}"></label></div><div class="designer-format-row">${btn('bold', '<b>N</b>', `aria-label="Negrito" aria-pressed="${e.bold}"`)}${['left', 'center', 'right'].map((a, i) => btn('align', ['⇤', '↔', '⇥'][i], `data-align="${a}" aria-pressed="${e.align===a}" aria-label="${['Alinhar à esquerda', 'Centralizar texto', 'Alinhar à direita'][i]}"`)).join('')}</div>` : ''}
       ${e.type === 'image' ? `<div class="designer-image-actions" role="group" aria-label="Ações da imagem">${[
-        ['replace-image','image','Trocar imagem'],
-        ['image-reset','reload','Restaurar enquadramento'],
-        ['search-image','search','Pesquisar imagem livre'],
-        ['crop-image','crop',this.imageEditing===e.id?'Concluir enquadramento':'Enquadrar imagem'],
-        ['image-ratio',this.ratioLock?'lock':'unlock','Travar proporção']
-      ].map(([action,icon,label])=>btn(action,studioIcon(icon),`aria-label="${label}" title="${label}" ${action==='crop-image'?`aria-pressed="${this.imageEditing===e.id}"`:''}${action==='image-ratio'?`aria-pressed="${this.ratioLock}"`:''}`)).join('')}</div>
+        ['replace-image','image','Trocar imagem','Trocar'],
+        ['image-reset','reload','Restaurar enquadramento','Restaurar'],
+        ['search-image','search','Pesquisar imagem livre','Pesquisar'],
+        ['crop-image','crop',this.imageEditing===e.id?'Concluir enquadramento':'Enquadrar imagem',this.imageEditing===e.id?'Concluir':'Enquadrar'],
+        ['image-ratio',this.ratioLock?'lock':'unlock','Travar proporção','Proporção']
+      ].map(([action,icon,label,short])=>btn(action,studioIcon(icon)+'<span class="inspector-action-label" aria-hidden="true">'+short+'</span>',`aria-label="${label}" title="${label}" ${action==='crop-image'?`aria-pressed="${this.imageEditing===e.id}"`:''}${action==='image-ratio'?`aria-pressed="${this.ratioLock}"`:''}`)).join('')}</div>
       <label>Ajuste na moldura<select data-element-field="imageFit"><option value="contain">Mostrar inteira</option><option value="cover" ${e.imageFit==='cover'?'selected':''}>Preencher</option><option value="fill" ${e.imageFit==='fill'?'selected':''}>Esticar livremente</option></select></label>
       <div class="image-crop-controls">${btn('image-minus','−','aria-label="Diminuir zoom da imagem"')}<output>${Math.round((e.imageZoom||1)*1000)/10}%</output>${btn('image-plus','+','aria-label="Aumentar zoom da imagem"')}</div>
       ${this.imageEditing===e.id?'<small class="image-crop-hint">Arraste a imagem para mover · Roda do mouse ou puxar o canto inferior para dar zoom.</small>':''}
@@ -479,14 +504,22 @@ export class SlideDesigner {
   afterRender() {
     this.clearStylePreview();
     const root = this.studio.root.querySelector('.slide-designer');
-    this.simulations.mount(root);if(root){loadSlideFonts(this.display(),this.studio.draft.customFonts);fillAssetImages(root);this.models.mount(root,this.display());const ids=this.selectionIds();for(const node of root.querySelectorAll('[data-object-id]')){node.dataset.selected=String(ids.includes(node.dataset.objectId));node.dataset.cropping=String(node.dataset.objectId===this.imageEditing);}for(const button of root.querySelectorAll('[data-designer-action="select"]'))button.setAttribute('aria-pressed',String(ids.includes(button.dataset.id)));}
-    else this.models.mount(null, null);
+    this.slideZoom.afterRender();
+    this.simulations.mount(root);if(root){const fonts=loadSlideFonts(this.display(),this.studio.draft.customFonts);fillAssetImages(root);const models=this.models.mount(root,this.display());this.loadingTasks=[fonts,models];const ids=this.selectionIds();for(const node of root.querySelectorAll('[data-object-id]')){node.dataset.selected=String(ids.includes(node.dataset.objectId));node.dataset.cropping=String(node.dataset.objectId===this.imageEditing);}for(const button of root.querySelectorAll('[data-designer-action="select"]'))button.setAttribute('aria-pressed',String(ids.includes(button.dataset.id)));}
+    else { this.loadingTasks=[];this.models.mount(null, null); }
   }
   selectedElement() { return this.ensure().elements.find(e => e.id === this.selected); }
   refreshSelection() {
     const toolbar = this.studio.root.querySelector('.designer-toolbar');
     if (toolbar) toolbar.dataset.selectionType = this.display().elements.find(item => item.id === this.selected)?.type || '';
     const ids=this.selectionIds();
+    const layers=this.studio.root.querySelector('#designer-layers');
+    if(layers){
+      layers.toggleAttribute('data-mobile-open',Boolean(this.mobileLayersOpen));
+      this.studio.root.querySelector('[data-designer-action="mobile-layers"]')?.setAttribute('aria-expanded',String(Boolean(this.mobileLayersOpen)));
+      const active=Array.from(layers.querySelectorAll('[data-layer-row]')).find(row=>row.dataset.layerRow===this.selected);
+      if(active){const left=active.offsetLeft-layers.offsetLeft;layers.scrollLeft=Math.max(0,left-(layers.clientWidth-active.offsetWidth)/2);}
+    }
     for (const node of this.studio.root.querySelectorAll('.canvas-editing [data-object-id]')) { node.dataset.selected = String(ids.includes(node.dataset.objectId)); node.dataset.interacting = String(node.dataset.objectId === this.interacting);node.dataset.cropping=String(node.dataset.objectId===this.imageEditing); }
     const inspector = this.studio.root.querySelector('.designer-inspector'); if (inspector && !this.studio.ai.refreshInspectorScope()) { inspector.dataset.mobilePanel=this.mobilePanel||''; inspector.innerHTML = this.inspectorContent(); inspector.classList.remove('selection-arrive'); void inspector.offsetWidth; inspector.classList.add('selection-arrive'); }
     fillAssetAudio(this.studio.root);
@@ -499,7 +532,7 @@ export class SlideDesigner {
   down(event) {
     if(!this.studio.groups.canEdit)return;
     const node = event.target.closest('.canvas-editing .canvas-object');
-    if(!node&&event.target.closest('.designer-stage-wrap')&&!event.target.closest('button,input,select,textarea')){this.selected=null;this.mobilePanel='';this.interacting='';this.imageEditing='';this.refreshSelection();return;}
+    if(!node&&event.target.closest('.designer-stage-wrap')&&!event.target.closest('button,input,select,textarea')){this.selected=null;this.mobileLayersOpen=false;this.mobilePanel='';this.interacting='';this.imageEditing='';this.refreshSelection();return;}
     if (!node || event.target.closest('[contenteditable]') || event.target.closest('button')) return;
     // Os controles da simulação respondem na hora, sem exigir o modo "Experimentar":
     // o arrasto do objeto não pode capturar o ponteiro do slider.
@@ -517,7 +550,7 @@ export class SlideDesigner {
     const stage = node.closest('.slide-canvas');
     const ids=this.selectionIds();
     const moving=this.display().elements.filter(element=>ids.includes(element.id)&&!element.locked).map(({id,x,y})=>({id,x,y}));
-    this.drag = { id: el.id, before: copy(this.original), initial: copy(el), moving, x: event.clientX, y: event.clientY, box: stage.getBoundingClientRect(), resize: ids.length===1&&Boolean(event.target.closest('[data-resize-handle]')), stage };
+    this.drag = { id: el.id, dirtyBefore:this.studio.dirty, before: copy(this.original), visualBefore:copy(this.display()), initial: copy(el), moving, x: event.clientX, y: event.clientY, box: stage.getBoundingClientRect(), resize: ids.length===1&&Boolean(event.target.closest('[data-resize-handle]')), stage };
     stage.setPointerCapture(event.pointerId); event.preventDefault(); node.focus({ preventScroll: true });
     const now = performance.now();
     if (ids.length===1&&this.lastTap?.id === el.id && now - this.lastTap.time < 350 && el.type === 'text') { this.drag = null; this.editText(node); }
@@ -596,7 +629,7 @@ export class SlideDesigner {
   }
   editText(node) {
     const text = node.querySelector('.canvas-text'); if (!text) return;
-    this.record(); this.ensure(); text.contentEditable = 'plaintext-only'; text.focus();
+    this.lastInput=0;this.lastInputTarget=null;this.ensure(); text.contentEditable = 'plaintext-only'; text.focus();
     const range = document.createRange(); range.selectNodeContents(text);
     const selection = window.getSelection(); selection.removeAllRanges(); selection.addRange(range);
   }
@@ -604,15 +637,15 @@ export class SlideDesigner {
     const target = event.target;
     if (!this.studio.groups.canEdit || this.studio.receivingRemote || !this.studio.root.contains(target)) return;
     if (target.closest('.canvas-text[contenteditable]')) {
-      const el = this.selectedElement(); el.text = target.innerText.slice(0, 6000); if (el.role === 'title') this.original.title = el.text.slice(0, 200);
+      const el = this.selectedElement(); if(!el)return;this.recordInput(target);el.text = target.innerText.slice(0, 6000); if (el.role === 'title') this.original.title = el.text.slice(0, 200);
       const label = this.studio.root.querySelector('[data-current-label]'); if (label && el.role === 'title') label.textContent = this.original.title;
+      const cache=stageCache();if(cache?.node?.isConnected){cache.html=null;invalidateStageSource(target.closest('[data-object-id]'));}
       this.studio.markDirty(); return;
     }
     const background = target.matches('#designer-background,[data-background-end],[data-background-angle]');
     if (!target.dataset.elementField && !target.dataset.slideField && !background) return;
     if (!this.studio.root.querySelector('.slide-designer')) return;
-    if (!this.lastInput || Date.now() - this.lastInput > 700) this.record();
-    this.lastInput = Date.now();
+    this.recordInput(target);
     const s = this.ensure(), key = target.dataset.elementField, el = s.elements.find(e => e.id === this.selected);
     if (background) {
       if(target.id==='designer-background')s.background=target.value;
@@ -652,6 +685,7 @@ export class SlideDesigner {
     if (t.matches('[data-slide-transition]')) {
       const allowed = ['slide', 'fade', 'zoom', 'rise', 'wipe', 'iris', 'split', 'flip', 'none'];
       const value = allowed.includes(t.value) ? t.value : 'slide';
+      if(this.original.transition!==value)this.record();
       this.original.transition = value;
       this.studio.markDirty();
       return;
@@ -728,6 +762,7 @@ export class SlideDesigner {
       const layers = this.studio.root.querySelector('#designer-layers');
       if (layers) {
         const open = layers.toggleAttribute('data-mobile-open');
+        this.mobileLayersOpen=open;
         button.setAttribute('aria-expanded', String(open));
       }
       return;
@@ -739,7 +774,7 @@ export class SlideDesigner {
     }
     if (action === 'mobile-inspector-open' || action === 'mobile-object-edit') {
       const isSlide = action === 'mobile-inspector-open';
-      if (isSlide) this.selected = null;
+      if (isSlide) { this.selected = null; this.mobileLayersOpen=false; }
       this.mobilePanel = isSlide ? 'slide' : 'element';
       this.refreshSelection();
       button.setAttribute('aria-expanded', 'true');
@@ -809,13 +844,13 @@ export class SlideDesigner {
     if (action === 'online-library-model') { this.replaceId = e?.id; this.openOnlineModel(); return; }
     if (action === 'interact') { this.interacting = this.interacting === e.id ? '' : e.id; this.refreshSelection(); return; }
     if (action === 'undo' || action === 'redo') {
-      clearTimeout(this.cropWheelTimer);this.cropWheelBefore=null;
+      clearTimeout(this.cropWheelTimer);this.cropWheelBefore=null;this.lastInput=0;this.lastInputTarget=null;
       const h = this.history(), from = action === 'undo' ? h.undo : h.redo, to = action === 'undo' ? h.redo : h.undo;
       if (!from.length) return; to.push(copy(this.original)); this.studio.draft.slides[this.studio.index] = from.pop(); this.studio.markDirty(); this.studio.callbacks.render(); return;
     }
     const insertShape=action==='shape'||action==='icon';
     const original=insertShape?this.original:null;
-    const shape=insertShape?await pickShape():null;
+    const shape=insertShape?await pickShape(action==='icon'?'icons':'shapes'):null;
     if(insertShape&&(!shape||!this.studio.groups.canEdit||this.original!==original))return;
     this.mutate(s => {
       if (s.elements.length >= MAX_CANVAS_ELEMENTS && ['add-text', 'shape', 'icon', 'duplicate'].includes(action)) throw Error(`Use até ${MAX_CANVAS_ELEMENTS} elementos no slide.`);
@@ -1323,9 +1358,29 @@ export class SlideDesigner {
     clearTimeout(this.cropWheelTimer);const slideId=this.original.id;this.cropWheelTimer=setTimeout(()=>{this.cropWheelBefore=null;if(this.original?.id===slideId)this.studio.callbacks.render();},350);
   }
   key(event) {
-    const editor=event.target.closest('.studio-editor')||this.studio.root.querySelector('.studio-editor');
-    if(!editor||!this.studio.groups.canEdit||event.target.closest?.('input,textarea,select,[contenteditable],dialog,.lesson-chat')||document.querySelector('dialog[open]'))return;
-    if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'z') { event.preventDefault(); this.action(event.shiftKey ? 'redo' : 'undo', {}); return; }
+    const editor=this.studio.root.querySelector('.studio-editor');
+    if(!editor||!this.studio.root.querySelector('.slide-designer')||!this.studio.groups.canEdit||event.target.closest?.('dialog,[role=dialog],.lesson-chat')||document.querySelector('dialog[open]')||(!editor.contains(event.target)&&event.target!==document.body))return;
+    const target=event.target,editable=target.closest?.('input,textarea,select,[contenteditable]');
+    const inDesigner=editable?.closest('.slide-designer');
+    const slideField=inDesigner&&(editable.matches('[data-element-field],[data-slide-field],#designer-background,[data-background-end],[data-background-angle],.canvas-text[contenteditable]'));
+    const key=event.key.toLowerCase(),shortcut=(event.ctrlKey||event.metaKey)&&!event.altKey&&(key==='z'||key==='y');
+    if(shortcut){
+      if(editable&&!slideField)return; // Campos de chat, títulos e outros formulários mantêm o histórico nativo.
+      event.preventDefault();
+      const action=key==='y'||event.shiftKey?'redo':'undo';
+      const field=slideField?editable:null, isText=field?.matches('.canvas-text[contenteditable]'), objectId=isText?field.closest('[data-object-id]')?.dataset.objectId:null;
+      const selector=field&&!isText?(field.id?'#'+CSS.escape(field.id):field.dataset.elementField?'[data-element-field="'+CSS.escape(field.dataset.elementField)+'"]':field.dataset.slideField?'[data-slide-field="'+CSS.escape(field.dataset.slideField)+'"]':field.hasAttribute('data-background-end')?'[data-background-end]':'[data-background-angle]'):null;
+      const position=field&&!isText&&typeof field.selectionStart==='number'?field.selectionStart:null;
+      this.action(action,{}).then(()=>{
+        if(!field)return;
+        const next=isText?this.studio.root.querySelector('.canvas-object[data-object-id="'+CSS.escape(objectId)+'"] .canvas-text'):this.studio.root.querySelector(selector);
+        if(!next)return;
+        if(isText){next.contentEditable='plaintext-only';next.focus();const range=document.createRange();range.selectNodeContents(next);range.collapse(false);const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);}
+        else {next.focus();if(position!==null)try{next.setSelectionRange(position,position);}catch{}}
+      }).catch(error=>this.studio.callbacks.toast(error.message));
+      return;
+    }
+    if(editable)return;
     if (event.key==='Delete' && this.selected) { event.preventDefault(); this.action('delete', {}).catch(error=>this.studio.callbacks.toast(error.message)); }
     if (event.target.closest?.('.slide-designer')&&event.key.startsWith('Arrow') && this.selected) {
       event.preventDefault(); const amount = event.shiftKey ? 5 : 1;

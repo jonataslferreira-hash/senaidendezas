@@ -37,7 +37,7 @@ export class Room {
   selectQuestions(index){const block=this.blocks?.[index];if(!block)return;const quiz=block.type==='quiz'?block:this.blocks.slice(index+1).find(b=>b.type==='quiz');this.questions=quiz?this.lesson.questions.filter(q=>quiz.items.includes(q.id)):[];}
   enterBlock(index){const block=this.blocks?.[index];if(!block)throw Error('Etapa não encontrada.');settleTeams(this);this.data.blockIndex=index;this.selectQuestions(index);this.data.questionIndex=-1;this.data.startedAt=0;this.data.deadline=0;if(block.type==='quiz')this.data.phase='lobby';else{const slide=this.slides.findIndex(s=>block.items.includes(s.id));this.data.slide=Math.max(0,slide);this.data.model=this.slides[this.data.slide].model;this.data.animationStep=0;this.data.phase=block.type==='poll'?'poll':'lesson';if(block.type==='poll'){this.data.pollId=newToken();this.data.votes={};}else if(isGameType(block.type))startGame(this);}}
   activity(){if(!this.blocks)return null;const index=this.data.blockIndex||0,block=this.blocks[index];return {id:block.id,index,type:block.type,slideIndices:this.slides.flatMap((s,i)=>block.items.includes(s.id)?[i]:[]),hasNext:index+1<this.blocks.length||((block.type==='poll'||isGameType(block.type))&&block.items.indexOf(this.slides[this.data.slide]?.id)<block.items.length-1),nextType:this.blocks[index+1]?.type||''};}
-  join({ name, avatar, token } = {}) {
+  join({ name, avatar, accountPhoto, token } = {}) {
     if(token&&(this.data.removedTokens||[]).includes(token))throw Error('Você foi removido desta sala pelo professor.');
     let p = token && this.data.players.find(p => p.token === token);
     if (!p) {
@@ -50,6 +50,7 @@ export class Room {
       p = { id: newToken(), token: String(token || '') || newToken(), name, avatar: avatars.includes(avatar)||isPhotoAvatar(avatar) ? avatar : avatars[0], score: 0, correct: 0, streak:0, answers: {}, online: true };
       this.data.players.push(p);
     }
+    if (isPhotoAvatar(accountPhoto)) p.accountPhoto = accountPhoto;
     p.online = true;assignTeam(this,p);syncGameJoin(this,p);
     return { id: p.id, token: p.token };
   }
@@ -152,10 +153,17 @@ export class Room {
       const a = p.answers[this.data.questionIndex];
       if (a) { p.score += a.points; if (a.correct) p.correct++; }p.streak=a?.correct?(p.streak||0)+1:0;
     }
+    const question = this.questions[this.data.questionIndex];
+    if (question) {
+      const answers = this.data.players.map(p => p.answers[this.data.questionIndex]).filter(Boolean);
+      (this.data.quizReport ||= []).push({ text:question.text, options:[...question.options], correct:question.correct,
+        answered:answers.length, correctCount:answers.filter(a=>a.correct).length,
+        counts:question.options.map((_,i)=>answers.filter(a=>a.choice===i).length), participants:this.data.players.length });
+    }
     this.data.phase = 'reveal';
   }
   // O pódio é revelado pelo relógio do professor: o aluno só vê o que já apareceu no telão.
-  podiumTick(){const d=this.data;if(d.phase!=='finished'||!d.resultStartedAt||(d.podiumStep||0)>=4)return;const elapsed=(this.now()-d.resultStartedAt)/1000;d.podiumStep=d.podiumRevealed?4:[2,4.5,7,9].filter(t=>elapsed>=t).length;}
+  podiumTick(){const d=this.data;if(d.phase!=='finished'||!d.resultStartedAt||(d.podiumStep||0)>=4)return;const elapsed=(this.now()-d.resultStartedAt)/1000;d.podiumStep=d.podiumRevealed?4:[1,2.5,4,5].filter(t=>elapsed>=t).length;}
   tick() { tickGame(this); this.podiumTick(); if (this.data.phase === 'countdown' && this.now() >= this.data.deadline) this.startQuestion(0); else if (this.data.phase === 'question' && this.now() >= this.data.deadline) this.reveal(); }
   publicLesson(presenter = false) {
     return { id: this.lesson.id, title: this.lesson.title, description: this.lesson.description,...(this.lesson.customFonts?{customFonts:this.lesson.customFonts}:{}),...(this.lesson.activityBlocks?{activityBlocks:this.lesson.activityBlocks}:{}),activityOrder:this.lesson.activityOrder,gameSettings:this.lesson.gameSettings, quizCount: this.questions.length,
@@ -167,18 +175,18 @@ export class Room {
     const revealed = ['reveal','leaderboard', 'finished'].includes(d.phase);
     // Aluno só recebe os botões (sem o texto da pergunta e das alternativas). Na prévia o texto aparece.
     const bare = Boolean(id) && !this.fullText;
-    const hasScoredStages = this.lesson.questions.length > 0 || this.slides.some(s => s.game && !['teams', 'raffle'].includes(s.game.type));
+    const hasScoredStages = this.lesson.questions.length > 0 || this.slides.some(s => s.game && !['teams', 'raffle', 'flashcards'].includes(s.game.type));
     const slideTransition = this.slides[d.slide]?.transition || 'slide';
-    const quizRanking = d.players.map(({ id, name, avatar, score, answers, online, streak, team }) => ({
-      id, name, avatar,
+    const quizRanking = d.players.map(({ id:playerId, name, avatar, accountPhoto, score, answers, online, streak, team, googleUserId }) => ({
+      id:playerId, name, avatar, ...(!id&&googleUserId?{googleUserId}:{}), ...(accountPhoto ? { accountPhoto } : {}),
       ...(Number.isInteger(team) ? { team } : {}),
       ...(d.teams?.[team] ? { color: d.teams[team].color } : {}),
       score,
       correct: Object.values(answers || {}).filter(item => item?.correct).length,
       online,
       streak: streak || 0,
-      previousScore: d.previousScores?.[id] || 0,
-      previousRank: (d.previousQuizRanking || []).indexOf(id) + 1
+      previousScore: d.previousScores?.[playerId] || 0,
+      previousRank: (d.previousQuizRanking || []).indexOf(playerId) + 1
     })).sort((a, b) => b.score - a.score || b.correct - a.correct || a.name.localeCompare(b.name, 'pt-BR'));
     return {
       code: d.code, phase: d.phase,activity:this.activity(),resultScope:d.resultScope||'',resultStartedAt:d.resultStartedAt||0,podiumRevealed:Boolean(d.podiumRevealed),podiumStep:d.phase==='finished'?(d.resultStartedAt?d.podiumStep||0:4):0,victory:d.victory||0, animationStep:d.animationStep||0, slide: d.slide, slideTransition, hasScoredStages, model: d.model, exploded: d.exploded,
@@ -187,8 +195,9 @@ export class Room {
       game: gameSnapshot(this, id, bare), teams: teamScores(this),
       poll: ['poll', 'poll-results'].includes(d.phase) ? { ...this.slides[d.slide].poll, id: d.pollId, total: Object.keys(d.votes).length, choice: p && Object.hasOwn(d.votes, id) ? d.votes[id] : null, counts: this.slides[d.slide].poll.options.map((_, i) => Object.values(d.votes).filter(v => v === i).length) } : null,
       ...(includeLesson ? { lesson: this.publicLesson(!id) } : {}),
-      ranking: d.players.map(({ id, name, avatar, score, bonus, correct, online,streak,team }) => ({ id, name, avatar,...(Number.isInteger(team)?{team}:{}),...(d.teams?.[team]?{color:d.teams[team].color}:{}), score:score+(bonus||0), correct, online,streak:streak||0,previousScore:(d.previousScores?.[id]||0)+(d.previousBonus?.[id]||0),previousRank:(d.previousRanking||[]).indexOf(id)+1 })).sort((a, b) => b.score - a.score || b.correct - a.correct || a.name.localeCompare(b.name, 'pt-BR')),
+      ranking: d.players.map(({ id, name, avatar, accountPhoto, score, bonus, correct, online,streak,team }) => ({ id, name, avatar,...(accountPhoto?{accountPhoto}:{}),...(Number.isInteger(team)?{team}:{}),...(d.teams?.[team]?{color:d.teams[team].color}:{}), score:score+(bonus||0), correct, online,streak:streak||0,previousScore:(d.previousScores?.[id]||0)+(d.previousBonus?.[id]||0),previousRank:(d.previousRanking||[]).indexOf(id)+1 })).sort((a, b) => b.score - a.score || b.correct - a.correct || a.name.localeCompare(b.name, 'pt-BR')),
       quizRanking,
+      ...(!id && d.phase === 'finished' ? { quizReport: d.quizReport || [] } : {}),
       answeredCount: d.players.filter(p => p.answers[d.questionIndex]).length,
       question: q && d.phase !== 'lesson' ? { text: bare ? '' : q.text, options: q.options.map(o => bare ? '' : o), bare, difficulty: q.difficulty, base: q.base, startedAt: d.startedAt, deadline: d.deadline, ...(revealed ? { correct: q.correct, explanation: bare ? '' : q.explanation } : {}) } : null,
       me: p ? { id: p.id,name:p.name,avatar:p.avatar,streak:p.streak||0,bonus:p.bonus||0,quizScore:p.score,team:Number.isInteger(p.team)?p.team:null, score: p.score+(p.bonus||0), answer: a ? { choice: a.choice, ...(revealed ? { points: a.points, correct: a.correct } : {}) } : null } : null

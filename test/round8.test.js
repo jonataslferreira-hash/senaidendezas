@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { teacherControls, InteractionBroadcaster } from '../src/live-interaction.js';
 import { validateLesson, demoLesson } from '../src/lessons.js';
-import { validPublicCode } from '../src/public-presentations.js';
+import { validPublicCode, PresentationSharing } from '../src/public-presentations.js';
 import { shortCode, readPublicPresentation, writePublicPresentation } from '../cloudflare/presentation-worker.js';
 import { duckItems, pixabayItems, mergeEngines } from '../cloudflare/storage-ai-images-worker.js';
 import { expandImageQuery } from '../src/storage-ai-image-search.js';
@@ -213,6 +213,9 @@ test('etapas interativas: equipes, relâmpago, sobrevivência, desafio, sorteio 
   assert.throws(() => room.answer(bia.id, { choice: { choice: 0, round: 0 } }), /terminou|caiu/);
   assert.equal(room.snapshot().ranking.find(p => p.name === 'Ana').score, 500, 'pontos das dinâmicas contam no ranking individual');
   room.control('next-stage'); now += 5000;
+  // Desafio: só o líder do time mexe no experimento.
+  room.data.teams[room.data.players.find(p => p.id === ana.id).team].leader = ana.id;
+  assert.throws(() => room.answer(bia.id, { choice: { values: ['80', 'a'] } }), /Só o líder/);
   room.answer(ana.id, { choice: { values: ['80', 'a'] } });
   assert.equal(room.snapshot(ana.id).game.me.ok, false);
   now += 2000; room.answer(ana.id, { choice: { values: ['53', 'a'] } });
@@ -227,7 +230,7 @@ test('etapas interativas: equipes, relâmpago, sobrevivência, desafio, sorteio 
   const variants = validateGame({ type: 'tug', text: 'x', options: ['A', 'B'], rounds: [[1, 2, 3, 4].map(n => ({ text: 'v' + n, options: ['x', 'y'], correct: 0 }))] });
   assert.equal(variants.rounds[0].length, 3, 'no máximo 3 perguntas por rodada');
   assert.throws(() => validateGame({ type: 'tug', text: 'x', options: ['A', 'B'], rounds: [] }), /rodada/);
-  // Rodada por rodada: em cada rodada cada participante recebe 1 pergunta sorteada; o lado A acerta tudo, o lado B erra tudo.
+  // Rodada por rodada: todo mundo responde as mesmas perguntas da rodada; o lado A acerta tudo, o lado B erra tudo.
   assert.equal(room.snapshot().game.rounds, 3);
   assert.equal(room.snapshot().game.state, 'ready');
   const everyone = room.data.players;
@@ -237,16 +240,16 @@ test('etapas interativas: equipes, relâmpago, sobrevivência, desafio, sorteio 
   assert.equal(room.snapshot().game.question, null, 'telão exibe a batalha da corda em tela cheia');
   assert.equal(room.snapshot().game.revealScores, false, 'placar fica escondido durante as rodadas');
   const firstStudentQ = room.snapshot(everyone[0].id).game.question;
-  assert.ok(firstStudentQ && firstStudentQ.text.length > 0, 'no cabo de guerra o aluno recebe o enunciado completo de sua pergunta sorteada');
+  assert.ok(firstStudentQ && firstStudentQ.text.length > 0, 'no cabo de guerra o aluno recebe o enunciado completo das perguntas da rodada');
   for (let round = 0; round < 3; round++) {
     assert.equal(room.snapshot().game.state, 'open');
     assert.equal(room.snapshot().game.round, round);
     for (const player of everyone) {
       const snap = room.snapshot(player.id).game;
       const side = snap.side;
-      const raw = tugCfg.rounds[round][room.data.game.picks[player.id]];
-      assert.equal(snap.question.text, raw.text);
-      room.answer(player.id, { choice: { choice: side === 0 ? raw.correct : (raw.correct + 1) % raw.options.length, round } });
+      const q = snap.question, raw = tugCfg.rounds[round][q.index];
+      assert.equal(q.text, raw.text, 'todos recebem a variante sorteada');
+      room.answer(player.id, { choice: { choice: side === 0 ? raw.correct : (raw.correct + 1) % raw.options.length, round, v: q.index } });
     }
     if (round < 2) {
       assert.equal(room.snapshot().game.state, 'between', 'entre rodadas entra em pausa de transição');
@@ -286,7 +289,7 @@ test('rodada 14: escolha de time, pódio guiado pela sala, corrida, textos escon
   const { defaultGame, gameTypes } = await import('../src/stage-games.js');
   const { writeLesson, readLesson } = await import('../src/collaboration-core.js');
   const Y = await import('yjs');
-  assert.equal(gameTypes.length, 7, 'com slides, enquete e quiz são 10 tipos de etapa');
+  assert.equal(gameTypes.length, 8, 'flashcards também é uma etapa disponível');
   let now = 1000;
   const base = newLesson(), question = { ...newQuestion(), text: 'Quanto é 2+2?', options: ['3', '4'], correct: 1, explanation: 'Conta simples.' };
   const stage = (type, extra = {}) => ({ id: 's-' + type, title: type, kind: 'text', game: { ...defaultGame(type), ...extra } });
@@ -347,7 +350,7 @@ test('rodada 14: escolha de time, pódio guiado pela sala, corrida, textos escon
   // Pódio: os passos vêm do relógio da sala.
   assert.equal(room.data.phase, 'finished'); assert.equal(room.snapshot(ana.id).podiumStep, 0);
   now += 2100; room.tick(); assert.equal(room.snapshot(ana.id).podiumStep, 1);
-  now += 5000; room.tick(); assert.equal(room.snapshot(ana.id).podiumStep, 3);
+  now += 5000; room.tick(); assert.equal(room.snapshot(ana.id).podiumStep, 4);
   room.control('podium-all'); assert.equal(room.snapshot(ana.id).podiumStep, 4);
   assert.ok([0, 1, 2, 3, 4].includes(room.snapshot().victory));
 
@@ -413,4 +416,12 @@ test('rodada 15: corrida do saber, painel de jogos da IA e boneco do placar', as
 
   const { looksLikeImageLink } = await import('../src/cover-picker.js');
   assert.equal(looksLikeImageLink(' https://site.com/foto.jpg '), true); assert.equal(looksLikeImageLink('javascript:alert(1)'), false); assert.equal(looksLikeImageLink('texto solto'), false);
+});
+
+test('link compartilhado usa endereço compacto apenas para o site oficial',()=>{
+ const sharing=Object.create(PresentationSharing.prototype);sharing.code='K7M2QD';
+ sharing.siteUrl=()=>new URL('https://jonataslferreira-hash.github.io/senaidendezas/');
+ assert.equal(sharing.shortLink(),'https://is.gd/h4bAV2#p=K7M2QD');
+ sharing.siteUrl=()=>new URL('https://example.org/aula/');
+ assert.equal(sharing.shortLink(),'https://example.org/aula/?p=K7M2QD');
 });

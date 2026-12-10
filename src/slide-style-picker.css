@@ -15,3 +15,7 @@
 .slide-style-options i { flex: 0 0 21px; height: 14px; border-radius: 4px; background: linear-gradient(130deg, var(--swatch) 65%, var(--swatch-accent) 65%); border: 1px solid #888; }
 .designer-stage .slide-style-preview { position: absolute; inset: 0; z-index: 5; pointer-events: none; }
 .slide-style-preview > small { position: absolute; right: 4px; top: 4px; background: #241934; color: white; padding: 3px 6px; border-radius: 4px; }
+.slide-style-inline .slide-style-apply{display:flex;align-items:center;gap:8px;margin:4px 0 10px}
+.slide-style-inline .slide-style-apply input{width:auto;margin:0}
+.slide-style-inline .slide-style-options{max-height:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+.slide-style-inline .slide-style-options button{min-width:0;padding:9px 7px;overflow-wrap:anywhere}

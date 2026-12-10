@@ -1,6 +1,8 @@
+let liveSlide = null;
+let studioReady = false;
 import {studioIcon} from './studio-icons.js';
 import { reconcileStageSafely, tagStageSources, setStageCache } from './stage-keep.js';
-import { SiteTour, shouldOfferTour, markTourSeen } from './tour.js';
+import { SiteTour, shouldOfferTour, markTourSeen, noteFirstVisit } from './tour.js';
 import './tour.css';
 import { BUILTIN_MODELS, HARDWARE_MODEL_IDS, modelMeta } from './model-catalog.js';
 import {routeParams} from './editor-route.js';
@@ -8,16 +10,18 @@ import {takePhoto} from './camera-photo.js';
 import {GameLayout} from './game-layout.js';
 import {GameAudio} from './game-audio.js';
 import {quizMarkup,leaderboardMarkup,animateRanking} from './game-ui.js';
-import { downloadResultsPng } from './results-png.js';
+import {googleClassroom} from './google-classroom.js';
+import {RoomClassroomIdentity} from './room-classroom-identity.js';
+import './room-classroom-identity.css';
+import './google-classroom.css';
 import { gameMarkup, keepGame, animateRaffle, gameIcon } from './stage-games-view.js';
 import { gameNames } from './stage-games.js';
 import { blockNames } from './activity-blocks.js';
 import { optimizeImage } from './image-optimize.js';
-import { applyAudioPlayback } from './audio-data.js';
+import { applyAudioPlayback, audioGraph } from './audio-data.js';
 import {Simulations} from './simulations.js';
 import {loadSlideFonts} from './fonts.js';
 import {editParticipant,participantPhoto,manageParticipants} from './participant-profile.js';
-import {scanRoomCode} from './qr-reader.js';
 import './school-upgrade.css';
 import {presentationSlide,mobileMarkup} from './slide-display.js';
 import {fillAssetImages} from './assets.js';
@@ -25,7 +29,7 @@ import {FocusView,focusButton} from './focus-view.js';
 import './classroom-display.css';
 import { avatarContent,isPhotoAvatar } from './player-avatar.js';
 import { PptxAnimations } from './pptx-animations.js';
-import { loadPublicPresentation, validPublicCode, resolvePublicCode } from './public-presentations.js';
+import { loadPublicPresentationInfo, validPublicCode, resolvePublicCode } from './public-presentations.js';
 // Link de apresentação: ?presentation=<token> (antigo) ou ?p=<código curto>.
 function publicLinkParam() { const query = new URLSearchParams(location.search); return query.get('presentation') || (validPublicCode(query.get('p')) ? query.get('p') : ''); }
 import brandUrl from './assets/brand.svg';
@@ -50,7 +54,8 @@ import { HardwareViewer } from './models.js';
 import { teacherControls, captureInteraction, applyInteraction, InteractionBroadcaster, describeSims, applySimCommand, describeModels, applyModelCommand } from './live-interaction.js';
 import { cleanSimEvents, cleanSimValues } from './custom-sim-bridge.js';
 import { VideoSync } from './video-sync.js';
-import QRCode from 'qrcode';
+import {createRoomQrCache} from './room-qr.js';
+import {shortRoomLink,roomFragmentUrl,presentationFragmentUrl} from './room-short-link.js';
 import './style.css';
 import './experience.css';
 import './appearance.css';
@@ -58,6 +63,7 @@ import './quiz-layout.css';
 import './font-picker.css';
 import './studio-polish.css';
 import './studio-workflows.css';
+import './flashcard-stage.css';
 import './storage-ai-remake.css';
 
 const icons = {
@@ -129,7 +135,7 @@ function publishRemote() {
   const lesson = state.phase === 'lesson', slide = lesson ? slides[state.slide] : null;
   const frames = lesson ? customSimFrames() : [];
   const customs = frames.slice(0, 3).map((frame, index) => ({ name: String(frame.closest('.custom-sim')?.querySelector('strong')?.textContent || 'Experimento importado').replace(/\s+/g, ' ').trim().slice(0, 60), fields: customSimControls[index]?.fields || [], buttons: customSimControls[index]?.buttons || [] }));
-  studio.remote.setPresentation({ code: state.code, title: activeLesson.title, slide: state.slide, total: slides.length, phase: state.phase, stage: state.activity?.type || '', hasNext: Boolean(state.activity?.hasNext), game: remoteGame(), note: lesson ? slide?.note?.slice(0, 2000) : '',
+  studio.remote.setPresentation({ code: state.code, title: activeLesson.title, documentId: studio.groups.live?.row?.id || null, slide: state.slide, total: slides.length, phase: state.phase, stage: state.activity?.type || '', hasNext: Boolean(state.activity?.hasNext), game: remoteGame(), note: lesson ? slide?.note?.slice(0, 2000) : '',
     sims: lesson ? describeSims(app) : [], customs, models: lesson ? describeModels(app, { canvasModels, slide: slide ? presentationSlide(slide) : null }) : [] });
 }
 function remoteGame() { const g = state?.game; return g ? { type: g.type, state: g.state, drawn: g.current?.name || '', ...(Number.isInteger(g.round) ? { round: g.round, rounds: g.rounds } : {}) } : null; }
@@ -201,7 +207,9 @@ const pptxAnimations=new PptxAnimations();const simulations=new Simulations(),ga
 let classroom, state, host = false, demo = false, busy = false, selectedAvatar = avatars[0];
 let avatarChanged=false,joinNameTouched=false,joinNameDraft='',guestPhotoPending=false;
 let shareOpen = false, solutionOpen = false, lastSlide = -1, localModel = 'ssd', localExploded = true;
-let status = 'offline', statusMessage = '', timerOffset = 0, music = false, audio, musicTimer, audioStep = 0;
+let joinDiagnostic='', status = 'offline', statusMessage = '', timerOffset = 0, music = false, audio, musicTimer, audioStep = 0;
+const fragmentPresentationUrl=presentationFragmentUrl(location.href);
+if(fragmentPresentationUrl)history.replaceState(history.state,'',fragmentPresentationUrl);
 let editorLaunch=false, readOnlyPresentation=false, publicPresentationToken='', sharedLoading=Boolean(publicLinkParam()), sharedError='';
 let clockTimer;
 const trackPlayer = new Audio(); let playingTrack = null;
@@ -225,14 +233,27 @@ async function enterImmersiveRoom() {
     try { await screen.orientation?.lock?.('landscape'); } catch { /* iPhone e afins: segue na orientação da tela */ }
   } catch { /* sem gesto do usuário ainda: o primeiro toque tenta de novo */ }
 }
-const qrCache = new Map();
+const roomQr = createRoomQrCache();
+const fragmentRoomUrl=roomFragmentUrl(location.href);
+if(fragmentRoomUrl)history.replaceState(history.state,'',fragmentRoomUrl);
 const params = routeParams();
 let codeDraft = (params.get('s') || '').replace(/\D/g, '').slice(0, 6);
+let lastStudioView = null;
+let introStageKey = '';
 const studio = new Studio(app, { render, toast, joinForm, preview, remoteAction:(name,value)=>{if(name==='sim')remoteInteract(value);else action(name);}, present: (lesson,startIndex,fromEditor) => connectSession({host:true,lesson,startIndex,fromEditor}) });
+studioReady = true;
+queueMicrotask(render);
+const roomClassroomIdentity=new RoomClassroomIdentity({getAccount:()=>studio.account,getClassroom:()=>classroom,openAccount:()=>{if(!app.querySelector('[data-account-dialog]'))app.insertAdjacentHTML('beforeend','<div data-account-dialog></div>');studio.account.returnRoomCode=state?.code||'';studio.account.returnToActiveRoom=true;studio.account.show(studio.account.user?'account':'login');}});
 const tour = new SiteTour(studio);
-document.addEventListener('start-tour', () => tour.start());
+document.addEventListener('start-tour', () => {if(!state&&studio.view==='library')tour.start();else toast('Abra a biblioteca para iniciar o tour.');});
+// Só a PRIMEIRA visita deste navegador recebe o tour sozinho. Antes o critério
+// era apenas "o tour já foi concluído?": quem entrava, saía sem terminar e
+// voltava depois via a Kuro aparecer do nada de novo. Agora o marcador de
+// visita é gravado na abertura do site (e quem já visitou não é incomodado —
+// o tour continua disponível em "Rever tour", no painel da conta).
+const firstVisit = noteFirstVisit();
 queueMicrotask(() => {
-  if (!shouldOfferTour() || state || studio.view !== 'library') return;
+  if (!firstVisit || !shouldOfferTour() || state || studio.view !== 'library' || params.has('p') || params.has('presentation') || params.has('s') || params.has('invite') || params.has('collab')) return;
   // O tour é só para quem chegou agora de verdade: quem já tem conta (ativa
   // ou lembrada neste navegador) não recebe a oferta — e nunca recebe.
   const account = studio.account;
@@ -251,8 +272,21 @@ function soundButton() {
   const enabled=music&&!audioBlocked;
   return `<button class="icon-btn" data-action="sound" aria-label="${enabled?'Desativar':'Ativar'} áudio" title="Áudio da apresentação">${icon(enabled?'volume':'mute')}</button>`;
 }
+function roomIdentityButton(){return `<button type="button" class="room-classroom-button" data-room-identity-button data-action="room-classroom-identity" aria-label="Identificar para o Classroom">Classroom</button>`;}
 function header() {
-  return `<header class="header">${brand()}<div class="header-right">${state?`${!host&&state.phase==='lesson'?'':participantCount()}${host&&!readOnlyPresentation&&!demo&&state.phase==='lesson'?'<button class="btn secondary small" data-action="edit-current-slide">Editar slide</button>':''}${!host&&state.me&&state.phase!=='lesson'?'<button class="my-room-avatar" data-action="edit-player" aria-label="Editar meu perfil na sala">'+avatarContent(state.me.avatar||selectedAvatar)+'</button>':''}${!host?`<span data-room-controller data-room-code="${esc(state.code)}">${studio.remote.roomButton(state.code)}</span>`:''}${state&&!readOnlyPresentation?`<button type="button" class="connection ${status==='online'||demo?'connected':''}" data-action="participants" title="Participantes da sala" aria-label="Ver participantes da sala"><span></span>${demo?'Prévia':status==='online'?'Ao vivo':'Reconectando'}</button>`:`<span class="connection ${status==='online'||demo?'connected':''}"><span></span>${readOnlyPresentation&&demo?'Apresentação':demo?'Prévia':status==='online'?'Ao vivo':'Reconectando'}</span>`}${host||state.me?soundButton():''}`:''}</div></header>`;
+  // Uma única barra para TODAS as etapas (aula, enquete, quiz, jogos, pódio):
+  // os mesmos botões no mesmo lugar. "Conectados" abre a lista de pessoas e
+  // "Ao vivo" abre o convite com QR — os dois funcionam em qualquer tela.
+  // `header()` roda em TODAS as telas, inclusive antes do snapshot chegar
+  // (editor, prévia, reconexão). Sem a guarda, a tela inteira caía com
+  // "Cannot read properties of undefined (reading 'ranking')".
+  const connected = state?.ranking?.filter(person => person.online).length || 0;
+  const live = status === 'online' || demo;
+  const chip = readOnlyPresentation ? '' : `<button type="button" class="stage-people" data-action="participants" aria-label="${connected} conectado${connected === 1 ? '' : 's'} · ver participantes" title="Ver participantes">${icon('users')}<b>${connected}</b></button>`;
+  const pill = state && !readOnlyPresentation
+    ? `<button type="button" class="connection ${live ? 'connected' : ''}" data-action="room-invite" title="${host ? 'Abrir o convite e o QR da sala' : 'Ver participantes'}" aria-label="${host ? 'Abrir o convite e o QR da sala' : 'Ver participantes'}"><span></span>${demo ? 'Prévia' : live ? 'Ao vivo' : 'Reconectando'}</button>`
+    : `<span class="connection ${live ? 'connected' : ''}"><span></span>${readOnlyPresentation && demo ? 'Apresentação' : demo ? 'Prévia' : live ? 'Ao vivo' : 'Reconectando'}</span>`;
+  return `<header class="header">${brand()}<div class="header-right">${state ? `${chip}${host && !readOnlyPresentation && !demo && state.phase === 'lesson' ? '<button class="btn secondary small" data-action="edit-current-slide">Editar slide</button>' : ''}${!host && state.me && state.phase !== 'lesson' ? `<button class="my-room-avatar" data-action="edit-player" aria-label="Editar meu perfil na sala">${avatarContent(state.me.avatar || selectedAvatar)}</button>` : ''}${!host ? `<span data-room-controller data-room-code="${esc(state.code)}">${studio.remote.roomButton(state.code)}</span>` : ''}${pill}${host || state.me ? soundButton() : ''}` : ''}</div></header>`;
 }
 function modelPanel(landing = false) {
   const custom = state && slides[state.slide]?.customModel;
@@ -281,27 +315,37 @@ function nextBuildStep(){return animationGroups().find(group=>group>(state.anima
 function pendingPptxBuild(){return state&&nextBuildStep()!==undefined;}
 function joinForm() {
   const user=studio.account.user,photo=studio.account.vault.list().find(s=>s.user.id===user?.id)?.avatar_thumbnail;
-  if(user||!avatarChanged)selectedAvatar=isPhotoAvatar(photo)?photo:avatars[0];
+  // Sem conta (anônimo): o nome e a foto escolhidos aqui são soberanos. Antes,
+  // um valor antigo da conta voltava por cima da escolha feita sem login.
+  if(user) { if(!avatarChanged) selectedAvatar=isPhotoAvatar(photo)?photo:avatars[0]; }
+  else if(!avatarChanged && !isPhotoAvatar(selectedAvatar)) selectedAvatar=avatars[0];
   const name=joinNameTouched?joinNameDraft:user?.user_metadata?.display_name||'';
-  return `<form id="join-form" class="join-card compact-join">
+  const chosen=isPhotoAvatar(selectedAvatar);
+  return `<form id="join-form" class="join-card join-card-v2 compact-join">
     <div class="join-card-head"><span class="join-card-mark">${studioIcon('join')}</span><div><h2>Entrar na sala<span>.</span></h2><p>Digite o código de 6 números que o professor mostrou.</p></div></div>
-    <label for="room-code">Código da sala</label><input id="room-code" name="code" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" placeholder="000 000" value="${esc(codeDraft)}" required>
-    <label for="player-name">Como podemos chamar você?</label><input id="player-name" name="name" autocomplete="nickname" maxlength="24" placeholder="Seu nome ou apelido" value="${esc(name.slice(0,24))}" required>
-    ${user?'':`<label id="avatar-label">Avatar no ranking</label><div class="avatar-picker" role="group" aria-labelledby="avatar-label">${isPhotoAvatar(selectedAvatar)?`<button type="button" class="avatar active" data-avatar="${selectedAvatar}" aria-label="Minha foto enviada" aria-pressed="true">${avatarContent(selectedAvatar)}</button>`:''}${avatars.map(a=>`<button type="button" class="avatar ${a===selectedAvatar?'active':''}" data-avatar="${a}" aria-label="Avatar ${a}" aria-pressed="${a===selectedAvatar}">${avatarContent(a)}</button>`).join('')}</div>`}
+    <div class="join-code-field"><label for="room-code">Código da sala</label><input id="room-code" name="code" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" placeholder="000 000" value="${esc(codeDraft)}" required></div>
+    <div class="join-identity">
+      <div class="join-identity-photo ${chosen?'has-photo':''}" data-join-photo>${chosen?`<img src="${esc(selectedAvatar)}" alt="Sua foto">`:`<span class="join-photo-hint">${studioIcon('image')}</span>`}</div>
+      <div class="join-identity-fields">
+        <label for="player-name">Como podemos chamar você?</label><input id="player-name" name="name" autocomplete="nickname" maxlength="24" placeholder="Seu nome ou apelido" value="${esc(name.slice(0,24))}" required>
+      </div>
+    </div>
+    ${user?'':`<label id="avatar-label">Escolha seu avatar</label><div class="avatar-picker join-avatar-picker" role="group" aria-labelledby="avatar-label">${chosen?`<button type="button" class="avatar active" data-avatar="${esc(selectedAvatar)}" aria-label="Minha foto enviada" aria-pressed="true">${avatarContent(selectedAvatar)}</button>`:''}${avatars.map(a=>`<button type="button" class="avatar ${a===selectedAvatar?'active':''}" data-avatar="${a}" aria-label="Avatar ${a}" aria-pressed="${a===selectedAvatar}">${avatarContent(a)}</button>`).join('')}</div>`}
     <div class="join-utilities ${user?'signed-in':''}">
       ${user?'':`<button class="btn secondary" type="button" data-action="choose-guest-photo">${studioIcon('image')}<span>Escolher minha foto</span></button>
       <input type="file" data-guest-photo accept="image/png,image/jpeg,image/webp,image/gif" hidden>
       <button class="btn secondary" type="button" data-action="take-guest-photo">${studioIcon('camera')}<span>Tirar minha foto</span></button>`}
       <button class="btn secondary" type="button" data-action="scan-qr">${studioIcon('qr')}<span>Ler QR Code</span></button>
     </div>
-    <button class="btn primary full" type="submit" ${busy||guestPhotoPending?'disabled':''}>${busy?'Conectando…':'Entrar na sala'} ${icon('arrow')}</button>
+    <button class="btn primary full join-submit" type="submit" ${busy||guestPhotoPending?'disabled':''}>${busy?'Conectando…':'Entrar na sala'} ${icon('arrow')}</button>
+    ${joinDiagnostic?`<p role="alert" class="studio-warning">${esc(joinDiagnostic)}</p>`:''}<p class="join-note">Ao entrar você aparece no ranking com o seu nome e avatar.</p>
   </form>`;
 }
 function participantCount() {
-  if(demo)return '';
-  const count=state.ranking.filter(person=>person.online).length;
-  const label=`${icon('users')} ${count} conectado${count===1?'':'s'}`;
-  return count?`<button class="live-participants" data-action="participants" aria-label="${count} conectado${count===1?'':'s'} · Ver participantes">${label}</button>`:`<span class="live-participants">${label}</span>`;
+  if (demo) return '';
+  const count = state?.ranking?.filter(person => person.online).length || 0;
+  const label = `${icon('users')} ${count} conectado${count === 1 ? '' : 's'}`;
+  return count ? `<button class="live-participants" data-action="participants" aria-label="${count} conectado${count === 1 ? '' : 's'} · Ver participantes">${label}</button>` : `<span class="live-participants">${label}</span>`;
 }
 function slideMedia(slide) {
   if (slide.kind === 'model') return modelPanel();
@@ -313,22 +357,23 @@ function fullscreenButton() {
   const label=active?'Sair da tela cheia':host?'Apresentar em tela cheia':'Ampliar slide';
   return `<button class="btn secondary small presentation-icon" data-action="fullscreen" aria-label="${label}" title="${label}">${icon(active?'collapse':'expand')}</button>`;
 }
+let publicCopyAllowed=false, publicOriginal=null;
 function presentationTop(){
   return `<div class="document-top"><div class="document-top-actions room-actions">${host?`
     <div class="presentation-start"><select id="document-page" aria-label="Ir para página">${slides.map((slide,i)=>`<option value="${i}" ${state.slide===i?'selected':''}>${i+1} · ${esc(slide.title)}</option>`).join('')}</select>
       ${!demo?`<button class="btn secondary small presentation-icon qr-toggle" data-action="toggle-qr" aria-label="QR Code" aria-pressed="${presenterSettings.qrVisible}">${studioIcon('qr')}</button>`:''}</div>
     ${!demo?`<button class="btn secondary small room-code" data-action="share">SALA <strong>${esc(state.code)}</strong></button>`:'<span></span>'}
-    <div class="presentation-end">${presentationTools({host,demo,state,settings:presenterSettings,imageText,compact:true})}${readOnlyPresentation&&demo?'<button class="btn secondary small" data-action="connect-public-room">Conectar turma</button>':''}${document.fullscreenElement?soundButton():''}${fullscreenButton()}</div>
+    <div class="presentation-end">${presentationTools({host,demo,state,settings:presenterSettings,imageText,compact:true})}${readOnlyPresentation&&demo?'<button class="btn secondary small" data-action="connect-public-room">Conectar turma</button>':''}${readOnlyPresentation&&publicCopyAllowed?'<button class="btn secondary small" data-action="save-public-copy">Salvar cópia</button>':''}${document.fullscreenElement?soundButton():''}${fullscreenButton()}</div>
     `:`<span class="following-label"><span class="status-dot"></span> Acompanhando o professor</span><div class="viewer-tools">${participantCount()}${state.me?'<button class="my-room-avatar" data-action="edit-player" aria-label="Editar meu perfil na sala" title="Editar meu perfil">'+avatarContent(state.me.avatar||selectedAvatar)+'</button>':''}${fullscreenButton()}</div>`}<button class="btn secondary small exit-presentation" data-action="leave">↩ Sair</button></div></div>`;
 }
 function documentLesson(slide) {
   const canvas = slide.kind === 'canvas',mobile=!host&&phoneLayout.matches;
   const audioTrigger = host ? slide.audio?.trigger : '';
   return `${header()}<main class="document-classroom ${mobile?'mobile-companion':''}">${presentationTop()}
-    ${status !== 'online' && !demo ? '<div class="connection-banner" role="status">Reconectando à sala. <button class="text-btn" data-action="reconnect">Reconectar</button></div>' : ''}
+    ${status !== 'online' && !demo ? `<div class="connection-banner" role="status">${esc(statusMessage||'Reconectando à sala.')} <button class="text-btn" data-action="reconnect">Reconectar</button></div>` : ''}
     ${mobile?mobileMarkup(slides[state.slide]):`<figure class="document-stage ${canvas ? 'canvas-stage' : ''}" ${!canvas&&audioTrigger==='background'?'data-play-slide-audio="background" tabindex="0" aria-label="Tocar áudio do slide"':''}>${canvas ? canvasMarkup(slide,{audioTrigger,audioHotspots:host}) : `<img ${slide.image?'src="'+esc(slide.image)+'"':slide.assetId?'data-asset-id="'+esc(slide.assetId)+'"':''} alt="${esc(slide.imageAlt || slide.title)}"><figcaption class="sr-only">${esc(slide.title)}</figcaption>`}${host?'':focusButton(slides[state.slide])}</figure>`}
     ${slide.prompt ? `<section class="document-discussion"><strong>${esc(slide.prompt)}</strong><button class="text-btn" data-action="solution">${solutionOpen ? 'Ocultar' : 'Conferir'} explicação</button>${solutionOpen ? `<p>${esc(slide.answer)}</p>` : ''}</section>` : ''}
-    <footer class="document-footer"><div class="document-nav"><span class="slide-counter"><strong>${state.slide + 1}</strong> / ${slides.length}</span>${host ? `${state.totalQuestions?'<button class="text-btn" data-action="quiz">Ir para o quiz</button>':''}<button class="icon-btn bordered" data-action="previous" aria-label="Slide anterior" ${state.slide === 0 && !(state.animationStep>0) ? 'disabled' : ''}>${icon('left')}</button>${state.activity&&state.activity.slideIndices.at(-1)===state.slide&&!pendingPptxBuild()?`<button class="btn primary small" data-action="${state.activity.hasNext?'next-stage':'finish'}">${state.activity.hasNext?'Próxima etapa →':'Encerrar aula'}</button>`:state.slide < slides.length - 1 || pendingPptxBuild() ? `<button class="btn primary small" data-action="next-slide">Próximo ${icon('right')}</button>` : `<button class="btn primary small" data-action="${state.totalQuestions ? 'quiz' : 'finish'}">${state.totalQuestions ? 'Iniciar quiz' : 'Encerrar aula'} ${icon('check')}</button>`}` : '<span class="following-label">Sincronizado com a aula</span>'}</div></footer></main>${shareOpen ? shareDialog() : ''}`;
+    <footer class="document-footer"><div class="document-nav"><span class="slide-counter"><strong>${state.slide + 1}</strong> / ${slides.length}</span>${host ? `${state.totalQuestions?'<button class="btn secondary small quiz-shortcut" data-action="quiz"><span aria-hidden="true">✦</span> Ir para o quiz <span aria-hidden="true">↗</span></button>':''}<button class="icon-btn bordered" data-action="previous" aria-label="Slide anterior" ${state.slide === 0 && !(state.animationStep>0) ? 'disabled' : ''}>${icon('left')}</button>${state.activity&&state.activity.slideIndices.at(-1)===state.slide&&!pendingPptxBuild()?`<button class="btn primary small" data-action="${state.activity.hasNext?'next-stage':'finish'}">${state.activity.hasNext?'Próxima etapa →':'Encerrar aula'}</button>`:state.slide < slides.length - 1 || pendingPptxBuild() ? `<button class="btn primary small" data-action="next-slide">Próximo ${icon('right')}</button>` : `<button class="btn primary small" data-action="${state.totalQuestions ? 'quiz' : 'finish'}">${state.totalQuestions ? 'Iniciar quiz' : 'Encerrar aula'} ${icon('check')}</button>`}` : '<span class="following-label">Sincronizado com a aula</span>'}</div></footer></main>${shareOpen ? shareDialog() : ''}`;
 }
 function lesson() { return documentLesson(presentationSlide(slides[state.slide])); }
 function pollMarkup() {
@@ -339,12 +384,15 @@ function pollMarkup() {
   }).join('')}</div><p role="status">${p.total} voto${p.total === 1 ? '' : 's'} recebido${p.total === 1 ? '' : 's'}${p.choice !== null ? ' · Seu voto está registrado!' : ''}</p>${host ? `<div class="poll-actions">${!closed ? '<button class="btn primary" data-action="close-poll">Encerrar votação</button>' : ''}<button class="btn secondary" data-action="${state.activity?.type==='poll'?'next-stage':'back-lesson'}">${state.activity?.type==='poll'?(state.activity.hasNext?'Próxima etapa →':'Concluir enquete'):'Voltar ao slide '+(state.slide+1)}</button></div>` : `<p>${closed ? 'Aguarde o professor voltar à apresentação.' : 'Escolha uma opção. Você pode votar uma vez nesta rodada.'}</p>`}</main>`;
 }
 function rankingTable(full = false) {
-  const rank = full ? state.ranking : state.ranking.slice(0, 5);
+  // Snapshot pode chegar sem a lista (aba em segundo plano, jogo em andamento);
+  // sem a guarda a tela inteira caía com "reading 'ranking'".
+  const all = Array.isArray(state?.ranking) ? state.ranking : [];
+  const rank = full ? all : all.slice(0, 5);
   return `<div class="ranking-list">${rank.length ? rank.map((p, i) => `<div class="rank-row ${state.me?.id === p.id ? 'is-me' : ''}"><span class="rank-position">${i === 0 ? '♛' : String(i + 1).padStart(2, '0')}</span><span class="rank-avatar">${avatarContent(p.avatar)}</span><div class="rank-person"><strong>${esc(p.name)}${state.me?.id === p.id ? ' <small>você</small>' : ''}</strong><span>${p.correct} acerto${p.correct === 1 ? '' : 's'}${p.online ? '' : ' · offline'}</span></div><strong class="rank-score">${p.score.toLocaleString('pt-BR')}<small> pts</small></strong></div>`).join('') : '<p class="empty-state">O ranking começa com a primeira resposta.</p>'}</div>`;
 }
 function quiz(){return quizMarkup(state,{header,host,demo,status,shareDialog,shareOpen});}
 function finished() {
-  return leaderboardMarkup(state,{header,host,offset:timerOffset,final:true});
+  return leaderboardMarkup(state,{header,host,demo,offset:timerOffset,final:true,shareDialog,shareOpen});
 }
 
 function joinUrl() {
@@ -358,15 +406,16 @@ function joinUrl() {
   url.searchParams.set('s',state.code);
   return url.href;
 }
+function displayedInvite(url) {return shortRoomLink(url)||url;}
+function shortInviteStatus(url) {if(shortRoomLink(url))return '';if(import.meta.env.DEV)return 'Link direto desta prévia. O link curto funciona no site publicado.';return '';}
 function shareDialog() {
   const url=joinUrl();
-  return `<div class="modal-backdrop"><section class="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title"><button class="icon-btn close-modal" data-action="close-share" aria-label="Fechar convite">${icon('close')}</button><span class="eyebrow purple-text">A AULA FICA MELHOR JUNTO</span><h2 id="share-title">Conecte a turma<span>.</span></h2><p>Aponte a câmera. Escolha um avatar. Entre na aula.</p><div class="qr-wrap"><img id="room-qr" width="230" height="230" alt="QR Code para entrar nesta sala"></div><span class="eyebrow">OU ENTRE COM O CÓDIGO</span><div class="big-code">${esc(state.code.slice(0, 3))}<span> </span>${esc(state.code.slice(3))}</div><div class="share-link"><input readonly aria-label="Link de convite" value="${esc(url)}"><button class="icon-btn" data-action="copy-link" aria-label="Copiar link">${icon('copy')}</button></div>${host ? `<button class="btn secondary small share-manage" data-action="manage-people">Ver e remover pessoas</button>` : ''}${import.meta.env.DEV&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&!routeParams().has('localSignal')?`<details><summary>Configurar endereço público</summary><label for="public-url">URL publicada no GitHub Pages</label><input id="public-url" type="url" placeholder="https://usuario.github.io/senaidendezas/"><button class="btn secondary small" data-action="save-url">Salvar endereço</button></details>`:''}</section></div>`;
+  return `<div class="modal-backdrop" data-share-dialog><section class="share-modal" role="dialog" aria-modal="true" aria-labelledby="share-title"><button class="icon-btn close-modal" data-action="close-share" aria-label="Fechar convite">${icon('close')}</button><h2 id="share-title">Conecte a turma<span>.</span></h2><p>Aponte a câmera. Escolha um avatar. Entre na aula.</p><div class="qr-wrap"><img id="room-qr" width="230" height="230" alt="QR Code para entrar nesta sala"></div><span class="eyebrow">OU ENTRE COM O CÓDIGO</span><div class="big-code">${esc(state.code.slice(0, 3))}<span> </span>${esc(state.code.slice(3))}</div><div class="share-link"><input readonly aria-label="Link de convite" value="${esc(displayedInvite(url))}"><button class="icon-btn" data-action="copy-link" aria-label="Copiar link">${icon('copy')}</button></div><small class="share-link-status" data-short-link-status role="status">${esc(shortInviteStatus(url))}</small>${host ? `<button class="btn secondary small share-manage" data-action="manage-people">Ver e remover pessoas</button>` : ''}${import.meta.env.DEV&&/^(localhost|127\.0\.0\.1)$/.test(location.hostname)&&!routeParams().has('localSignal')?`<details><summary>Configurar endereço público</summary><label for="public-url">URL publicada no GitHub Pages</label><input id="public-url" type="url" placeholder="https://usuario.github.io/senaidendezas/"><button class="btn secondary small" data-action="save-url">Salvar endereço</button></details>`:''}</section></div>`;
 }
 // Vídeos, experimentos e modelos 3D recomeçariam do zero a cada atualização da
 // tela (clique de animação, aluno entrando…). Enquanto o slide é o mesmo e o
 // conteúdo dele não mudou, o quadro do slide fica onde está e só o resto é trocado.
 const LIVE_SLIDE = '.canvas-frame.canvas-presenting';
-let liveSlide = null;
 // Palco do editor preservado entre renders: evita que salvar ou abrir
 // diálogos reconstruam o canvas (imagens, modelos 3D e simulações piscando).
 let editorStage = null;
@@ -382,7 +431,7 @@ function keepLiveSlide(markup, key) {
   let oldParent = app, newParent = next.content;
   oldChain.forEach((keep, index) => {
     const incoming = newChain[index];
-    for (const child of [...oldParent.childNodes]) if (child !== keep) child.remove();
+    for (const child of [...oldParent.childNodes]) if (child !== keep && !(oldParent===app&&child.nodeType===1&&child.matches('[data-account-dialog]'))) child.remove();
     let before = true;
     for (const child of [...newParent.childNodes]) {
       if (child === incoming) { before = false; continue; }
@@ -422,7 +471,7 @@ function keepEditorStage(markup) {
   let oldParent = app, newParent = next.content;
   oldChain.forEach((keep, index) => {
     const incoming = newChain[index];
-    for (const child of [...oldParent.childNodes]) if (child !== keep) child.remove();
+    for (const child of [...oldParent.childNodes]) if (child !== keep && !(oldParent===app&&child.nodeType===1&&child.matches('[data-account-dialog]'))) child.remove();
     let before = true;
     for (const child of [...newParent.childNodes]) {
       if (child === incoming) { before = false; continue; }
@@ -448,7 +497,6 @@ function keepEditorStage(markup) {
   } catch { return false; }
 }
 // Abertura das etapas: cartela animada com o nome da etapa e fanfarra curta.
-let introStageKey = '';
 function stageIntro() {
   if (!state) { introStageKey = ''; return; }
   let key = '', label = '', icon = '';
@@ -473,32 +521,44 @@ function stageIntro() {
   overlay.innerHTML = `<div class="stage-intro-card"><span class="stage-intro-icon">${icon}</span><strong>${esc(label)}</strong><span class="stage-intro-sub">${esc(activeLesson?.title || '')}</span></div>`;
   document.body.append(overlay);
   setTimeout(() => overlay.remove(), 2100);
-  gameAudio.playStageIntro();
+  gameAudio.playStageIntro(state?.game?.type || state?.activity?.type || (state?.phase === 'quiz' ? 'quiz' : ''));
 }
 // Última visualização do studio renderizada: trocar de visualização (editor,
 // Storage AI, biblioteca…) entra com transição suave de cross-fade do
 // navegador — sem a sensação de o site inteiro recarregar.
-let lastStudioView = null;
 function render() {
   const arrive = !state && !sharedLoading && !sharedError && !(busy && host) && lastStudioView !== null && lastStudioView !== studio.view;
   if (!state && arrive) app.dataset.viewArrive = '1'; else delete app.dataset.viewArrive;
   applyRender();
-  lastStudioView = state ? null : studio.view;
+  try { lastStudioView = state ? null : studio.view; } catch { lastStudioView = null; }
 }
 function applyRender() {
+  if (!studioReady) return;
   // Em sala ao vivo (slides, quiz e jogos) animações e transições definidas na aula sempre tocam, exceto se o usuário escolher "reduzido" no perfil.
   document.documentElement.toggleAttribute('data-play', Boolean(state));
   stageIntro();
+  const accountSlot=state&&!host&&studio.account.mode?app.querySelector('[data-account-dialog]'):null;
+  const activeAccountSlot=accountSlot?.parentElement===app?accountSlot:null;
   const slideMotionKey = state?.phase === 'lesson' ? `${activeLesson.id}:${state.code}:${state.slide}` : '';
   const activeTransition = state?.slideTransition || slides[state?.slide]?.transition || 'slide';
   const outgoingSlide = pageMotion.captureSlide(app, slideMotionKey, activeTransition);
   const previousOutline=app.querySelector('.editor-outline');
   const outlineScroll=previousOutline?.scrollTop;
   const previewsScroll=app.querySelector('.mobile-slide-previews')?.scrollLeft;
+  const tabsScroll=app.querySelector('.editor-tabs')?.scrollLeft;
   const outlineLesson=previousOutline?.closest('[data-outline-lesson]')?.dataset.outlineLesson;
-  studio.editorMusic.setEditing(!state && studio.view === 'editor');
+  try { studio.editorMusic.setEditing(!state && studio.view === 'editor'); } catch {}
   const form = document.querySelector('#join-form');
   const draftName = form?.querySelector('#player-name')?.value;
+  // O que a pessoa digitou nunca é sobrescrito pelo perfil da conta — mas só
+  // quando ela REALMENTE digitou algo. Antes, todo render marcava o nome como
+  // "tocado" mesmo com o campo vazio: o valor digitado logo antes de entrar
+  // era ignorado e a pessoa entrava com o nome antigo/da conta ("o nome tá
+  // indo errado"). Campo vazio agora não conta como escolha.
+  if (form && typeof draftName === 'string' && draftName.trim()) {
+    joinNameDraft = draftName; joinNameTouched = true;
+  }
+  if (form) selectedAvatar = selectedAvatar || avatars[0];
   if (form) codeDraft = form.querySelector('#room-code').value;
   viewer.el.remove();
   app.dataset.readOnly = String(readOnlyPresentation);
@@ -512,7 +572,7 @@ function applyRender() {
   // Aula sem atividades pontuadas (nem quiz nem jogos) volta direto ao encerrar.
   if (state?.phase === 'finished' && !state.totalQuestions && !state.hasScoredStages) { focusView.close(); leave(); return; }
   app.classList.toggle('quiz-party', Boolean(state && state.phase !== 'lesson'));
-  const markup = sharedLoading || busy && host && !state ? `${header()}<main class="public-loading"><p role="status">Carregando apresentação…</p></main>` : sharedError ? `${header()}<main class="public-loading"><h1>Apresentação indisponível</h1><p>${esc(sharedError)}</p><button class="btn secondary" data-action="home">Voltar</button></main>` : !state ? studio.markup() : state.phase === 'lesson' ? lesson() : ['lobby', 'countdown'].includes(state.phase) ? lobbyMarkup(state, { host, demo, header, shareDialog, shareOpen }) : state.phase === 'finished' ? finished() : state.phase==='leaderboard'?leaderboardMarkup(state,{header,host,offset:timerOffset}):state.game ? gameMarkup(state, { host, demo, header, now: Date.now() + timerOffset }) : state.poll ? pollMarkup() : quiz();
+  const markup = sharedLoading || busy && host && !state ? `${header()}<main class="public-loading"><p role="status">Carregando apresentação…</p></main>` : sharedError ? `${header()}<main class="public-loading"><h1>Apresentação indisponível</h1><p>${esc(sharedError)}</p><button class="btn secondary" data-action="home">Voltar</button></main>` : !state ? studio.markup() : state.phase === 'lesson' ? lesson() : ['lobby', 'countdown'].includes(state.phase) ? lobbyMarkup(state, { host, demo, header, shareDialog, shareOpen }) : state.phase === 'finished' ? finished() : state.phase==='leaderboard'?leaderboardMarkup(state,{header,host,offset:timerOffset,shareDialog,shareOpen}):state.game ? gameMarkup(state, { host, demo, header, now: Date.now() + timerOffset, shareDialog, shareOpen }) : state.poll ? pollMarkup() : quiz();
   const chatSlots = '[data-chat-slot], [data-social-slot]';
   const currentAIPage = app.querySelector('.storage-ai-page');
   const keepAI = !state && !sharedLoading && !sharedError && !(busy && host) &&
@@ -544,7 +604,7 @@ function applyRender() {
   } else if (keepEditorStage(markup)) {
     liveSlide = null;
   } else if (!keepLiveSlide(markup, slideMotionKey)) {
-    app.innerHTML = markup;
+    if(activeAccountSlot){for(const child of [...app.children])if(child!==activeAccountSlot)child.remove();app.insertAdjacentHTML('afterbegin',markup);}else app.innerHTML = markup;
     const frame = slideMotionKey ? app.querySelector(LIVE_SLIDE) : null;
     liveSlide = frame ? { key: slideMotionKey, node: frame, html: frame.outerHTML } : null;
     const stageFrame = !state ? app.querySelector('.designer-stage-wrap') : null;
@@ -570,11 +630,16 @@ function applyRender() {
   app.dataset.transition = state?.phase === 'lesson' ? activeTransition : 'slide';
   if (state?.phase === 'leaderboard') animateRanking(app, Math.max(0, (Date.now() + timerOffset - (state.resultStartedAt || 0)) / 1000));
   if (state?.game?.type === 'raffle') animateRaffle(app, () => Date.now() + timerOffset);
+  if(state&&!host&&!demo&&!app.querySelector('[data-room-identity-button]'))app.insertAdjacentHTML('beforeend',roomIdentityButton());
   if(state&&!app.querySelector('[data-remote-dialog]'))app.insertAdjacentHTML('beforeend','<div data-remote-dialog></div>');
   studio.remote.paint();
+  if(state&&!host&&studio.account.mode){if(!activeAccountSlot){app.insertAdjacentHTML('beforeend','<div data-account-dialog></div>');studio.account.afterRender();}}
+  if(state&&readOnlyPresentation&&publicCopyAllowed){if(!app.querySelector('[data-account-dialog]'))app.insertAdjacentHTML('beforeend','<div data-account-dialog></div>');studio.account.afterRender();}
   syncPresentationMode();
   if (editDraft) for (const el of app.querySelectorAll('.header, .classroom, .document-classroom, .presentation-toolbar, .pinned-room-qr')) el.inert = true;
   if (!state && !sharedLoading && !(busy && host)) studio.afterRender();
+  const nextTabs=app.querySelector('.editor-tabs');
+  if(nextTabs&&tabsScroll!=null&&outlineLesson===app.querySelector('[data-outline-lesson]')?.dataset.outlineLesson)nextTabs.scrollLeft=tabsScroll;
   const nextPreviews=app.querySelector('.mobile-slide-previews');
   if(nextPreviews&&previewsScroll!=null&&outlineLesson===app.querySelector('[data-outline-lesson]')?.dataset.outlineLesson)nextPreviews.scrollLeft=previewsScroll;
   const nextOutline=app.querySelector('.editor-outline');
@@ -592,8 +657,7 @@ function applyRender() {
   if (state && (shareOpen || (host && !demo && presenterSettings.qrVisible && state.phase === 'lesson'))) {
     const url = joinUrl();
     const setQR = src => { if (state && joinUrl() === url) for (const image of document.querySelectorAll('#room-qr, [data-pinned-qr]')) image.src = src; };
-    if (qrCache.has(url)) setQR(qrCache.get(url));
-    else QRCode.toDataURL(url, { width: 460, margin: 2 }).then(src => { qrCache.set(url, src); setQR(src); }).catch(() => toast('Não foi possível gerar o QR Code. Use o link ou código.'));
+    roomQr(url).then(setQR).catch(() => toast('Não foi possível gerar o QR Code. Use o link ou código.'));
   }
   if(state?.phase==='lesson'){pptxAnimations.mount(app,slides[state.slide],activeLesson.id+':'+state.slide,state.animationStep||0);}else{pptxAnimations.key=null;}
   // Desafio do experimento: trilha de fundo (as músicas de 120 s+ dos
@@ -603,6 +667,8 @@ function applyRender() {
     ? `${activeLesson.id}:${state.phase}:${state.slide}:${state.questionIndex}`
     : studio.view==='editor'?`editor:${studio.draft?.id||''}`:studio.view;
   pageMotion.mount(app, {key:motionKey,kind:state?.phase||studio.view,slide:state?.slide||0});
+  // Espelho do experimento: liga/desliga com a etapa do desafio.
+  syncChallengeMirror();
   pageMotion.showOutgoingSlide(app, outgoingSlide);
   gameLayout.mount(app);
   updateClock();
@@ -624,6 +690,7 @@ function receive(next) {
   if (newPage) window.scrollTo(0, 0);
 }
 function connection(next, message = '') {
+  if(next==='identity'){roomClassroomIdentity.paint();toast(message);return;}
   if(next==='removed'){leave();studio.view='join';render();toast(message);return;}
   if(next==='ended'){leave();toast(message);return;}
   status = next; statusMessage = message;
@@ -634,11 +701,19 @@ function control(action, value) {
   try {
     if (demo) { classroom.control(action, value); receive({ ...classroom.snapshot(demoPlayer), lesson: classroom.publicLesson(true) }); }
     else classroom.control(action, value);
-  } catch (err) { toast(err.message); }
+  } catch (err) {
+    // O texto do erro fica visível na tela (antes sumia e a etapa "muda").
+    const message = String(err?.message || 'Não foi possível agora.').slice(0, 180);
+    toast(message);
+    console.warn('[etapa]', message);
+  }
 }
 let demoPlayer;
 function preview(lesson = demoLesson(), options = {}) {
   leave(false); activeLesson = lesson; slides = lesson.slides; demo = true; host = true; status = 'online';
+  // Prévia também tem som: sem isso o professor testava o experimento mudo e
+  // achava que a trilha da etapa não existia.
+  gameAudio.unlock(); music = true;
   readOnlyPresentation=Boolean(options.readOnly);publicPresentationToken=options.token||'';
   if (!options.token) studio.writeRoute('preview', lesson.id);
   classroom = new Room('PREVIA', undefined, Date.now, lesson, options?.startIndex);
@@ -652,7 +727,7 @@ function preview(lesson = demoLesson(), options = {}) {
 }
 async function connectSession(mode) {
   if (mode.lesson) { activeLesson = mode.lesson; slides = mode.lesson.slides; }
-  busy = true; host = mode.host; demo = false; editorLaunch=Boolean(mode.fromEditor);music=true; gameAudio.unlock(); render();
+  joinDiagnostic=''; busy = true; host = mode.host; demo = false; editorLaunch=Boolean(mode.fromEditor);music=true; gameAudio.unlock(); render();
   classroom?.stop?.();
   const session = new Classroom(
     next => { if (classroom === session) receive(next); },
@@ -663,11 +738,12 @@ async function connectSession(mode) {
   liveInteraction = null;
   try {
     if (host) { await classroom.create(Boolean(mode.resume), mode.lesson, mode.startIndex,editorLaunch);shareOpen=!mode.resume; }
-    else {music=true;gameAudio.unlock();await classroom.join(mode.code, mode.name, mode.avatar);enterImmersiveRoom();}
+    else {music=true;gameAudio.unlock();const user=studio.account.user, photo=studio.account.vault.list().find(s=>s.user.id===user?.id)?.avatar_thumbnail;await classroom.join(mode.code, mode.name, mode.avatar, isPhotoAvatar(photo) ? photo : mode.accountPhoto);enterImmersiveRoom();}
     if (!readOnlyPresentation) studio.writeRoute('present', activeLesson.id);
   } catch (err) {
     classroom.stop(); if (!state) host = false;
-    if (readOnlyPresentation && publicPresentationToken) { const token=publicPresentationToken;preview(activeLesson,{readOnly:true,token}); }
+    if (readOnlyPresentation && publicPresentationToken) { const token=publicPresentationToken,allow=publicCopyAllowed,original=publicOriginal;preview(original||activeLesson,{readOnly:true,token});publicCopyAllowed=allow;publicOriginal=original; }
+    if(!mode.host)joinDiagnostic=err.message;
     toast(err.message);
   } finally { busy = false; render(); }
 }
@@ -678,8 +754,8 @@ function leave(show = true) {
   clearInterval(demoTimer);
   // Professor saindo: avisa os alunos (eles voltam para a tela inicial) antes de fechar as conexões.
   if (host && !demo && classroom?.end) { const room = classroom; room.end(); clearInterval(room.timer); setTimeout(() => room.stop(), 300); } else classroom?.stop?.();
-  classroom = null;
-  readOnlyPresentation=false;publicPresentationToken='';sharedLoading=false;sharedError='';
+  classroom = null;roomClassroomIdentity.close();
+  readOnlyPresentation=false;publicCopyAllowed=false;publicOriginal=null;publicPresentationToken='';sharedLoading=false;sharedError='';
   state = null; host = false; demo = false; editorLaunch=false;shareOpen = false; lastSlide = -1; immersiveDone = false; lastStageEnter = null;
   localModel = 'ssd'; localExploded = true; status = 'offline'; stopMusic();
   if (show) { studio.writeRoute(); render(); }
@@ -758,8 +834,36 @@ async function sendGame(payload, quiet = false) {
     if (!quiet) { gameAudio.unlock(); gameAudio.cue('answer'); }
     if (demo) { classroom.answer(demoPlayer, { choice: payload, questionIndex: state.game.id }); receive({ ...classroom.snapshot(demoPlayer), lesson: classroom.publicLesson(true) }); }
     else await classroom.answer(payload, state.game.id);
-  } catch (err) { if (!quiet) toast(err.message); }
+  } catch (err) { if (!quiet) toast(String(err?.message || 'Não foi possível agora. Tente de novo.').slice(0, 160)); }
 }
+function challengeValues() {
+  return [...app.querySelectorAll('[data-challenge-sim] :is([data-param],[data-sim-select],[data-sim-text],[data-sim-toggle])')]
+    .map(field => field.dataset.simToggle !== undefined ? field.dataset.value || '0' : String(field.value).slice(0, 80));
+}
+// Espelhamento ao vivo: quem está mexendo manda o estado do experimento a cada
+// ~700 ms, e o telão redesenha. Sem isso o apresentador só via o valor quando
+// alguém tocava em "tentar".
+let challengeMirror = 0, challengeLast = '';
+function syncChallengeMirror() {
+  clearInterval(challengeMirror);
+  if (!state?.game || state.game.type !== 'challenge' || state.game.state !== 'open') return;
+  const sim = app.querySelector('[data-challenge-sim]');
+  if (!sim || host) return;
+  challengeMirror = setInterval(() => {
+    if (!app.querySelector('[data-challenge-sim]')) return clearInterval(challengeMirror);
+    // Quem manda o espelho é só quem está no comando — se o professor liberar
+    // todo mundo no meio do caminho, o próximo tique já assume.
+    const g = state?.game;
+    if (!g || g.type !== 'challenge' || g.state !== 'open') return;
+    const leader = !g.leaderMode || g.freeForAll || g.me?.leader;
+    if (!leader) return;
+    const values = challengeValues(), key = values.join('|');
+    if (key === challengeLast) return;
+    challengeLast = key;
+    sendGame({ values, peek: true }, true);
+  }, 700);
+}
+app.addEventListener('input', () => { if (state?.game?.type === 'challenge') challengeLast = ''; });
 let tugTaps = 0, tugTimer = 0;
 function tugTap(button) {
   tugTaps++; navigator.vibrate?.(8);
@@ -787,10 +891,16 @@ app.addEventListener('click', event => {
   if (button.dataset.gameDo === 'team-rename') { if (host) control('game', { do: 'team-rename', team: Number(button.dataset.team), name: button.closest('.team-rename')?.querySelector('[data-team-rename-input]')?.value || '' }); return; }
   if (button.dataset.gameDo === 'team-leader') { if (host) control('game', { do: 'team-leader', team: Number(button.dataset.team), player: button.dataset.player || '' }); return; }
   if (button.dataset.gameDo === 'team-count') { if (host) control('game', { do: 'team-count', count: Number(button.closest('.team-count-control')?.querySelector('[data-team-count-select]')?.value) || 2 }); return; }
+  // Desafio: alternar entre "só o líder mexe" e "todos mexem". O label do
+  // botão reflete o estado atual (vem de g.freeForAll), mas o clique precisa
+  // enviar o modo contrário, senão o botão nunca muda de fato.
+  if (button.dataset.gameDo === 'challenge-mode') {
+    if (host) control('game', { do: 'challenge-mode', mode: state.game.freeForAll ? 'leader' : 'all' });
+    return;
+  }
   if (button.dataset.gameDo) { control('game', { do: button.dataset.gameDo, id: button.dataset.id }); return; }
   if (button.hasAttribute('data-challenge-send')) {
-    const values = [...app.querySelectorAll('[data-challenge-sim] :is([data-param],[data-sim-select],[data-sim-text],[data-sim-toggle])')].map(field => field.dataset.simToggle !== undefined ? field.dataset.value || '0' : String(field.value).slice(0, 80));
-    // Prévia silenciosa: o telão vê os controles mexendo em tempo real.
+    const values = challengeValues();
     sendGame({ values, peek: true }, true);
     sendGame({ values }); return;
   }
@@ -804,15 +914,17 @@ app.addEventListener('click', async event => {
   const clearButton = event.target.closest('[data-team-photo-clear]');
   if (clearButton) {
     const tools = clearButton.closest('.team-leader-tools');
-    if (tools) { teamPhotoDraft = ''; sendGame({ teamCustom: { team: Number(tools.dataset.leaderTeam), name: tools.querySelector('[data-team-name]')?.value || '', photo: '' } }, true); toast('Foto do time removida.'); }
+    if (tools) { teamPhotoDraft = undefined; delete tools.dataset.editing; sendGame({ teamCustom: { team: Number(tools.dataset.leaderTeam), name: tools.querySelector('[data-team-name]')?.value || '', photo: '' } }, true); toast('Foto do time removida.'); }
     return;
   }
   const saveButton = event.target.closest('[data-team-save]');
   if (saveButton) {
     const tools = saveButton.closest('.team-leader-tools');
     if (!tools) return;
-    sendGame({ teamCustom: { team: Number(tools.dataset.leaderTeam), name: tools.querySelector('[data-team-name]')?.value || '', ...(teamPhotoDraft !== undefined ? { photo: teamPhotoDraft } : {}) } }, true);
+    const custom = { team: Number(tools.dataset.leaderTeam), name: tools.querySelector('[data-team-name]')?.value || '', ...(teamPhotoDraft !== undefined ? { photo: teamPhotoDraft } : {}) };
     teamPhotoDraft = undefined;
+    delete tools.dataset.editing;
+    sendGame({ teamCustom: custom }, true);
     toast('Time atualizado.');
   }
 });
@@ -822,6 +934,8 @@ app.addEventListener('change', async event => {
   const file = input.files?.[0];
   input.value = '';
   if (!file) return;
+  const tools = input.closest('.team-leader-tools');
+  if (tools) tools.dataset.editing = 'true';
   try {
     const optimized = await optimizeImage(file, { avatar: true });
     teamPhotoDraft = await new Promise((resolve, reject) => {
@@ -833,33 +947,65 @@ app.addEventListener('change', async event => {
     if (teamPhotoDraft.length > 30000) { teamPhotoDraft = undefined; toast('Escolha uma foto menor.'); }
     else {
       const preview = input.closest('.team-leader-tools')?.querySelector('[data-team-preview]');
-      if (preview) preview.innerHTML = `<img src="${teamPhotoDraft}" alt="Nova foto do time">`;
+      if (preview) {
+        // A foto é o botão: troca só a imagem, mantendo o botão (e o toque).
+        preview.replaceChildren(Object.assign(document.createElement('img'), { src: teamPhotoDraft, alt: 'Nova foto do time' }));
+        preview.setAttribute('aria-label', 'Trocar a foto do time');
+        preview.title = 'Trocar a foto do time';
+        const hint = input.closest('.team-leader-tools')?.querySelector('.team-leader-hint');
+        if (hint) hint.textContent = 'Toque na foto para trocar.';
+      }
       toast('Foto pronta. Toque em Salvar.');
     }
   } catch (error) { toast(error?.message || 'Não foi possível abrir a imagem.'); }
 });
-function exportResults() {
-  if (!state) return;
-  downloadResultsPng(state, activeLesson?.title || 'Resultado da aula');
+async function exportResults() {
+  if (!state || !host) return;
+  try { const {downloadResultsPdf}=await import('./results-pdf.js'); await downloadResultsPdf({...state, quizReport:state.quizReport||classroom?.room?.data?.quizReport||(demo?classroom?.data?.quizReport:[])}, activeLesson?.title || 'Aula'); }
+  catch (error) { toast(error?.message || 'Não foi possível gerar o PDF.'); }
 }
 async function action(name) {
   switch (name) {
     case 'choose-guest-photo':app.querySelector('[data-guest-photo]')?.click();break;
     case 'take-guest-photo':{const file=await takePhoto();if(file){selectedAvatar=await participantPhoto(file);avatarChanged=true;render();}break;}
-    case 'scan-qr':{const code=await scanRoomCode();if(code){codeDraft=code;const field=app.querySelector('#room-code');if(field)field.value=code;studio.view='join';render();}break;}
-    case 'participants':if(state){if(host){shareOpen=true;render();}else manageParticipants(state,null);}break;
-    case 'manage-people':if(state)manageParticipants(state,host&&!demo?id=>control('kick',id):null);break;
+    case 'room-classroom-identity':if(state&&!host&&!demo)roomClassroomIdentity.open();break;
+    case 'scan-qr':{try{const {scanRoomCode}=await import('./qr-reader.js');const code=await scanRoomCode();if(code){codeDraft=code;const field=app.querySelector('#room-code');if(field)field.value=code;studio.view='join';render();}}catch(error){toast(error?.message||'Não foi possível abrir o leitor de QR Code. Use o código da sala.');}break;}
+    case 'participants':if(state)manageParticipants(state,host&&!demo?id=>control('kick',id):null,control,{host});break;
+    case 'room-invite':if(state){if(host){shareOpen=true;render();}else manageParticipants(state,null);}break;
+    case 'manage-people':if(state)manageParticipants(state,host&&!demo?id=>control('kick',id):null,control,{host});break;
     case 'edit-player':await editParticipant(state.me,async(name,avatar)=>{selectedAvatar=avatar;avatarChanged=true;joinNameDraft=name;joinNameTouched=true;if(demo){classroom.updateProfile(demoPlayer,{name,avatar});receive({...classroom.snapshot(demoPlayer),lesson:classroom.publicLesson(true)});}else await classroom.updateProfile(name,avatar);});break;
+    case 'classroom-grades': {
+      if(!host||demo||state?.phase!=='finished'||state.resultScope!=='quiz'||state.questionIndex+1!==state.totalQuestions||!Array.isArray(state.quizRanking))break;
+      const total=state.totalQuestions,players=state.quizRanking.filter(p=>Number.isInteger(p.correct)&&p.correct>=0&&p.correct<=total).map(p=>({id:p.id,name:p.name,correct:p.correct,...(p.googleUserId?{googleUserId:p.googleUserId}:{})}));
+      if(!total||!players.length){toast('Não há resultados do quiz para enviar.');break;}
+      googleClassroom.open({quiz:{total,players},title:activeLesson?.title});break;
+    }
     case 'show-ranking':control('ranking');break;
     case 'podium-all':control('podium-all');break;
     case 'create': if (!busy) await connectSession({ host: true }); break;
     case 'preview': preview(); break;
-    case 'connect-public-room': { const lesson=activeLesson;clearInterval(demoTimer);await connectSession({host:true,lesson});break; }
+    case 'save-public-copy': {
+      if(!readOnlyPresentation||!publicCopyAllowed||!publicOriginal)break;
+      if(!studio.account.user){studio.account.show('login');toast('Entre na conta e toque novamente em Salvar cópia.');break;}
+      const uid=studio.account.user.id;
+      try {
+        const {archiveImportedPages,removePageAssets}=await import('./assets.js');
+        const {createUuid}=await import('./uuid.js');
+        const {saveCloudLesson}=await import('./cloud-files.js');
+        const copy={...publicOriginal,id:createUuid(),title:publicOriginal.title+' (cópia)'};
+        const stored=await saveCloudLesson(studio.account.client,copy);
+        if(studio.account.user?.id!==uid)throw Error('A conta mudou. Confira seus arquivos na conta anterior.');
+        const archived=await archiveImportedPages(copy);
+        try {const saved=studio.library.save(archived.lesson);studio.linkCloud(saved.id,stored.path);} catch(error){await removePageAssets(archived.ids).catch(()=>{});throw Error('Cópia salva na nuvem, mas não neste dispositivo: '+error.message);}
+        studio.cloudLoaded=false;toast('Cópia independente salva na sua conta e biblioteca.');
+      }catch(error){toast(error.message||'Não foi possível salvar a cópia.');}break;
+    }
+    case 'connect-public-room': { const lesson=publicOriginal||activeLesson;clearInterval(demoTimer);await connectSession({host:true,lesson});break; }
     case 'home': leave(false);studio.view='library';studio.writeRoute();render();break;
     case 'leave': focusView.close(); leave(); break;
     case 'focus-item': if(state?.phase==='lesson'&&slides[state.slide])focusView.open(slides[state.slide]); break;
     case 'toggle-qr': presenterSettings.qrVisible=!presenterSettings.qrVisible;savePresenterSettings(presenterSettings);render();showPresentationControls();break;
-    case 'next-stage':music=true;control('next-stage');break;
+    case 'next-stage':shareOpen=false;music=true;control('next-stage');break;
     case 'next-slide': if(pendingPptxBuild()){control('animation',nextBuildStep());break;}if(state.activity){const ids=state.activity.slideIndices,next=ids[ids.indexOf(state.slide)+1];if(next===undefined)control('next-stage');else control('slide',next);}else control('slide', Math.min(slides.length - 1, state.slide + 1)); break;
     case 'previous': if(state.animationStep>0){control('animation',animationGroups().filter(group=>group<state.animationStep).at(-1)||0);break;}control('slide',state.activity?state.activity.slideIndices[Math.max(0,state.activity.slideIndices.indexOf(state.slide)-1)]:Math.max(0,state.slide-1)); break;
     case 'quiz': gameAudio.unlock();music = true; control('quiz'); break;
@@ -881,7 +1027,8 @@ async function action(name) {
     case 'solution': solutionOpen = !solutionOpen; render(); break;
     case 'share': if (!demo) { shareOpen = true; render(); document.querySelector('.close-modal')?.focus(); } break;
     case 'close-share': shareOpen = false; render(); document.querySelector('[data-action="share"]')?.focus(); break;
-    case 'copy-link': try { await navigator.clipboard.writeText(joinUrl()); toast('Link copiado!'); } catch { toast('Copie o endereço no campo de convite.'); } break;
+    case 'copy-link': try { await navigator.clipboard.writeText(displayedInvite(joinUrl())); toast('Link copiado!'); } catch { toast('Copie o endereço no campo de convite.'); } break;
+    case 'copy-direct-link': try { await navigator.clipboard.writeText(joinUrl()); toast('Link direto copiado!'); } catch { toast('Não foi possível copiar o link direto. Use o QR Code ou o código da sala.'); } break;
     case 'save-url': {
       try {
         const url = new URL(document.querySelector('#public-url').value);
@@ -899,7 +1046,7 @@ async function action(name) {
     case 'fullscreen':
       try { if (document.fullscreenElement) await document.exitFullscreen(); else await document.documentElement.requestFullscreen(); } catch { toast('Tela cheia indisponível. Use F11 no computador.'); }
       break;
-    case 'export': exportResults(); break;
+    case 'export': await exportResults(); break;
     case 'reconnect': {
       const saved = Classroom.resume();
       if (saved) await connectSession({ ...saved, resume: true });
@@ -937,6 +1084,7 @@ app.addEventListener('click', async e => {
   else if (button.dataset.action) await action(button.dataset.action);
 });
 app.addEventListener('input', e => {
+  if (e.target.matches('[data-team-name]')) e.target.closest('.team-leader-tools').dataset.editing = 'true';
   if(e.target.id==='player-name'){joinNameTouched=true;joinNameDraft=e.target.value;}if(e.target.id==='room-code')codeDraft=e.target.value.replace(/\D/g,'').slice(0,6);
   const key = e.target.dataset.liveField;
   if (editDraft && e.target.dataset.liveElement) { const el = editDraft.elements.find(el => el.id === e.target.dataset.liveElement); if (el) { el.text = e.target.value; if (el.role === 'title') editDraft.title = el.text.slice(0, 200); } return; }
@@ -947,7 +1095,7 @@ app.addEventListener('input', e => {
   if (key === 'title' && editDraft.kind === 'canvas') { const title = editDraft.elements.find(el => el.role === 'title'); if (title) title.text = editDraft.title; }
 });
 app.addEventListener('change', async e => {
-  if(e.target.matches('[data-guest-photo]')){guestPhotoPending=true;const submit=app.querySelector('#join-form [type=submit]');if(submit)submit.disabled=true;try{selectedAvatar=await participantPhoto(e.target.files[0]);avatarChanged=true;const choice=app.querySelector('.avatar-picker');if(!choice)return;choice.querySelector('[aria-label="Minha foto enviada"]')?.remove();choice.insertAdjacentHTML('afterbegin','<button type="button" class="avatar active" data-avatar="'+selectedAvatar+'" aria-label="Minha foto enviada">'+avatarContent(selectedAvatar)+'</button>');for(const b of choice.querySelectorAll('[data-avatar]')){b.classList.toggle('active',b.dataset.avatar===selectedAvatar);b.setAttribute('aria-pressed',String(b.dataset.avatar===selectedAvatar));}}catch(error){toast(error.message);}finally{guestPhotoPending=false;if(submit?.isConnected)submit.disabled=false;}return;}
+  if(e.target.matches('[data-guest-photo]')){guestPhotoPending=true;const submit=app.querySelector('#join-form [type=submit]');if(submit)submit.disabled=true;try{selectedAvatar=await participantPhoto(e.target.files[0]);avatarChanged=true;const choice=app.querySelector('.avatar-picker');if(!choice){guestPhotoPending=false;if(submit?.isConnected)submit.disabled=false;return;}choice.querySelector('[aria-label="Minha foto enviada"]')?.remove();choice.insertAdjacentHTML('afterbegin','<button type="button" class="avatar active" data-avatar="'+selectedAvatar+'" aria-label="Minha foto enviada">'+avatarContent(selectedAvatar)+'</button>');for(const b of choice.querySelectorAll('[data-avatar]')){b.classList.toggle('active',b.dataset.avatar===selectedAvatar);b.setAttribute('aria-pressed',String(b.dataset.avatar===selectedAvatar));}const frame=app.querySelector('[data-join-photo]');if(frame){frame.classList.add('has-photo');frame.innerHTML=`<img src="${selectedAvatar}" alt="Sua foto">`;}}catch(error){toast(error.message);}finally{guestPhotoPending=false;if(submit?.isConnected)submit.disabled=false;}return;}
 
   if (e.target.id === 'live-image-file') { replaceLiveImage(e.target.files[0]); return; }
   if (state?.phase === 'lesson' && host && !demo) {
@@ -957,6 +1105,14 @@ app.addEventListener('change', async e => {
 });
 app.addEventListener('submit', async e => {
   if (e.target.id === 'live-edit-form') { e.preventDefault(); saveLiveSlide(); return; }
+  // Desafio: palpite de quem não está mexendo no experimento.
+  if (e.target.matches('[data-challenge-guess]')) {
+    e.preventDefault();
+    const input = e.target.querySelector('[name=guess]'), guess = input?.value.trim();
+    if (!guess) { toast('Escreva o seu palpite antes de enviar.'); return; }
+    sendGame({ guess });
+    return;
+  }
   if (e.target.id !== 'join-form') return;
   e.preventDefault(); if (busy||guestPhotoPending) return;
   const form = new FormData(e.target);
@@ -1055,7 +1211,7 @@ else app.innerHTML='<main class="public-loading"><p role="status">Carregando apr
 document.documentElement.dataset.appReady = 'true';
 async function openPublicPresentation(token) {
   leave(false);sharedLoading=true;render();
-  try{if(validPublicCode(token))token=await resolvePublicCode(token);const lesson=await loadPublicPresentation(token);sharedLoading=false;preview(lesson,{readOnly:true,token});}
+  try{if(validPublicCode(token))token=await resolvePublicCode(token);const info=await loadPublicPresentationInfo(token);sharedLoading=false;preview(info.lesson,{readOnly:true,token});publicOriginal=info.lesson;publicCopyAllowed=info.allowCopy;render();}
   catch(error){sharedLoading=false;sharedError=error.message;render();}
 }
 const savedSession = Classroom.resume();
@@ -1093,7 +1249,7 @@ import './lively.css';
 import './personalization.css';
 import './interface-system.css';
 
-app.addEventListener('pointerdown',e=>{gameAudio.unlock();if(document.fullscreenElement&&(e.clientY<48||e.target.closest('.document-top')))showPresentationControls();});
+app.addEventListener('pointerdown',e=>{gameAudio.unlock();audioGraph(trackPlayer)?.ctx?.resume?.().catch(()=>{});if(document.fullscreenElement&&(e.clientY<48||e.target.closest('.document-top')))showPresentationControls();});
 // Celular do aluno que ainda não conseguiu a tela cheia: o primeiro toque
 // completa (o navegador exige um gesto para liberar o fullscreen).
 app.addEventListener('pointerdown',()=>{enterImmersiveRoom();},{passive:true});
@@ -1127,9 +1283,23 @@ app.addEventListener('profile-updated',()=>{
     if(name&&!joinNameTouched&&preferred)name.value=preferred.slice(0,24);
   }
 });
-app.addEventListener('account-changed',()=>{avatarChanged=false;joinNameTouched=false;joinNameDraft='';selectedAvatar=avatars[0];if(!state&&studio.view==='join')queueMicrotask(render);});
+app.addEventListener('account-changed',()=>{
+  // Só uma conta logada reaplica o perfil dela. No anônimo, a escolha local
+  // (nome + foto) continua valendo.
+  if(state&&!host&&classroom?.identityUid&&classroom.identityUid!==studio.account.user?.id)classroom.clearIdentity();
+  roomClassroomIdentity.paint();
+  if(studio.account.user){avatarChanged=false;joinNameTouched=false;joinNameDraft='';selectedAvatar=avatars[0];}
+  if(!state&&studio.view==='join')queueMicrotask(render);
+});
 
 import './account-live.css';
 import './workspace-styles.css';
 import './finishing.css';
+import './responsive-glass-fixes.css';
+import './study-visuals.css';
+
+import './review-redesign.css';
+
+import './showcase-redesign.css';
+
 import './collaboration-polish.css';

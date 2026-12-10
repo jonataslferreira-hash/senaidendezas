@@ -1,0 +1,80 @@
+.gclass-dialog { width:min(680px,calc(100vw - 28px)); max-height:min(90vh,900px); border:0; border-radius:20px; padding:24px; color:#24304b; background:#fff; box-shadow:0 24px 80px #121b3f55; font:inherit; }
+.gclass-dialog::backdrop { background:#111a36a8; }
+.gclass-dialog * { box-sizing:border-box; }
+.gclass-head,.gclass-share,.gclass-account { display:flex; justify-content:space-between; align-items:center; gap:14px; }
+.gclass-head { margin-bottom:18px; }.gclass-head span { color:#548772; font-size:11px; font-weight:800; letter-spacing:.1em; }.gclass-head h2 { margin:4px 0 0; font-size:24px; }.gclass-head button { border:0; background:#eef1f7; width:36px; height:36px; border-radius:50%; font-size:24px; cursor:pointer; }
+.gclass-share { background:#eff7f3; border:1px solid #d8eade; border-radius:14px; padding:15px; margin-bottom:20px; }.gclass-share small,.gclass-mapping small { display:block; margin-top:5px; color:#59677b; }.gclass-share a { color:#156b4a; font-weight:700; white-space:nowrap; }
+.gclass-dialog p { line-height:1.45; font-size:14px; color:#536078; }.gclass-dialog small { font-size:12px; line-height:1.4; }.gclass-dialog label { display:block; margin:12px 0; font-size:13px; font-weight:700; }.gclass-dialog input,.gclass-dialog select,.gclass-dialog textarea { display:block; width:100%; margin-top:6px; border:1px solid #cbd4df; border-radius:9px; background:#fff; padding:10px; color:#24304b; font:inherit; }.gclass-dialog button { font:inherit; cursor:pointer; }.gclass-dialog button:disabled { opacity:.55; cursor:wait; }.gclass-primary { background:#21855e; color:white; border:0; border-radius:9px; padding:10px 16px; font-weight:700!important; margin-top:8px; }.gclass-account { font-size:13px; color:#21855e; }.gclass-account button { color:#526078; background:none; border:0; text-decoration:underline; }.gclass-create,.gclass-grades { border-top:1px solid #e5e9ef; margin-top:20px; padding-top:12px; }.gclass-dialog h3 { font-size:17px; margin:8px 0; }.gclass-mapping { max-height:260px; overflow:auto; }.gclass-mapping label { display:grid; grid-template-columns:1fr 1fr; gap:12px; align-items:center; padding:8px 0; border-bottom:1px solid #edf0f4; }.gclass-mapping select { margin:0; }.gclass-error { color:#ae3333!important; }.gclass-message { color:#156b4a!important; }.gclass-outcomes { font-size:13px; line-height:1.7; max-height:160px; overflow:auto; }
+@media(max-width:480px){.gclass-dialog{padding:18px}.gclass-share{align-items:flex-start;flex-direction:column}.gclass-mapping label{grid-template-columns:1fr;gap:4px}}
+.gclass-dialog .gclass-head h2{margin:0}
+.gclass-dialog .gclass-head button[data-gclass=close]{display:grid;place-items:center;flex:0 0 36px;width:36px;height:36px;padding:0;border-radius:50%;line-height:1}
+.gclass-dialog .gclass-head button[data-gclass=close] svg{display:block;width:16px;height:16px}
+/* Superfícies discretas, com espaço para orientar antes de publicar. */
+.gclass-dialog{width:min(620px,calc(100vw - 28px));padding:28px;background:#fafbf9;color:#182f28;box-shadow:0 30px 90px #102b235c}
+.gclass-head{padding-bottom:18px;border-bottom:1px solid #e0e9e2}
+.gclass-head h2{color:#1c372d;letter-spacing:-.025em}
+.gclass-intro,.gclass-connected{background:#fff;border:1px solid #e0e9e2;border-radius:16px;padding:20px}
+.gclass-account{background:#edf8f1;border:1px solid #d4ecdc;border-radius:10px;padding:12px 14px;font-weight:700}
+.gclass-dialog input:focus,.gclass-dialog textarea:focus,.gclass-dialog select:focus{outline:2px solid #5da786;outline-offset:1px}
+.gclass-primary{padding:12px 18px;border-radius:10px;background:#16744e}
+.gclass-create,.gclass-grades{margin-top:18px}
+.gclass-error,.gclass-message{padding:11px 14px;border-radius:10px;background:#f9f1eb}
+@media(max-width:480px){.gclass-dialog{padding:18px}.gclass-intro,.gclass-connected{padding:15px}}
+/* Visual limpo inspirado nas superfícies e cores do Google Classroom. */
+.gclass-dialog{background:#fff;color:#202124;border:1px solid #dadce0;border-radius:12px;font-family:Arial,sans-serif;box-shadow:0 12px 32px #0004}
+.gclass-head{border:0;margin:0;padding:0 0 20px}.gclass-head h2{color:#202124;font-size:22px;font-weight:500;letter-spacing:0}.gclass-head button[data-gclass=close]{background:transparent;color:#5f6368}.gclass-head button:hover{background:#f1f3f4}
+.gclass-intro,.gclass-connected{padding:0;border:0;background:#fff}.gclass-account{border:0;background:#e6f4ea;color:#137333;border-radius:8px}.gclass-share{background:#e6f4ea;border:0}.gclass-share a{color:#188038}.gclass-dialog p{color:#5f6368}.gclass-dialog label{color:#3c4043;font-weight:600}.gclass-dialog :is(input,select,textarea){border:1px solid #dadce0;color:#202124;border-radius:4px}.gclass-dialog :is(input,select,textarea):focus{outline:2px solid #1e8e3e;outline-offset:-1px}.gclass-primary{background:#188038;border-radius:4px;font-weight:500!important}.gclass-primary:hover{background:#137333}.gclass-manage{border-top:1px solid #dadce0;margin-top:22px;padding-top:16px}.gclass-manage-actions{display:flex;align-items:center;gap:12px}.gclass-delete{border:1px solid #dadce0;background:#fff;color:#b3261e;border-radius:4px;padding:10px 16px;margin-top:8px}
+html[data-appearance=dark] .gclass-dialog{background:#202723;color:#e6eee9;border-color:#4b5c52;color-scheme:dark}
+html[data-appearance=dark] .gclass-dialog :is(h2,h3,label){color:#e6eee9}
+html[data-appearance=dark] .gclass-dialog p,html[data-appearance=dark] .gclass-share small{color:#bdcfc3}
+html[data-appearance=dark] .gclass-dialog :is(.gclass-connected,.gclass-intro){background:transparent}
+html[data-appearance=dark] .gclass-dialog :is(input,select,textarea){background:#29352e;color:#e6eee9;border-color:#586a5f}
+html[data-appearance=dark] .gclass-dialog :is(.gclass-account,.gclass-share){background:#314a39;color:#b7e9c4}
+html[data-appearance=dark] .gclass-dialog :is(.gclass-share a,.gclass-account button){color:#b7e9c4}
+html[data-appearance=dark] .gclass-dialog :is(.gclass-head button,.gclass-delete){background:transparent;color:#f2d6d2;border-color:#586a5f}
+html[data-appearance=dark] .gclass-dialog :is(.gclass-error,.gclass-message){background:#37453b;color:#e6eee9!important}
+.gclass-dialog{width:min(900px,calc(100vw - 28px));max-height:calc(100dvh - 32px);overflow:auto}
+@media(min-width:760px){.gclass-connected{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0 22px;align-items:start}.gclass-account,.gclass-connected>label:first-of-type,.gclass-connected>p{grid-column:1/-1}.gclass-create,.gclass-manage,.gclass-grades{margin-top:12px;padding-top:12px}}
+.gclass-attachments{display:grid;gap:8px;margin-top:18px;padding-top:14px;border-top:1px solid #dadce0}
+.gclass-attachments label,.gclass-attachments p{margin:0}
+.gclass-attachments a{color:#188038;overflow-wrap:anywhere}
+html[data-appearance=dark] .gclass-attachments{border-color:#586a5f}
+html[data-appearance=dark] .gclass-attachments a{color:#b7e9c4}
+/* Um fluxo único: conta, turma e ação, com organização que acompanha o celular. */
+.gclass-dialog{width:min(900px,calc(100vw - 28px));padding:0;background:#f6faf7;border:0;border-radius:24px;color:#183a2b;box-shadow:0 30px 100px #0d302a66}
+.gclass-head{display:flex;align-items:center;gap:15px;padding:25px 28px;background:linear-gradient(110deg,#e1f6e9,#f6fbf7);border-bottom:1px solid #d8e9dd}
+.gclass-head>div:nth-child(2){flex:1;min-width:0}.gclass-head h2{font-size:23px;font-weight:750;letter-spacing:-.03em}.gclass-head small{font-size:10px;color:#438361;font-weight:800;letter-spacing:.12em}.gclass-head p{margin:4px 0 0;font-size:13px}.gclass-brand-icon{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:15px;color:white;background:linear-gradient(145deg,#34a86b,#117447);font-size:25px;box-shadow:0 6px 16px #1a8a4c35}
+.gclass-intro,.gclass-connected,.gclass-share,.gclass-dialog>p,.gclass-dialog>.gclass-outcomes{margin:20px 28px}.gclass-intro{padding:24px;background:#fff;border:1px solid #dcebe0;border-radius:18px}.gclass-connected{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px}.gclass-account,.gclass-connected>label:first-of-type,.gclass-connected>p{grid-column:1/-1}.gclass-account{display:flex;gap:10px;background:#e2f4e8;border:1px solid #cae8d4;padding:12px 15px}.gclass-identity{display:flex;align-items:center;gap:12px;min-width:0}.gclass-identity img,.gclass-avatar{display:grid;place-items:center;width:42px;height:42px;object-fit:cover;border-radius:50%;background:#198754;color:white;font-weight:800}.gclass-identity small,.gclass-identity strong{display:block;overflow:hidden;text-overflow:ellipsis}.gclass-identity small{font-size:11px;color:#4d7b60}.gclass-identity strong{font-size:14px;color:#173d28}
+.gclass-create,.gclass-manage,.gclass-grades{margin:0;padding:20px;border:1px solid #deebe1;border-radius:17px;background:#fff;min-width:0}.gclass-dialog label{margin:10px 0}.gclass-dialog :is(input,select,textarea){border-radius:10px;padding:12px}.gclass-primary{border-radius:11px;padding:12px 18px;transition:transform .18s,background .18s}.gclass-primary:hover{transform:translateY(-2px)}.gclass-share{border-radius:14px}.gclass-dialog :focus-visible{outline:3px solid #2d9970;outline-offset:2px}
+html[data-appearance=dark] .gclass-dialog{background:#182720;color:#e9f7ed}html[data-appearance=dark] .gclass-head{background:linear-gradient(110deg,#214b32,#192c22);border-color:#3d5948}html[data-appearance=dark] .gclass-head p{color:#bdcfc3}html[data-appearance=dark] .gclass-dialog :is(.gclass-create,.gclass-manage,.gclass-grades,.gclass-intro){background:#22342a;border-color:#3d5948}html[data-appearance=dark] .gclass-identity :is(small,strong){color:#d9f2df}
+@media(max-width:700px){.gclass-head{padding:20px}.gclass-head h2{font-size:20px}.gclass-intro,.gclass-connected,.gclass-share,.gclass-dialog>p,.gclass-dialog>.gclass-outcomes{margin:16px 18px}.gclass-connected{grid-template-columns:1fr}.gclass-account,.gclass-connected>label:first-of-type,.gclass-connected>p{grid-column:auto}.gclass-create,.gclass-manage,.gclass-grades{padding:16px}}
+@media(prefers-reduced-motion:reduce){.gclass-primary{transition:none}.gclass-primary:hover{transform:none}}
+@keyframes gclass-enter{from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.gclass-dialog[open]{animation:gclass-enter .22s ease-out}.gclass-create,.gclass-manage,.gclass-grades{animation:gclass-enter .25s ease-out}
+@media(max-width:480px){.gclass-account{align-items:flex-start;flex-wrap:wrap}.gclass-identity{flex:1 1 190px}.gclass-identity small{white-space:nowrap}.gclass-account button{margin-left:54px}}
+@media(prefers-reduced-motion:reduce){.gclass-dialog[open],.gclass-create,.gclass-manage,.gclass-grades{animation:none}}
+@media(min-width:701px){.gclass-head{padding:17px 28px}.gclass-connected{margin-top:14px;gap:12px}.gclass-create,.gclass-manage,.gclass-grades{padding:16px}.gclass-dialog label{margin:8px 0}.gclass-dialog :is(input,select,textarea){padding:9px}.gclass-dialog textarea{min-height:60px}}
+/* Marca Classroom com seus próprios tons; a interface acompanha a cor do perfil. */
+html[data-theme] .gclass-dialog{background:var(--ui-base);color:var(--ui-ink);border:1px solid var(--ui-line)}
+html[data-theme] .gclass-head{background:linear-gradient(115deg,var(--ui-tint),var(--ui-soft));border-color:var(--ui-line)}
+html[data-theme] .gclass-head .gclass-brand{display:flex;align-items:center;gap:13px;flex:1;min-width:0;margin:0;font-size:clamp(19px,2vw,23px);font-weight:650;letter-spacing:-.035em;color:var(--ui-ink)}
+.gclass-brand img{display:block;width:49px;height:43px;object-fit:contain;flex:none}
+html[data-theme] .gclass-dialog :is(.gclass-intro,.gclass-create,.gclass-manage,.gclass-grades){background:var(--ui-panel);border-color:var(--ui-line);color:var(--ui-ink)}
+html[data-theme] .gclass-dialog :is(h2,h3,label,strong){color:var(--ui-ink)}
+html[data-theme] .gclass-dialog :is(p,small){color:var(--ui-muted)}
+html[data-theme] .gclass-dialog :is(input,select,textarea){background:var(--ui-panel);border-color:var(--ui-line);color:var(--ui-ink)}
+html[data-theme] .gclass-dialog :is(.gclass-account,.gclass-share){background:var(--ui-tint);border-color:var(--ui-line);color:var(--ui-ink)}
+html[data-theme] .gclass-dialog :is(.gclass-account button,.gclass-share a,.gclass-attachments a){color:var(--ui-ink)}
+html[data-theme] .gclass-dialog .gclass-identity :is(small,strong){color:var(--ui-ink)}
+html[data-theme] .gclass-dialog .gclass-avatar{background:var(--ui-accent);color:var(--ui-accent-ink)}
+html[data-theme] .gclass-dialog .gclass-primary{background:var(--ui-accent);color:var(--ui-accent-ink)}
+html[data-theme] .gclass-dialog .gclass-primary:hover{filter:brightness(1.08)}
+html[data-theme] .gclass-dialog :is(.gclass-head button,.gclass-delete){color:var(--ui-ink);border-color:var(--ui-line)}
+html[data-theme] .gclass-dialog :is(.gclass-error,.gclass-message){background:var(--ui-soft);color:var(--ui-ink)!important}
+html[data-theme] .gclass-dialog :is(input,select,textarea):focus{outline-color:var(--ui-accent)}
+html[data-theme] .gclass-attachments{border-color:var(--ui-line)}
+html[data-theme] .gclass-head .gclass-brand span{color:inherit;font:inherit;letter-spacing:inherit}
+html[data-theme] .gclass-dialog :focus-visible{outline-color:var(--ui-accent)}
+.gclass-brand--wide img{width:auto;max-width:min(220px,55vw);height:45px}
+html[data-theme] .gclass-head .gclass-brand--wide span{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html[data-theme] .gclass-dialog .gclass-notice{padding:10px 12px;border:1px solid var(--ui-line);border-radius:9px;background:var(--ui-soft);color:var(--ui-ink)}

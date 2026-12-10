@@ -1,6 +1,8 @@
 const paths = {
+  people: 'M12 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6ZM6.5 19v-1a5.5 5.5 0 0 1 11 0v1ZM5 10a2.5 2.5 0 1 1 2-4m-4 12v-1a4 4 0 0 1 3-3.9M19 10a2.5 2.5 0 1 0-2-4m4 12v-1a4 4 0 0 0-3-3.9',
   sequence: 'M8 6h12M8 12h12M8 18h12M4 6h.01M4 12h.01M4 18h.01',
   fields: 'M4 5h16v14H4zM8 9h8m-8 5h5',
+  flashcards: 'M6 7V4h13a2 2 0 0 1 2 2v12h-3M4 8h12a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2Zm2 4h8M6 16h5',
   undo: 'm8 5-5 5 5 5m-5-5h11a5 5 0 0 1 0 10h-2',
   redo: 'm16 5 5 5-5 5m5-5H10a5 5 0 0 0 0 10h2',
   settings:'M4 6h16M4 12h16M4 18h16M8 4v4m8 2v4m-6 2v4',
@@ -11,6 +13,8 @@ const paths = {
   palette:'M12 3a9 9 0 1 0 0 18h1a2 2 0 0 0 1.5-3.3A1 1 0 0 1 15.3 16H18a3 3 0 0 0 3-3c0-6-4-10-9-10ZM7 11h.1M10 7h.1M15 7h.1M17 11h.1',
   sidebar: 'M3 5h18v14H3zM9 5v14',
   animate: 'M8 5l12 7-12 7zM3 8v8',
+  edit:'M4 20l4-.8L19 8a2.1 2.1 0 0 0-3-3L5 16l-1 4Zm10-13 3 3',
+  check:'m4 12 5 5L20 6',
   duplicate:'M8 8h12v12H8zM4 16V4h12',
   forward:'M4 20h8v-8H4zM15 12V3m-4 4 4-4 4 4',
   backward:'M4 4h8v8H4zM15 12v9m-4-4 4 4 4-4',

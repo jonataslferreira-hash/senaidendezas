@@ -1,12 +1,16 @@
+import { Flashcards } from './flashcards.js';
+import './flashcards.css';
+import { reviewMarkup, reviewQuestions } from './review.js';
 import { createUuid } from './uuid.js';
 import { stageCache } from './stage-keep.js';
 import {avatarContent} from './player-avatar.js';
 import {StorageAI} from './storage-ai.js';
 import {cropLessonCover,projectFields} from './lesson-cover.js';
-import {canvasMarkup} from './canvas-view.js';
+import {canvasMarkup,CanvasModels} from './canvas-view.js';
 import {presentationSlide} from './slide-display.js';
 import {editorShortcut,routeParams} from './editor-route.js';
 import {activityBlocks,normalizeBlocks,isLiveStage,blockNames} from './activity-blocks.js';
+import {exportableSlides} from './export-slide-selection.js';
 import {StageEditor,stageMiniMarkup} from './stage-editor.js';
 import {defaultGame,isGameType,gameNames} from './stage-games.js';
 import {ActivityOrder,activityTabs} from './activity-order.js';
@@ -21,6 +25,7 @@ import {SocialChat} from './social-chat.js';
 import {LessonChat} from './chat.js';
 import { PresentationSharing } from './public-presentations.js';
 import { EditorMusic } from './editor-music.js';
+import { modelCameraKey } from './model-camera-state.js';
 import { canvasFromSlide } from './canvas-data.js';
 import { GroupsPanel } from './groups.js';
 import brandUrl from './assets/brand.svg';
@@ -33,16 +38,27 @@ import { studioIcon } from './studio-icons.js';
 import { audioEditor } from './audio-editor.js';
 import { readAudio, applyAudioPlayback } from './audio-data.js';
 import { cloudConfigured, saveCloudLesson, listCloudLessons, readCloudLesson, readCloudCover, deleteCloudLesson } from './cloud-files.js';
+import { readCloudListCache, writeCloudListCache, clearCloudListCache, readCachedCover, writeCachedCover, createTaskPool } from './cloud-cache.js';
 import { storePages, fillAssetAudio } from './assets.js';
 import { LessonLibrary, newLesson, newSlide, newQuestion, clone, validateLesson, imageURL, difficulties, MAX_LESSON_BYTES, totalQuestionCount } from './lessons.js';
 import { slideTemplates, deckTemplates, slideTemplateCategories, templateThemeChoices, externalTemplateSites, detectDeckTheme, createSlideFromTemplate, createDeckFromTemplate, previewSlideForTemplate, previewSlideForDeck } from './slide-templates.js';
 import { createTemplateStore } from './template-store.js';
 
 import { archiveImportedPages, fillAssetImages, hydrateLesson, removePageAssets } from './assets.js';
+// Compare portable content, not device save timestamps or local asset identifiers.
+async function cloudFingerprint(lesson) {
+  const normalized = validateLesson(lesson, { draft: true });
+  delete normalized.updatedAt;
+  const bytes = new TextEncoder().encode(JSON.stringify(normalized));
+  const digest = await crypto.subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(digest), byte => byte.toString(16).padStart(2, '0')).join('');
+}
 const assetImage = (slide, cls = '') => `<img class="${cls}" ${slide.image ? `src="${esc(slide.image)}"` : `data-asset-id="${esc(slide.assetId)}"`} alt="${esc(slide.imageAlt || slide.title)}">`;
 import { HardwareViewer } from './models.js';
+import { ModelThumbnails } from './model-thumbnail.js';
 import { BUILTIN_MODELS, modelOptionsMarkup, modelShortName } from './model-catalog.js';
 import { SlideDesigner } from './slide-designer.js';
+import { SlideLoading, importLoading } from './slide-loading.js';
 import { importModelFiles } from './model-files.js';
 import { openOnlineLibrary } from './online-library.js';
 import { lessonAssetIds } from './assets.js';
@@ -66,21 +82,24 @@ export class Studio {
     globalThis.storageLabAccount = this.account;
     this.view = 'library'; this.tab = 'slides'; this.index = 0; this.questionIndex = 0;
     this.dirty = false; this.launching = false; this.dialog = null;
-    this.gameSettingsOpen = false; this.metaExpanded = false; this.visualMode = false; this.designer = new SlideDesigner(this); this.stages = new StageEditor(this); this.ai=new StorageAI(this); this.cloudCovers=new Map();
+    this.gameSettingsOpen = false; this.metaExpanded = false; this.visualMode = false; this.designer = new SlideDesigner(this); this.slideLoading = new SlideLoading(this); this.stages = new StageEditor(this); this.ai=new StorageAI(this); this.cloudCovers=new Map();
     this.importDialog = false; this.importing = null; this.importError = '';
-    this.cloudItems = []; this.cloudBusy = false; this.cloudMessage = '';this.cloudLoaded=false;this.cloudRequest=0;
+    this.cloudItems = []; this.cloudBusy = false; this.cloudRefreshing=false; this.cloudCacheOnly=false; this.cloudMessage = '';this.cloudLoaded=false;this.cloudRequest=0;this.cloudListRequest=0;this.coverPool=createTaskPool(3);
     this.autoSaveTimer = 0; this.autoSaveCloudPending = false; this.saving = false;
     document.addEventListener('autosave-preference-changed', () => {
       if (this.autoSaveEnabled() && this.view === 'editor' && this.draft && this.needsSave()) this.scheduleAutoSave(300);
       if (this.view === 'editor') this.callbacks.render();
     });
-    root.addEventListener('account-changed', () => { this.cloudRequest++;this.cloudCovers.clear();this.cloudItems=[];this.cloudBusy=false;this.cloudMessage='';this.cloudLoaded=false;this.refreshCloudPanel();if(this.view==='library'&&this.account.user)this.cloudAction('cloud-refresh',{}); });
+    root.addEventListener('account-changed', () => { this.reviewCloudItems=[];this.reviewCloudLesson=null;this.reviewMessage='';this.cloudRequest++;this.cloudListRequest++;this.cloudCovers.clear();const cached=this.account.user?.id?readCloudListCache(this.account.user.id):null;this.cloudItems=cached?.items||[];this.cloudCacheOnly=Boolean(cached);this.cloudBusy=false;this.cloudRefreshing=false;this.cloudMessage='';this.cloudLoaded=Boolean(cached);this.refreshCloudPanel();if(this.view==='library'&&this.account.user)this.cloudAction('cloud-refresh',{}, {silent:true}); });
     try { this.library = new LessonLibrary(); }
     catch {
       this.library = Object.create(LessonLibrary.prototype);
       this.library.lessons = []; this.library.warning = 'O armazenamento do navegador está indisponível. Permita o armazenamento para salvar aulas.';
     }
+    this.flashcards = new Flashcards(this);
     this.sharing = new PresentationSharing(this);
+    this.miniModels = new CanvasModels();
+    this.modelThumbnails = new ModelThumbnails();
     this.editorMusic = new EditorMusic(this);
     try{this.cloudLinks=JSON.parse(localStorage.getItem('sl-cloud-links')||'{}');}catch{this.cloudLinks={};}
     this.bindIconHints();
@@ -88,19 +107,20 @@ export class Studio {
     this.templateStore = createTemplateStore({
       render: () => callbacks.render(),
       onRouteChange: () => this.writeRoute('templates', null, false),
-      useDeck: (deckId, theme) => {
-        const lesson = this.library.save(createDeckFromTemplate(deckId, theme ? { theme } : {}));
+      useDeck: async (deckId, theme) => {
+        const lesson = this.library.save(await createDeckFromTemplate(deckId, theme ? { theme } : {}));
         this.open(lesson.id);
         callbacks.render();
         callbacks.toast('Apresentação aberta no editor.');
       },
       downloadDeckPptx: async (deckId, theme) => {
-        const sample = createDeckFromTemplate(deckId, theme ? { theme } : {});
+        const sample = await createDeckFromTemplate(deckId, theme ? { theme } : {});
         await this.exportVisual(sample, 'pptx');
-      }
+      },
+      onError: error => callbacks.toast(error.message || 'Não foi possível carregar o modelo.')
     });
     root.addEventListener('before-account-change',event=>{event.detail.tasks.push((async()=>{
-      if(this.groups.live)await this.groups.live.persist();else if(this.draft&&this.dirty){this.library.save(validateLesson(this.draft,{draft:true}));this.dirty=false;}
+      if(this.groups.live)await this.groups.live.persist();else if(this.draft&&this.dirty){if(!this.library.isCurrent())throw Error('A biblioteca mudou em outra aba. Baixe suas alterações em JSON antes de recarregar a página.');this.library.save(validateLesson(this.draft,{draft:true}));this.dirty=false;}
     })());});
     wireQuizEditor(root,this,callbacks);
     root.addEventListener('toggle',e=>{if(e.target.matches('.game-settings')&&e.target.isConnected)this.gameSettingsOpen=e.target.open;},true);
@@ -185,6 +205,7 @@ export class Studio {
       else if (e.target.id === 'slide-image-file') this.uploadImage(e.target.files[0]).catch(err => callbacks.toast(err.message));
       else this.change(e.target);
     });
+    window.addEventListener('popstate',()=>this.slideLoading.cancel());
     window.addEventListener('beforeunload', e => { if (this.dirty) { e.preventDefault(); e.returnValue = ''; } });
     document.addEventListener('keydown', e => {
       if (e.key === 'Escape' && (this.dialog || (this.importDialog && !this.importing))) {
@@ -212,15 +233,18 @@ export class Studio {
     else url.searchParams.delete('collab');
     let editor;if(page==='editor'){const context={tab:this.tab,slide:this.index+1,question:this.questionIndex+1,block:this.currentBlock()?.id||'',collab:this.groups?.live?.row.id||''},alias=editorShortcut(id,context);if(alias){const localSignal=url.searchParams.has('localSignal');url.search='';url.searchParams.set('edit',alias);if(localSignal)url.searchParams.set('localSignal','');editor={alias,id,...context};}}
     if (url.href === location.href && !replace&&JSON.stringify(history.state?.editor)===JSON.stringify(editor)) return;
-    history[replace ? 'replaceState' : 'pushState']({ storageLab: true,...(editor?{editor}:{}) }, '', url);
+    history[replace ? 'replaceState' : 'pushState']({ storageLab: true,...(editor?{editor}:{}),...(page==='editor' && id===this.draft?.id && this.cloudSession?{cloudEditor:{...this.cloudSession,draftId:id}}:{}) }, '', url);
   }
   restoreRoute() {
     const params = routeParams(), page = params.get('page');
     if (['editor', 'preview', 'present'].includes(page) && this.library.lessons.some(l => l.id === params.get('lesson'))) {
-      this.open(params.get('lesson'), false); this.tab = params.get('tab') === 'quiz' ? 'quiz' : 'slides';
+      this.open(params.get('lesson'), false);
+      const cloud=history.state?.cloudEditor;
+      if(page==='editor' && cloud?.draftId===this.draft.id && cloud.uid && cloud.path && cloud.remoteId && cloud.fingerprint) { const {draftId,...session}=cloud; this.cloudSession=session; }
+      this.tab = params.get('tab') === 'quiz' ? 'quiz' : 'slides';
       const selected=Math.max(0,Math.min(this.draft.slides.length-1,(Number(params.get('slide'))||1)-1));if(params.get('block'))this.selectBlock(params.get('block'));if(!this.draft.activityBlocks||this.currentBlock()?.items.includes(this.draft.slides[selected]?.id))this.index=selected;const question=Math.max(0,Math.min(this.draft.questions.length-1,(Number(params.get('question'))||1)-1));if(this.tab==='quiz'&&this.currentBlock()?.items.includes(this.draft.questions[question]?.id))this.questionIndex=question;
     } else {
-      this.view = ['shared','storage-ai','templates'].includes(page)?page:page === 'join' || (!page && params.has('s')) ? 'join' : 'library';
+      this.view = ['shared','storage-ai','templates','review','flashcards'].includes(page)?page:page === 'join' || (!page && params.has('s')) ? 'join' : 'library';
       if(this.view==='storage-ai')this.ai.freshPending=true;
       if(this.view==='templates'){
         const tplId=params.get('template');
@@ -246,7 +270,7 @@ export class Studio {
     return owner?.[this.audioField(scope)];
   }
   audioField(scope){return scope==='quiz-lobby'?'lobbyAudio':scope==='quiz-question'?'questionAudio':scope==='quiz'?'quizAudio':'audio';}
-  linkCloud(id,path){const uid=this.account.user?.id;if(!uid||!path)return;this.cloudLinks[uid]||={};this.cloudLinks[uid][id]={path,savedAt:Date.now()};try{localStorage.setItem('sl-cloud-links',JSON.stringify(this.cloudLinks));}catch{}}
+  linkCloud(id,path,fingerprint){const uid=this.account.user?.id;if(!uid||!path)return;this.cloudLinks[uid]||={};const previous=this.cloudLinks[uid][id];this.cloudLinks[uid][id]={path,savedAt:Date.now(),...(fingerprint?{fingerprint}:previous?.path===path&&previous.fingerprint?{fingerprint:previous.fingerprint}:{})};try{localStorage.setItem('sl-cloud-links',JSON.stringify(this.cloudLinks));}catch{}}
   cloudFor(lesson){const link=this.cloudLinks[this.account.user?.id]?.[lesson.id];return this.cloudItems.find(item=>item.path===link?.path||item.path==='r2:'+lesson.id||item.id===lesson.id);}
   cloudLessonIds(item){
     const linked=Object.entries(this.cloudLinks[this.account.user?.id]||{})
@@ -260,18 +284,18 @@ export class Studio {
     ]);
     return this.groups.documents.filter(row=>!listedIds.has(this.groups.lessonIds.get(row.id)));
   }
-  libraryCount(){const used=new Set(this.library.lessons.map(l=>this.cloudFor(l)?.path).filter(Boolean));return this.library.lessons.length+this.cloudItems.filter(c=>!used.has(c.path)).length+this.unmatchedShared().length;}
-  libraryCards(){const used=new Set(),cards=this.library.lessons.map((lesson,index)=>{const cloud=this.cloudFor(lesson);if(cloud)used.add(cloud.path);return this.lessonCard(lesson,index);});this.cloudItems.forEach((item,index)=>{if(!used.has(item.path))cards.push(this.cloudCard(item,index));});for(const row of this.unmatchedShared()){
+  libraryCount(){return this.library.lessons.length+this.cloudItems.length+this.unmatchedShared().length;}
+  libraryCards(){const cards=this.library.lessons.map((lesson,index)=>this.lessonCard(lesson,index));this.cloudItems.forEach((item,index)=>cards.push(this.cloudCard(item,index)));for(const row of this.unmatchedShared()){
     const lesson=this.groups.sharedLessons.get(row.id)?.lesson,cover=lesson?.thumbnail;
-    cards.push(`<article class="lesson-card shared-lesson-card"><div class="lesson-card-art ideas-art">${cover?`<img class="lesson-cover-image" decoding="async" src="${esc(cover)}" alt="">`:lesson?.slides?.length?`<div class="slide-cover-mini" inert aria-hidden="true">${canvasMarkup(presentationSlide(lesson.slides[0]),{interactive:false})}</div>`:`<div class="shared-card-symbol">${studioIcon('collaborate')}</div>`}${this.coverStorageIcon(true,true,false)}</div><div class="lesson-card-content"><h3>${esc(lesson?.title||row.title||'Aula compartilhada')}</h3><p>${esc(lesson?.description||'Aula da equipe')}</p><div class="lesson-card-meta"><span>${lesson?.slides?.length||0} slides</span><span class="storage-state cloud">Compartilhada</span></div><div class="lesson-card-primary"><button type="button" class="studio-btn card-edit" data-group-action="open" data-doc="${esc(row.id)}">Editar aula ↗</button><button type="button" class="studio-btn card-present" data-group-action="present" data-doc="${esc(row.id)}">▷ Apresentar</button></div></div></article>`);
+    cards.push(`<article class="lesson-card shared-lesson-card"><div class="lesson-card-art ideas-art">${cover?`<img class="lesson-cover-image" loading="lazy" decoding="async" src="${esc(cover)}" alt="">`:lesson?.slides?.length?`<div class="slide-cover-mini" inert aria-hidden="true">${canvasMarkup(presentationSlide(lesson.slides[0]),{interactive:false})}</div>`:`<div class="shared-card-symbol">${studioIcon('collaborate')}</div>`}${this.coverStorageIcon(true,true,false)}</div><div class="lesson-card-content"><h3>${esc(lesson?.title||row.title||'Aula compartilhada')}</h3><p>${esc(lesson?.description||'Aula da equipe')}</p><div class="lesson-card-meta"><span>${lesson?.slides?.length||0} slides</span><span class="storage-state cloud">Compartilhada</span></div><div class="lesson-card-primary"><button type="button" class="studio-btn card-edit" data-group-action="open" data-doc="${esc(row.id)}">Editar aula ↗</button><button type="button" class="studio-btn card-present" data-group-action="present" data-doc="${esc(row.id)}">▷ Apresentar</button></div></div></article>`);
   }return cards.join('');}
   cloudCard(item,index){
     const attrs=`data-cloud-index="${index}" ${this.cloudBusy?'disabled':''}`;
     const shared=this.cloudLessonIds(item).some(id=>this.groups.isShared(id));
-    return `<article class="lesson-card cloud-lesson-card"><div class="lesson-card-art cloud-card-art" data-cloud-cover="${index}"><div class="cloud-cover-placeholder" aria-hidden="true">${studioIcon('cloud')}</div>${this.coverStorageIcon(true,shared,Boolean(item.generatedByAI))}</div><div class="lesson-card-content"><h3>${esc(item.title)}</h3><p>Aula disponível na sua conta.</p><div class="lesson-card-meta"><small>${(item.bytes/1048576).toFixed(1)} MB</small><span class="storage-state cloud">${shared?'Compartilhada':'Na nuvem'}</span></div><div class="lesson-card-primary">${button('cloud-open','Editar aula ↗','card-edit',attrs)}${button('cloud-present','▷ Apresentar','card-present',attrs)}${this.cloudMenu(item,true,index)}</div></div></article>`;
+    return `<article class="lesson-card cloud-lesson-card"><div class="lesson-card-art cloud-card-art" data-cloud-cover="${index}"><div class="cloud-cover-placeholder" aria-hidden="true">${studioIcon('cloud')}</div>${this.coverStorageIcon(true,shared,Boolean(item.generatedByAI))}</div><div class="lesson-card-content"><h3>${esc(item.title)}</h3><p>${this.cloudCacheOnly?'Lista salva neste aparelho; acesso à aula depende da nuvem.':'Aula disponível na sua conta.'}</p><div class="lesson-card-meta"><small>${(item.bytes/1048576).toFixed(1)} MB</small><span class="storage-state cloud">${this.cloudCacheOnly?'Lista local':shared?'Compartilhada':'Na nuvem'}</span></div><div class="lesson-card-primary">${button('cloud-open','Editar aula ↗','card-edit',attrs)}${button('cloud-present','▷ Apresentar','card-present',attrs)}${this.cloudMenu(item,true,index)}</div></div></article>`;
   }
   coverStorageIcon(cloud, shared = false, generated = false) {
-    const name=[shared?'Compartilhada':'',cloud||shared?'Na nuvem':'Neste dispositivo',generated?'Gerada por IA':''].filter(Boolean).join(' · ');
+    const name=[shared?'Compartilhada':'',cloud&&this.cloudCacheOnly?'Nuvem não verificada':cloud||shared?'Na nuvem':'Neste dispositivo',generated?'Gerada por IA':''].filter(Boolean).join(' · ');
     return `<span class="cover-storage ${shared?'cover-shared':''} ${generated?'cover-generated':''}" role="img" aria-label="${name}" title="${name}">${shared?studioIcon('collaborate'):''}${studioIcon(cloud||shared?'cloud':'monitor')}${generated?studioIcon('robot'):''}</span>`;
   }
   watchCloudCovers(){
@@ -287,17 +311,22 @@ export class Studio {
         const key=uid+':'+item.path+':'+item.updatedAt;
         let task=this.cloudCovers.get(key);
         if(!task){
-          task=(this.coverQueue||Promise.resolve()).then(async()=>{
+          task=this.coverPool.run(async()=>{
             if(this.account.user?.id!==uid)return null;
-            try{return await readCloudCover(this.account.client,item.path);}catch{
+            const cached=await readCachedCover(uid,item);
+            if(this.account.user?.id!==uid)return null;
+            if(cached)return cached;
+            let cover;
+            try{cover=await readCloudCover(this.account.client,item.path);}catch{
               if(!item.bytes||item.bytes>5*1024*1024||this.account.user?.id!==uid)return null;
               const lesson=validateLesson(await readCloudLesson(this.account.client,item.path),{draft:true});
               const {thumbnailFor}=await import('./cover-render.js');
-              const cover=await thumbnailFor(lesson);
-              return cover?(await fetch(cover)).blob():null;
+              const image=await thumbnailFor(lesson);
+              cover=image?(await fetch(image)).blob():null;
             }
+            if(cover&&this.account.user?.id===uid)writeCachedCover(uid,item,cover);
+            return cover;
           }).catch(()=>null);
-          this.coverQueue=task;
           if(this.cloudCovers.size>=48)this.cloudCovers.delete(this.cloudCovers.keys().next().value);
           this.cloudCovers.set(key,task);
         }
@@ -313,22 +342,21 @@ export class Studio {
     for(const node of targets)this.coverObserver.observe(node);
   }
   cloudMenu(item, menu = true, index = 0) {
-    const remove = button('cloud-delete-dialog', 'Excluir da nuvem', 'danger-text', `data-cloud-path="${esc(item.path)}"`);
+    const remove = button('cloud-delete-dialog', 'Excluir da nuvem', 'danger-text', `data-cloud-path="${esc(item.path)}" ${this.cloudCacheOnly?'disabled title="Atualize a lista antes de excluir"':''}`);
     return menu ? `<details class="lesson-menu"><summary aria-label="Mais opções: ${esc(item.title)}">···</summary><div>${button('cloud-cover','Trocar capa','',`data-cloud-index="${index}"`)}${remove}</div></details>` : remove;
   }
   storageBadge(lesson){
     if(this.groups.isShared(lesson.id))return '<span class="storage-state cloud">Compartilhada</span>';
-    const cloud=this.cloudFor(lesson);
-    if(!this.cloudLoaded&&this.account.user)return '<span class="storage-state">Consultando nuvem…</span>';
-    if(!cloud)return '<span class="storage-state device">▣ Neste dispositivo</span>';
-    const savedAt=this.cloudLinks[this.account.user?.id]?.[lesson.id]?.savedAt||new Date(cloud.updatedAt).getTime();
-    const localChanges=lesson.updatedAt>savedAt;
-    return `<span class="storage-state cloud ${localChanges?'local-dirty':''}" title="${localChanges?'Há edições neste dispositivo que ainda não chegaram à nuvem.':'Cópia disponível na nuvem.'}">${localChanges?'Alterações locais':'Na nuvem'}</span>`;
+    return '<span class="storage-state device">▣ Neste dispositivo</span>';
   }
-  cloudMarkup(){if(!this.account.user)return '';return `<p class="cloud-status" role="status">${esc(this.cloudBusy||!this.cloudLoaded?'Consultando aulas na nuvem…':/^\d+ aulas? nesta conta\.$|^Nenhuma aula salva na nuvem ainda\.$/.test(this.cloudMessage)?'':this.cloudMessage)}</p>`;}
-  refreshCloudPanel(){const slot=this.root.querySelector('[data-cloud-library]');if(slot)slot.innerHTML=this.cloudMarkup();const grid=this.root.querySelector('[data-library-grid]');const count=this.root.querySelector('[data-library-count]');if(count)count.textContent=this.libraryCount();const refresh=this.root.querySelector('[data-studio-action=cloud-refresh]');if(refresh){refresh.disabled=this.cloudBusy;refresh.setAttribute('aria-busy',String(this.cloudBusy));}if(grid){const create=grid.querySelector('.create-import-card')?.outerHTML||'';grid.innerHTML=this.libraryCards()+create;fillAssetImages(grid);this.watchCloudCovers();}}
+  cloudMarkup(){if(!this.account.user)return '';const status=this.cloudMessage||(this.cloudRefreshing||!this.cloudLoaded?(this.cloudCacheOnly?'Exibindo lista salva neste aparelho; atualizando na nuvem…':'Consultando aulas na nuvem…'):(this.cloudCacheOnly?'Mostrando a lista salva neste aparelho; ela pode estar desatualizada.':''));return `<p class="cloud-status" role="status">${esc(/^\d+ aulas? nesta conta\.$|^Nenhuma aula salva na nuvem ainda\.$/.test(status)?'':status)}</p>`;}
+  refreshCloudPanel(){const slot=this.root.querySelector('[data-cloud-library]');if(slot)slot.innerHTML=this.cloudMarkup();const grid=this.root.querySelector('[data-library-grid]');const count=this.root.querySelector('[data-library-count]');if(count)count.textContent=this.libraryCount();const refresh=this.root.querySelector('[data-studio-action=cloud-refresh]');if(refresh){refresh.hidden=!this.account.user;refresh.disabled=this.cloudBusy||this.cloudRefreshing;refresh.setAttribute('aria-busy',String(this.cloudBusy||this.cloudRefreshing));}if(grid){const create=grid.querySelector('.create-import-card')?.outerHTML||'';grid.innerHTML=this.libraryCards()+create;fillAssetImages(grid);this.watchCloudCovers();}}
+  syncCloudHistory() {
+    if(this.view!=='editor'||!this.draft||!this.cloudSession)return;
+    history.replaceState({...history.state,cloudEditor:{...this.cloudSession,draftId:this.draft.id}},'',location.href);
+  }
   hasCloudCopy(lesson=this.draft) {
-    return Boolean(lesson && (this.cloudLinks[this.account.user?.id]?.[lesson.id]||this.cloudFor(lesson)));
+    return Boolean(lesson && lesson.id===this.draft?.id && this.cloudSession?.uid===this.account.user?.id);
   }
   async saveLocalEditor() {
     if(!this.groups.live){this.save();return;}
@@ -338,7 +366,7 @@ export class Studio {
       await live.persist();
       if(!live.current()||this.groups.live!==live)throw Error('A aula compartilhada mudou. Tente novamente.');
       const {lesson,ids}=await archiveImportedPages(this.draft);
-      try{if(!live.current()||this.groups.live!==live)throw Error('A aula compartilhada mudou. Tente novamente.');this.library.save(lesson);}catch(error){await removePageAssets(ids).catch(()=>{});throw error;}
+      try{if(!live.current()||this.groups.live!==live)throw Error('A aula compartilhada mudou. Tente novamente.');this.library.save(lesson);this.sharing.queueSync(lesson);}catch(error){await removePageAssets(ids).catch(()=>{});throw error;}
     } finally {
       this.saving=false;this.paintSaveButton();
       const status=document.querySelector('.save-state');
@@ -380,6 +408,8 @@ export class Studio {
         status.classList.remove('unsaved');
       }
     } catch (error) {
+      const status=document.querySelector('.save-state');
+      if(status){status.textContent='Salvo neste dispositivo · nuvem pendente';status.classList.add('unsaved');}
       this.callbacks.toast(error?.message || 'Não foi possível salvar automaticamente.');
     }
   }
@@ -391,18 +421,18 @@ export class Studio {
     // que salva simultaneamente neste dispositivo e na nuvem.
     if (linked && cloudConfigured) {
       const label = this.cloudBusy ? 'Salvando…' : needs ? 'Salvar' : 'Salvo';
-      return `<div class="editor-save-controls is-unified-cloud">${button('cloud-save', studioIcon('cloud') + '<span>' + label + '</span>', 'quiet editor-cloud-save is-unified ' + (needs ? '' : 'is-saved'),
+      return `<div class="editor-save-controls is-unified-cloud">${button('cloud-save', studioIcon('upload') + '<span>' + label + '</span>', 'quiet editor-cloud-save is-unified ' + (needs ? '' : 'is-saved'),
         `aria-label="Salvar neste dispositivo e na nuvem" title="Salvar neste dispositivo e na nuvem" ${disabled || (!needs ? 'disabled' : '')}`)}</div>`;
     }
     const label = this.cloudBusy ? 'Salvando…' : dirty ? 'Salvar' : 'Salvo';
     return `<div class="editor-save-controls">${cloudConfigured ? button('cloud-save', studioIcon('cloud') + '<span>Nuvem</span>', 'quiet editor-cloud-save ' + (linked && !needs ? 'is-saved' : ''),
-      `aria-label="Salvar na nuvem" title="Guardar uma cópia na nuvem" ${disabled}`) : ''}${button('save', studioIcon('download') + label, 'quiet ' + (dirty ? '' : 'is-saved'),
+      `aria-label="Salvar na nuvem" title="Guardar uma cópia na nuvem" ${disabled}`) : ''}${button('save', studioIcon('upload') + '<span>' + label + '</span>', 'quiet ' + (dirty ? '' : 'is-saved'),
       `aria-label="Salvar neste dispositivo" title="Salvar neste dispositivo" ${disabled || (!dirty ? 'disabled' : '')}`)}</div>`;
   }
   needsSave() {
     if(this.dirty)return true;
-    const link=this.cloudLinks[this.account.user?.id]?.[this.draft?.id];
-    return Boolean(link&&this.draft.updatedAt>link.savedAt);
+    const session=this.cloudSession;
+    return Boolean(session&&session.uid===this.account.user?.id&&this.draft.updatedAt>session.savedAt);
   }
   paintSaveButton() {
     if (this.autoSaveEnabled()) return;
@@ -411,7 +441,7 @@ export class Studio {
       button.classList.toggle('is-saved',!dirty);
       button.disabled=!this.groups.canEdit||this.cloudBusy||!dirty;
       const label=this.cloudBusy?'Salvando…':dirty?'Salvar':'Salvo';
-      if(button.textContent!==label)button.innerHTML=studioIcon('download')+label;
+      if(button.textContent!==label)button.innerHTML=studioIcon('upload')+'<span>'+label+'</span>';
     }
     const needs = this.needsSave(), linked = this.hasCloudCopy();
     for(const button of this.root.querySelectorAll('.editor-save-controls [data-studio-action=cloud-save]')){
@@ -419,14 +449,35 @@ export class Studio {
         button.classList.toggle('is-saved', !needs);
         button.disabled = !this.groups.canEdit || this.cloudBusy || !needs;
         const label = this.cloudBusy ? 'Salvando…' : needs ? 'Salvar' : 'Salvo';
-        if (button.textContent !== label) button.innerHTML = studioIcon('cloud') + '<span>' + label + '</span>';
+        if (button.textContent !== label) button.innerHTML = studioIcon('upload') + '<span>' + label + '</span>';
       } else {
         button.classList.toggle('is-saved', linked && !needs);
       }
     }
   }
+  async refreshCloud(silent=false){
+    if(!this.account.user||this.cloudBusy||this.cloudRefreshing)return;
+    const uid=this.account.user.id,request=++this.cloudListRequest,current=()=>this.cloudListRequest===request&&this.account.user?.id===uid;
+    this.cloudRefreshing=true;this.cloudMessage='';this.refreshCloudPanel();
+    // A lista de aulas não precisa esperar a consulta de grupos compartilhados.
+    this.groups.refresh().catch(()=>{});
+    try{
+      const items=await listCloudLessons(this.account.client);
+      if(!current())return;
+      this.cloudItems=items;this.cloudLoaded=true;this.cloudCacheOnly=false;this.cloudMessage=items.length?`${items.length} ${items.length===1?'aula':'aulas'} nesta conta.`:'Nenhuma aula salva na nuvem ainda.';
+      writeCloudListCache(uid,items);
+    }catch(error){
+      if(!current())return;
+      this.cloudLoaded=true;const message=error.message||'Não foi possível consultar as aulas.';
+      this.cloudMessage=this.cloudCacheOnly?message+' Mostrando a lista salva neste aparelho; ela pode estar desatualizada.':message;
+      if(!silent)this.callbacks.toast(this.cloudMessage);
+    }finally{
+      if(current()){this.cloudRefreshing=false;this.refreshCloudPanel();this.paintSaveButton();}
+    }
+  }
   async cloudAction(action, target, options = {}) {
     const silent = Boolean(options?.silent);
+    if(action==='cloud-refresh'){if(!this.account.user){if(!silent)this.account.show('login');return;}return this.refreshCloud(silent);}
     if (this.cloudBusy) return;
     if (action==='cloud-delete-dialog') {
       const item=this.cloudItems.find(file=>file.path===target.dataset.cloudPath);
@@ -434,39 +485,63 @@ export class Studio {
       return;
     }
     if (!this.account.user) { if (!silent) this.account.show('login'); return; }
-    const uid = this.account.user.id,request=++this.cloudRequest,current=()=>this.cloudRequest===request&&this.account.user?.id===uid; this.cloudBusy = true; this.cloudMessage = ''; this.refreshCloudPanel();
+    const uid = this.account.user.id,request=++this.cloudRequest,current=()=>this.cloudRequest===request&&this.account.user?.id===uid; this.cloudListRequest++;this.cloudRefreshing=false;this.cloudBusy = true; this.cloudMessage = ''; this.refreshCloudPanel();
     const saveButtons=this.root.querySelectorAll('.editor-save-controls button');
     if(action!=='cloud-refresh')for(const button of saveButtons)button.disabled=true;
     try {
       if (action === 'cloud-save') {
+        const editorDraft=this.draft;
         await this.saveLocalEditor();
+        if(!current() || this.draft!==editorDraft || this.view!=='editor')return;
+        const localLesson = validateLesson(await hydrateLesson(this.draft, true), { draft: true });
+        const session=this.cloudSession?.uid===uid?this.cloudSession:null;
+        const lesson = session ? {...localLesson,id:session.remoteId} : localLesson;
         if(!current())return;
-        const lesson = validateLesson(await hydrateLesson(this.draft, true), { draft: true });
-        if(!current())return;
+        const fingerprint = await cloudFingerprint(lesson);
+        let existingCloud = this.cloudFor(lesson);
+        const link = session ? {path:session.path,fingerprint:session.fingerprint} : this.cloudLinks[uid]?.[lesson.id];
+        // Mesmo sem metadados locais, verifique se outra máquina já criou o arquivo.
+        if(!existingCloud && !link){
+          const items=await listCloudLessons(this.account.client);
+          if(!current())return;
+          existingCloud=items.find(item=>item.path==='r2:'+lesson.id||item.id===lesson.id);
+        }
+        const path = existingCloud?.path || link?.path;
+        if (path) {
+          const remote = validateLesson(await readCloudLesson(this.account.client,path), {draft:true});
+          const remoteFingerprint = await cloudFingerprint(remote);
+          if (!current()) return;
+          if (remoteFingerprint !== fingerprint && remoteFingerprint !== link?.fingerprint) {
+            throw Error('A aula na nuvem mudou desde que foi aberta. Suas alterações foram guardadas neste dispositivo; abra novamente o cartão da nuvem para ver a versão atual.');
+          }
+        }
         if(!silent)this.callbacks.toast('Salvando aula neste dispositivo e na nuvem…');
         const {thumbnailFor}=await import('./cover-render.js');
         const cover=await thumbnailFor(lesson).catch(()=>'');
         if(!current())return;
         const stored = await saveCloudLesson(this.account.client, lesson, cover);
-        if(!current())return;this.linkCloud(lesson.id,stored.path);
-        try{const items=await listCloudLessons(this.account.client);if(!current())return;this.cloudItems=items;this.cloudLoaded=true;this.cloudMessage=items.length?`${items.length} ${items.length===1?'aula':'aulas'} nesta conta.`:'Aula enviada. Atualize os arquivos para conferir a lista.';}catch{if(!current())return;this.cloudLoaded=true;this.cloudMessage='A aula foi salva, mas a lista não pôde ser atualizada. Clique em Atualizar arquivos.';}
-        if(!silent)this.callbacks.toast(stored.coverSynced===false?'Aula salva neste dispositivo e na nuvem. A capa da lista aguarda a atualização do Worker.':stored.compressed ? 'Aula salva neste dispositivo e na nuvem. Compressão economizou ' + Math.round((1 - stored.bytes / stored.originalBytes) * 100) + '%.' : 'Aula salva neste dispositivo e na nuvem.');
-      } else if (action === 'cloud-refresh') {
-        const refreshGroups=this.groups.refresh().catch(()=>{});
-        const items = await listCloudLessons(this.account.client).finally(()=>refreshGroups);
-        if (current()) { this.cloudLoaded=true;this.cloudItems = items; this.cloudMessage = items.length ? `${items.length} ${items.length===1?'aula':'aulas'} nesta conta.` : 'Nenhuma aula salva na nuvem ainda.'; }
+        if(!current())return;
+        if(!session)this.linkCloud(lesson.id,stored.path,fingerprint);
+        if(this.view==='editor' && this.draft===editorDraft){
+          this.cloudSession={uid,path:stored.path,remoteId:lesson.id,fingerprint,savedAt:Date.now()};
+          this.syncCloudHistory();
+        }
+        clearCloudListCache(uid);if(this.cloudLoaded)this.cloudCacheOnly=true;
+        try{const items=await listCloudLessons(this.account.client);if(!current())return;this.cloudItems=items;this.cloudLoaded=true;this.cloudCacheOnly=false;writeCloudListCache(uid,items);this.cloudMessage=items.length?`${items.length} ${items.length===1?'aula':'aulas'} nesta conta.`:'Aula enviada. Atualize os arquivos para conferir a lista.';}catch{if(!current())return;this.cloudLoaded=true;this.cloudMessage='A aula foi salva, mas a lista não pôde ser atualizada. Clique em Atualizar arquivos.';}
+        if(!silent)this.callbacks.toast(stored.coverSynced===false?'Aula salva neste dispositivo e na nuvem. A capa da lista aguarda a atualização do Worker.':'Aula salva neste dispositivo e na nuvem.');
       } else if (action === 'cloud-delete') {
         const dialog=this.dialog;
-        if(dialog?.type!=='cloud-delete'||dialog.uid!==uid)return;
+        if(dialog?.type!=='cloud-delete'||dialog.uid!==uid||this.cloudCacheOnly)return;
         await deleteCloudLesson(this.account.client,dialog.item.path);
         if(!current())return;
         this.cloudItems=this.cloudItems.filter(item=>item.path!==dialog.item.path);
+        clearCloudListCache(uid);if(!this.cloudCacheOnly)writeCloudListCache(uid,this.cloudItems);
         for(const [id,link] of Object.entries(this.cloudLinks[uid]||{}))if(link.path===dialog.item.path)delete this.cloudLinks[uid][id];
         try{localStorage.setItem('sl-cloud-links',JSON.stringify(this.cloudLinks));}catch{}
         this.dialog=null;
         this.callbacks.toast('Aula excluída da nuvem.');
       } else if (['cloud-open','cloud-present','cloud-cover'].includes(action)) {
-        const item = this.cloudItems[Number(target.dataset.cloudIndex)]; if (!item) throw Error('Atualize a lista de arquivos.');
+        const item = this.cloudItems[Number(target.dataset.cloudIndex)] || (target.dataset.cloudPath?{path:target.dataset.cloudPath}:null); if (!item) throw Error('Atualize a lista de arquivos.');
         if(action==='cloud-present')this.requestPresentationFullscreen();
         const input = await readCloudLesson(this.account.client, item.path);
         if (!current()) return;
@@ -476,14 +551,19 @@ export class Studio {
           return;
         }
         if(!current())return;
-        const archived = await archiveImportedPages(parsed);
+        // Cada cartão abre apenas sua própria origem. A nuvem nunca substitui
+        // uma aula da biblioteca local, mesmo quando os IDs antigos coincidem.
+        const cloudId=item.path.startsWith('r2:')?item.path.slice(3):parsed.id;
+        if(action==='cloud-present'){await this.launch(parsed,false,false);return;}
+        if(action==='cloud-cover'){await this.openCoverDialog(parsed,{path:item.path,uid});return;}
+        const fingerprint=await cloudFingerprint(parsed);
+        const archived=await archiveImportedPages(parsed);
         if(!current()){await removePageAssets(archived.ids).catch(()=>{});return;}
-        let saved;
-        try { const linked=Object.entries(this.cloudLinks[uid]||{}).find(([,v])=>v.path===item.path)?.[0];const cloudId=item.path.startsWith('r2:')?item.path.slice(3):parsed.id;saved = this.library.save({...archived.lesson,id:linked||cloudId});this.linkCloud(saved.id,item.path); }
-        catch (error) { await removePageAssets(archived.ids).catch(() => {}); throw error; }
-        if(action==='cloud-present')await this.launch(saved,false,false);else if(action==='cloud-cover')this.openCoverDialog(saved);else this.open(saved.id);
+        const working={...archived.lesson,id:createUuid()};
+        this.open(working.id,true,working);
+        this.cloudSession={uid,path:item.path,remoteId:cloudId,fingerprint,savedAt:Date.now()};this.syncCloudHistory();
       }
-    } catch (error) { if(current()){this.cloudLoaded=true;this.cloudMessage=error.message||'Não foi possível consultar as aulas. Clique em Atualizar arquivos para tentar novamente.';this.callbacks.toast(this.cloudMessage);} }
+    } catch (error) { if(current()){this.cloudLoaded=true;this.cloudMessage=error.message||'Não foi possível consultar as aulas. Clique em Atualizar arquivos para tentar novamente.';if(!silent)this.callbacks.toast(this.cloudMessage);else if(action==='cloud-save')throw error;} }
     finally {
       if(current()){
         this.cloudBusy = false;
@@ -498,12 +578,15 @@ export class Studio {
           this.callbacks.render();
         }
         if (pendingAuto && this.autoSaveEnabled()) this.scheduleAutoSave(450);
+        if(action==='cloud-cover')this.refreshCloud(true);
       }
     }
   }
   syncAudioUi(card, scope, audio) {
     if (!audio) return;
-    const rate = Math.max(.5, Math.min(2, Number(audio.rate) || 1));
+    // Sem rate escolhido, a trilha entra no slowed padrão (0.85) em vez de 1.0:
+    // é o efeito que a turma conhece como "slowed + reverb".
+    const rate = Math.max(.5, Math.min(2, Number(audio.rate) || .85));
     const slowed = rate < 0.999;
     const preview = card?.querySelector('[data-audio-preview]');
     if (preview) applyAudioPlayback(preview, audio);
@@ -543,7 +626,20 @@ export class Studio {
     return `<button class="studio-wordmark" data-studio-action="library" aria-label="Storage Lab, biblioteca"><img class="lab-logo" src="${brandUrl}" alt=""><span>storage<span>lab.</span></span></button>`;
   }
   navigationMarkup() {
-    return `<nav>${button('library', studioIcon('library')+' Biblioteca de aulas', this.view === 'library' ? 'rail-link active' : 'rail-link','aria-label="Biblioteca de aulas"')}${button('templates', studioIcon('templates')+' Catálogo', this.view === 'templates' ? 'rail-link active' : 'rail-link','aria-label="Catálogo de apresentações"')}${button('join', studioIcon('join')+' Entrar em uma sala', this.view === 'join' ? 'rail-link active' : 'rail-link','aria-label="Entrar em uma sala"')}${button('shared',studioIcon('collaborate')+' Compartilhados',this.view==='shared'?'rail-link active':'rail-link','aria-label="Compartilhados"')} ${button('storage-ai',studioIcon('sparkle')+' Storage AI',this.view==='storage-ai'?'rail-link active':'rail-link','aria-label="Storage AI"')}<button type="button" class="studio-btn rail-link" data-social-action="open" aria-label="Chat">${studioIcon('chat')} Chat <b data-chat-badge class="chat-badge" ${this.social.badge?'':'hidden'}>${this.social.badge||''}</b></button></nav>`;
+    const tabs = [
+      ['library', 'library', 'Biblioteca de aulas', 'Biblioteca de aulas'],
+      ['templates', 'templates', 'Catálogo', 'Catálogo de apresentações'],
+      ['join', 'join', 'Entrar em uma sala', 'Entrar em uma sala'],
+      ['shared', 'collaborate', 'Compartilhados', 'Compartilhados'],
+      ['review', 'fields', 'Revisar questões', 'Revisar questões'],
+      ['flashcards', 'flashcards', 'Flashcards', 'Flashcards'],
+      ['storage-ai', 'sparkle', 'Storage AI', 'Storage AI']
+    ];
+    const links = tabs.map(([action, icon, text, label]) => {
+      const active = this.view === action;
+      return button(action, studioIcon(icon) + ' ' + text, active ? 'rail-link active' : 'rail-link', `aria-label="${label}" title="${label}"${active ? ' aria-current="page"' : ''}`);
+    }).join('');
+    return `<nav>${links}<button type="button" class="studio-btn rail-link" data-social-action="open" aria-label="Chat" title="Chat">${studioIcon('chat')} Chat <b data-chat-badge class="chat-badge" ${this.social.badge?'':'hidden'}>${this.social.badge||''}</b></button></nav>`;
   }
   railMarkup(closeButton = '') {
     const brand = this.brandMarkup();
@@ -558,6 +654,9 @@ export class Studio {
       </div>
     </aside>`;
   }
+  compactFlashcardsRailMarkup() {
+    return `<aside class="studio-rail fc-compact-rail"><button type="button" class="ai-nav-toggle fc-open-navigation" data-studio-action="open-navigation" aria-label="Abrir menu" aria-controls="studio-navigation" aria-expanded="false" title="Abrir menu">${studioIcon('sidebar')}</button>${this.navigationMarkup()}<div class="rail-footer"><div class="rail-quick-actions">${button('new',studioIcon('add')+'<span>Nova aula</span>','quiet','aria-label="Nova aula" title="Nova aula"')}${button('upload-slides',studioIcon('upload')+'<span>Importar slides</span>','quiet','aria-label="Importar slides" title="Importar slides"')}</div></div></aside>`;
+  }
   // Barra superior do celular: logo, perfil e um único botão que abre o menu
   // lateral. Antes os atalhos ficavam espremidos ao lado da logo e o perfil
   // ocupava uma faixa inteira embaixo, o que empurrava o conteúdo e crescia
@@ -565,20 +664,40 @@ export class Studio {
   topbarMarkup() {
     const closeIcon = '<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
     const close = `<button type="button" class="ai-nav-toggle" data-studio-action="close-navigation" aria-label="Fechar menu" title="Fechar menu" autofocus>${closeIcon}</button>`;
+    const outsideClose = this.view === 'flashcards' && this.flashcards.screen === 'study' ? `<button type="button" class="ai-nav-toggle fc-drawer-close" data-studio-action="close-navigation" aria-label="Fechar menu" title="Fechar menu">${closeIcon}</button>` : '';
     return `<header class="studio-header studio-topbar"><button type="button" class="ai-nav-toggle" data-studio-action="open-navigation" aria-label="Abrir menu" aria-controls="studio-navigation" aria-expanded="false" title="Abrir menu">${studioIcon('sidebar')}</button>${this.brandMarkup()}<span data-account-profile>${this.account.profile()}</span></header>
-      <dialog id="studio-navigation" class="ai-drawer studio-drawer" aria-label="Menu do Storage Lab">${this.railMarkup(close)}</dialog>`;
+      <dialog id="studio-navigation" class="ai-drawer studio-drawer" aria-label="Menu do Storage Lab">${this.railMarkup(close)}${outsideClose}</dialog>`;
   }
   shell(content) {
     const editor = this.view === 'editor';
     const ai = this.view === 'storage-ai';
     const header = editor ? '' : ai ? this.ai.navigationMarkup() : this.topbarMarkup();
-    return `<div class="studio-shell ${editor ? 'editor-shell' : ai ? 'ai-shell' : ''}">${editor || ai ? '' : this.railMarkup()}<div class="studio-body">${header}${content}</div></div>${this.dialogMarkup()}${this.importMarkup()}${this.sharing.markup()}<div data-remote-dialog>${this.remote.dialog()}</div><div data-account-dialog></div><div data-chat-slot>${this.chat.markup()}</div><div data-social-slot>${this.social.markup()}</div><input type="file" id="import-slides-file" accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>`;
+    const focusCards=this.view==='flashcards'&&this.flashcards.screen==='study';
+    return `<div class="studio-shell ${editor ? 'editor-shell' : ai ? 'ai-shell' : focusCards ? 'fc-focus-shell' : ''}">${editor || ai ? '' : focusCards ? this.compactFlashcardsRailMarkup() : this.railMarkup()}<div class="studio-body">${header}${content}</div></div>${this.dialogMarkup()}${this.importMarkup()}${this.sharing.markup()}<div data-remote-dialog>${this.remote.dialog()}</div><div data-account-dialog></div><div data-chat-slot>${this.chat.markup()}</div><div data-social-slot>${this.social.markup()}</div><input type="file" id="import-slides-file" accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>`;
   }
   markup() {
     if (this.view==='ai-generation') return this.shell(this.ai.generationMarkup());
     if (this.view === 'editor') return this.editor();
+    if (this.view === 'review') return this.shell(reviewMarkup(this));
+    if (this.view === 'flashcards') return this.shell(this.flashcards.markup());
     if (this.view === 'templates') return this.shell(`<main class="studio-templates">${this.templateStore.markup()}</main>`);
-    if (this.view === 'join') return this.shell(`<main class="studio-join"><svg class="join-waves" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path d="M-50 360C190 180 295 510 525 340S820 165 1050 315"/><path d="M-50 415C180 235 300 540 520 395S805 215 1050 360"/><path d="M-50 470C185 295 315 605 540 450S840 295 1050 410"/></svg><div class="join-intro"><h1>Entre na sala<br>e participe <em>ao vivo.</em></h1><p>Use o código compartilhado pelo professor ou aponte a câmera para o QR Code da apresentação.</p><div class="join-illustration join-orbit" aria-hidden="true">${[['🚀','⚡','🦉'],['🤖','🎮','👾'],['🦊','🐸','🪐']].map((icons,i)=>`<div class="join-float" style="--float:${i}">${icons.map((icon,j)=>`<span style="--cycle:${j}">${avatarContent(icon)}</span>`).join('')}</div>`).join('')}</div></div>${this.callbacks.joinForm()}</main>`);
+    if (this.view === 'join') return this.shell(`<main class="studio-join join-v3">
+      <svg class="join-waves" viewBox="0 0 1000 600" preserveAspectRatio="none" aria-hidden="true"><path d="M-50 360C190 180 295 510 525 340S820 165 1050 315"/><path d="M-50 415C180 235 300 540 520 395S805 215 1050 360"/><path d="M-50 470C185 295 315 605 540 450S840 295 1050 410"/></svg>
+      <section class="join-intro">
+        <span class="join-eyebrow">${studioIcon('join')} AULA AO VIVO</span>
+        <h1>Entre na sala<br>e participe <em>ao vivo.</em></h1>
+        <p>Use o código de 6 números que o professor mostrou, ou aponte a câmera para o QR Code da apresentação.</p>
+        <ul class="join-steps">
+          <li><b>1</b><span>Digite o código</span></li>
+          <li><b>2</b><span>Escolha seu nome e avatar</span></li>
+          <li><b>3</b><span>Responda pelo dispositivo</span></li>
+        </ul>
+        <div class="join-mascots" aria-hidden="true">
+          ${['🤖','🦊','🚀','🦉','🎮','👾'].map((icon, i) => `<span style="--i:${i}">${icon}</span>`).join('')}
+        </div>
+      </section>
+      ${this.callbacks.joinForm()}
+    </main>`);
     if(this.view==='storage-ai')return this.shell(this.ai.createMarkup());
     if(this.view==='shared')return this.shell(`<main class="studio-library shared-library">${this.groups.markup()}</main>`);
     return this.libraryMarkup();
@@ -589,21 +708,30 @@ export class Studio {
       <div data-live-sessions>${this.remote.markup()}</div>${showcaseMarkup()}
 
 
-      <section class="library-section"><div class="library-section-title"><h2>Minha biblioteca <span data-library-count>${this.libraryCount()}</span></h2><div class="library-actions">${button('open-templates', studioIcon('templates') + ' Catálogo', 'quiet')}<button type="button" data-studio-action="storage-ai" class="studio-btn storage-ai-primary"><img class="storage-ai-btn-icon" src="${storageAiIconUrl}" alt="" aria-hidden="true"><span>Criar com IA</span></button>${this.account.user?button('cloud-refresh',studioIcon('reload'),'quiet editor-icon',`aria-label="Recarregar aulas" title="Recarregar aulas" ${this.cloudBusy?'disabled':''}`):''}</div></div><div class="lesson-card-grid" data-library-grid>${this.libraryCards()}<div class="new-lesson-card create-import-card"><button class="create-half" data-studio-action="new"><span>+</span><strong>Nova apresentação</strong><small>Comece em branco ou pelo catálogo</small></button><div class="import-half"><span>↥</span><strong>Já tem o arquivo?</strong><small>Importe slides do computador</small><div>${button('upload-slides', 'Importar PDF / PPTX', 'quiet')}${button('import', 'Importar JSON', 'quiet')}</div></div></div></div></section><div data-cloud-library>${this.cloudMarkup()}</div><input type="file" id="import-lesson-file" accept=".json,application/json" hidden></main>`);
+      <section class="library-section"><div class="library-section-title"><h2>Minha biblioteca <span data-library-count>${this.libraryCount()}</span></h2><div class="library-actions">${button('open-templates', studioIcon('templates') + ' Catálogo', 'quiet')}<button type="button" data-studio-action="storage-ai" class="studio-btn storage-ai-primary" data-only-touch><img class="storage-ai-btn-icon" src="${storageAiIconUrl}" alt="" aria-hidden="true"><span>Criar com IA</span></button>${button('cloud-refresh',studioIcon('reload'),'quiet editor-icon',`aria-label="Recarregar aulas" title="Recarregar aulas" ${!this.account.user?'hidden':''} ${this.cloudBusy||this.cloudRefreshing?'disabled':''}`)}</div></div><div class="lesson-card-grid" data-library-grid>${this.libraryCards()}<div class="new-lesson-card create-import-card"><button class="create-half" data-studio-action="new"><span>+</span><strong>Nova apresentação</strong><small>Comece em branco ou pelo catálogo</small></button><div class="import-half"><span>↥</span><strong>Já tem o arquivo?</strong><small>Importe slides do computador</small><div>${button('upload-slides', 'Importar PDF / PPTX', 'quiet')}${button('import', 'Importar JSON', 'quiet')}</div></div></div></div></section><div data-cloud-library>${this.cloudMarkup()}</div><footer class="studio-legal-footer"><p class="studio-legal-tagline">Ideias que ganham vida<br>© ${new Date().getFullYear()} storagelab. Todos os direitos reservados.</p><nav aria-label="Informações do Storage Lab"><a href="./privacidade.html?versao=legal-20261117m">Política de Privacidade</a><a href="./termos.html?versao=legal-20261117m">Termos de Uso</a><a href="mailto:jonarasgames@gmail.com">Contato <span aria-hidden="true">↗</span></a></nav></footer><input type="file" id="import-lesson-file" accept=".json,application/json" hidden></main>`);
   }
   lessonCard(l, index = 0) {
     const model=l.id==='hdd-ssd-demo';
-    const cloud = this.cloudFor(l);
+    const cloud = null;
     const questionTotal = totalQuestionCount(l);
     const firstSlide=l.slides[0];
     const firstSlideImage=firstSlide&&(firstSlide.image||firstSlide.assetId?firstSlide:firstSlide.elements?.find(e=>e.type==='image'&&(e.image||e.assetId)));
     const cover=firstSlideImage&&!l.generatedByAI?{...firstSlideImage,sourceType:firstSlideImage.sourceType||'pdf',imageAlt:firstSlideImage.imageAlt||firstSlide?.title}:null;
-    return `<article class="lesson-card" style="--card-index:${Math.min(index, 6)}"><div class="lesson-card-art ${model ? 'hardware-art' : 'ideas-art'}">${l.thumbnail?`<img class="lesson-cover-image" decoding="async" src="${esc(l.thumbnail)}" alt="">`:cover?assetImage(cover,'imported-cover lesson-cover-image'):model? `<div aria-hidden="true">${deviceArt()}<span>EXPLORE POR DENTRO</span></div>`:`<div class="slide-cover-mini" inert aria-hidden="true">${canvasMarkup(presentationSlide(l.slides[0]),{interactive:false})}</div>`}${this.coverStorageIcon(Boolean(cloud),this.groups.isShared(l.id),Boolean(l.generatedByAI))}<span class="card-art-number">${String(l.slides.length).padStart(2, '0')}</span></div><div class="lesson-card-content"><h3>${esc(l.title || 'Aula sem título')}</h3><p>${esc(l.description || 'Sem descrição')}</p><div class="lesson-card-meta"><span>${l.slides.length} ${l.slides.length === 1 ? 'slide' : 'slides'}</span><span>${questionTotal} ${questionTotal === 1 ? 'pergunta' : 'perguntas'}</span>${this.storageBadge(l)}</div><div class="lesson-card-primary">${button('edit', 'Editar aula ↗', 'card-edit', `data-id="${esc(l.id)}" aria-label="Editar aula: ${esc(l.title)}"`)}${button('present', '▷ Apresentar', 'card-present studio-launch', `data-id="${esc(l.id)}" ${this.launching ? 'disabled' : ''}`)}<details class="lesson-menu"><summary aria-label="Mais opções: ${esc(l.title)}">···</summary><div>${button('rename', 'Renomear', '', `data-id="${esc(l.id)}"`)}${button('duplicate', 'Duplicar', '', `data-id="${esc(l.id)}"`)}${button('cover', 'Trocar capa', '', `data-id="${esc(l.id)}"`)}${button('export-pdf','Exportar PDF','',`data-id="${esc(l.id)}"`)}${button('export-pptx','Exportar PPTX','',`data-id="${esc(l.id)}"`)}${cloud?this.cloudMenu(cloud,false):''}${button('delete', cloud?'Excluir do dispositivo':'Excluir aula', 'danger-text', `data-id="${esc(l.id)}"`)}</div></details></div></div></article>`;
+    return `<article class="lesson-card" style="--card-index:${Math.min(index, 6)}"><div class="lesson-card-art ${model ? 'hardware-art' : 'ideas-art'}">${l.thumbnail?`<img class="lesson-cover-image" loading="lazy" decoding="async" src="${esc(l.thumbnail)}" alt="">`:cover?assetImage(cover,'imported-cover lesson-cover-image'):model? `<div aria-hidden="true">${deviceArt()}<span>EXPLORE POR DENTRO</span></div>`:`<div class="slide-cover-mini" inert aria-hidden="true">${canvasMarkup(presentationSlide(l.slides[0]),{interactive:false})}</div>`}${this.coverStorageIcon(Boolean(cloud),this.groups.isShared(l.id),Boolean(l.generatedByAI))}<span class="card-art-number">${String(l.slides.length).padStart(2, '0')}</span></div><div class="lesson-card-content"><h3>${esc(l.title || 'Aula sem título')}</h3><p>${esc(l.description || 'Sem descrição')}</p><div class="lesson-card-meta"><span>${l.slides.length} ${l.slides.length === 1 ? 'slide' : 'slides'}</span><span>${questionTotal} ${questionTotal === 1 ? 'pergunta' : 'perguntas'}</span>${this.storageBadge(l)}</div><div class="lesson-card-primary">${button('edit', 'Editar aula ↗', 'card-edit', `data-id="${esc(l.id)}" aria-label="Editar aula: ${esc(l.title)}"`)}${button('present', '▷ Apresentar', 'card-present studio-launch', `data-id="${esc(l.id)}" ${this.launching ? 'disabled' : ''}`)}<details class="lesson-menu"><summary aria-label="Mais opções: ${esc(l.title)}">···</summary><div>${button('rename', 'Renomear', '', `data-id="${esc(l.id)}"`)}${button('duplicate', 'Duplicar', '', `data-id="${esc(l.id)}"`)}${button('cover', 'Trocar capa', '', `data-id="${esc(l.id)}"`)}${button('export-pdf','Exportar PDF','',`data-id="${esc(l.id)}"`)}${button('export-pptx','Exportar PPTX','',`data-id="${esc(l.id)}"`)}${cloud?this.cloudMenu(cloud,false):''}${button('delete', cloud?'Excluir do dispositivo':'Excluir aula', 'danger-text', `data-id="${esc(l.id)}"`)}</div></details></div></div></article>`;
   }
   editor() {
     const l = this.draft;
-    const questionTotal = totalQuestionCount(l);
-    return this.shell(`<main class="studio-editor ${this.metaExpanded ? 'expanded-meta' : ''}">${this.groups.editorMarkup()}<div class="editor-heading"><div class="editor-heading-main">${button('library', studioIcon('chevron'), 'quiet editor-back editor-icon', 'aria-label="Voltar" title="Voltar"')}<div class="editor-title-block"><strong class="editor-title">${esc(l.title)}</strong><span class="editor-heading-meta">${this.groups.live?`<span class="editor-group-presence" data-collab-status>${this.groups.statusMarkup()}</span>`:`<span class="editor-heading-hint">${l.slides.length} ${l.slides.length===1?'slide':'slides'} · ${questionTotal} ${questionTotal===1?'pergunta':'perguntas'}</span>`}</span></div></div><div class="editor-context">${this.editorMusic.headerMarkup()}<span data-account-profile>${this.account.profile()}</span></div></div><div class="editor-command-row"><button type="button" class="studio-btn mobile-activity-list" data-studio-action="list-activities">${studioIcon('sequence')}<span>Roteiro da aula</span></button><div class="mobile-editor-history">${this.tab==='slides'&&this.visualMode&&!isLiveStage(this.currentBlock()?.type)?this.designer.historyMarkup():''}</div><div class="mobile-primary-actions">${this.editorSaveControls()}${this.tab==='slides'&&this.visualMode&&!isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-storage-ai="toggle" aria-label="storageAI" title="storageAI" aria-pressed="${Boolean(this.ai.open)}" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}</button>`:''}${this.tab==='slides'&&isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-studio-action="stage-ai-assist" aria-label="Storage AI nesta etapa" title="Storage AI nesta etapa" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}</button>`:''}${button('present-draft','▷','accent studio-launch','aria-label="Apresentar" title="Apresentar" '+(this.launching?'disabled':''))}</div><div class="editor-tabs" role="tablist" aria-label="Conteúdo da aula">${activityTabs(l,this.tab,this.currentBlock()?.id,this.groups.canEdit)}</div><button type="button" class="studio-btn quiet mobile-editor-actions" data-studio-action="mobile-actions" aria-expanded="false" aria-controls="editor-actions" aria-label="Opções da aula" title="Opções da aula">···</button><div class="editor-top-actions" id="editor-actions"><div class="mobile-actions-heading"><strong>Opções da aula</strong><button type="button" class="studio-btn" data-studio-action="close-mobile-actions" aria-label="Fechar opções">×</button></div><details class="editor-more"><summary aria-label="Mais opções da aula">${studioIcon('more')}<span class="mobile-action-label">Projeto</span></summary><div>${button('rename-draft','Renomear','quiet','aria-label="Editar título e descrição"')}${button('export-draft','Baixar JSON','quiet')}</div></details>${this.tab === 'slides'&&!isLiveStage(this.currentBlock()?.type) ? button('toggle-visual', studioIcon('fields') + '<span>' + (this.visualMode ? 'Campos' : 'Editor visual') + '</span>', 'quiet') : ''}<details class="editor-more editor-download"><summary aria-label="Baixar apresentação" title="Baixar apresentação">${studioIcon('download')}<span class="mobile-action-label">Baixar</span></summary><div>${button('export-pdf','Baixar PDF','quiet')}${button('export-pptx','Baixar PPTX','quiet')}${this.tab==='slides'?button('export-png','Baixar PNG deste slide','quiet'):''}</div></details><details class="editor-more editor-sharing"><summary aria-label="Compartilhar e colaborar" title="Compartilhar e colaborar">${studioIcon('share')}<span class="mobile-action-label">Compartilhar</span></summary><div><button type="button" class="studio-btn quiet" data-group-action="share">${studioIcon('collaborate')} Colaborar</button><button type="button" class="studio-btn quiet" data-chat-action="open">${studioIcon('chat')} Chat</button>${button('share-presentation',studioIcon('share')+' Compartilhar','quiet')}</div></details>${this.tab==='slides'&&this.visualMode&&!isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-storage-ai="toggle" aria-label="Storage AI" title="Storage AI" aria-pressed="${Boolean(this.ai.open)}" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}<span class="mobile-action-label">storageAI</span></button>`:''}${this.editorSaveControls()}${this.tab==='slides'&&isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-studio-action="stage-ai-assist" aria-label="Storage AI nesta etapa" title="Storage AI nesta etapa" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}<span class="mobile-action-label">storageAI</span></button>`:''}${button('present-draft', 'Apresentar ↗', 'accent studio-launch', this.launching ? 'disabled' : '')}</div></div><div class="editor-workspace ${this.visualMode && this.tab === 'slides' ? 'visual-workspace' : ''}"><aside class="editor-outline" data-outline-lesson="${esc(l.id)}"><div class="outline-heading"><span>${this.currentBlock()?.type==='poll'?'ENQUETES':isGameType(this.currentBlock()?.type)?blockNames[this.currentBlock().type].toUpperCase():this.tab === 'slides' ? 'SEQUÊNCIA DA AULA' : 'PERGUNTAS'}</span></div><div class="outline-actions">${this.itemActions(this.tab==='slides'?'slide':'question',this.tab==='slides'?this.index:this.questionIndex,this.tab==='slides'?l.slides.length:l.questions.length)}${button(this.tab === 'slides' ? 'add-slide' : 'add-question', '+', 'outline-add', `aria-label="${this.tab === 'slides' ? 'Adicionar slide' : 'Adicionar pergunta'}"`)}</div><div class="outline-items">${this.visibleItems().map(({item,index:i}) => `<button class="outline-item ${i === (this.tab === 'slides' ? this.index : this.questionIndex) ? 'active' : ''}" data-studio-action="${this.tab === 'slides' ? 'select-slide' : 'select-question'}" data-index="${i}">${this.tab==='slides'?this.slideThumbnail(item):''}<span>${String(i + 1).padStart(2, '0')}</span><div><strong ${i === (this.tab === 'slides' ? this.index : this.questionIndex) ? 'data-current-label' : ''}>${esc((this.tab === 'slides' ? item.title : item.text) || 'Sem título')}</strong><small>${this.tab === 'slides' ? (item.poll ? 'Enquete' : item.game ? gameNames[item.game.type] : kindLabel(item.kind)) : esc(item.difficulty) + ' · ' + item.seconds + ' s'}</small></div>${this.tab==='slides'&&this.groups.live?`<span class="collaborator-avatars outline-presence" data-slide-presence="${esc(item.id)}"></span>`:''}</button>`).join('')}</div></aside><section class="editor-form-area">${this.tab==='quiz'?gameSettingsMarkup(l,this.gameSettingsOpen):!this.visualMode&&!isLiveStage(this.currentBlock()?.type)&&l.slides[this.index].kind!=='canvas'?audioEditor(l.slides[this.index].audio,'slide'):''}${this.tab === 'slides' ? this.currentBlock()?.type==='poll'?this.pollBlockEditor():isGameType(this.currentBlock()?.type)?this.stages.markup():(this.visualMode ? this.itemToolbar('slide', this.index, l.slides.length) + this.mobileSlidePreviews() + this.designer.markup(false,false) : this.slideEditor()) + (this.visualMode?'':this.slideActivities()) : this.quizEditor()}</section><aside class="editor-preview-area"><span class="studio-kicker">UM OLHAR DA TURMA</span><div id="editor-mini-preview">${this.previewMarkup()}</div></aside></div></main>`);
+    const questionTotal = totalQuestionCount(l), slidesTotal=exportableSlides(l).length;
+    return this.shell(`<main class="studio-editor ${this.metaExpanded ? 'expanded-meta' : ''}">${this.groups.editorMarkup()}<div class="editor-heading"><div class="editor-heading-main">${button('library', studioIcon('chevron'), 'quiet editor-back editor-icon', 'aria-label="Voltar" title="Voltar"')}<div class="editor-title-block"><strong class="editor-title">${esc(l.title)}</strong><span class="editor-heading-meta">${this.groups.live?`<span class="editor-group-presence" data-collab-status>${this.groups.statusMarkup()}</span>`:`<span class="editor-heading-hint">${slidesTotal} ${slidesTotal===1?'slide':'slides'} · ${questionTotal} ${questionTotal===1?'pergunta':'perguntas'}</span>`}</span></div></div><div class="editor-context">${this.editorMusic.headerMarkup()}<span data-account-profile>${this.account.profile()}</span></div></div><div class="editor-command-row"><div class="mobile-editor-history">${this.tab==='slides'&&this.visualMode&&!isLiveStage(this.currentBlock()?.type)?this.designer.historyMarkup():''}</div><div class="mobile-right-actions"><button type="button" class="studio-btn mobile-activity-list" data-studio-action="list-activities" aria-label="Roteiro" title="Roteiro">${studioIcon('sequence')}<span>Roteiro</span></button><div class="mobile-primary-actions">${this.editorSaveControls()}${this.tab==='slides'&&this.visualMode&&!isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-storage-ai="toggle" aria-label="storageAI" title="storageAI" aria-pressed="${Boolean(this.ai.open)}" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}</button>`:''}${this.tab==='slides'&&isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-studio-action="stage-ai-assist" aria-label="Storage AI nesta etapa" title="Storage AI nesta etapa" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}</button>`:''}<details class="editor-more editor-download mobile-direct-menu"><summary aria-label="Baixar apresentação" title="Baixar apresentação">${studioIcon('download')}<span class="mobile-action-label">Baixar</span></summary><div>${button('export-pdf','Baixar PDF','quiet')}${button('export-pptx','Baixar PPTX','quiet')}${this.tab==='slides'?button('export-png','Baixar PNG deste slide','quiet'):''}</div></details><details class="editor-more editor-sharing mobile-direct-menu"><summary aria-label="Compartilhar e colaborar" title="Compartilhar e colaborar">${studioIcon('people')}<span class="mobile-action-label">Compartilhar</span></summary><div><button type="button" class="studio-btn quiet" data-group-action="share">${studioIcon('collaborate')} Colaborar</button><button type="button" class="studio-btn quiet" data-chat-action="open">${studioIcon('chat')} Chat</button>${button('share-presentation',studioIcon('share')+' Compartilhar','quiet')}</div></details></div><div class="editor-tabs" role="tablist" aria-label="Conteúdo da aula">${activityTabs(l,this.tab,this.currentBlock()?.id,this.groups.canEdit)}</div><button type="button" class="studio-btn quiet mobile-editor-actions" data-studio-action="mobile-actions" aria-expanded="false" aria-controls="editor-actions" aria-label="Opções da aula" title="Opções da aula">···</button><div class="editor-top-actions" id="editor-actions"><div class="mobile-actions-heading"><strong>Opções da aula</strong><button type="button" class="studio-btn" data-studio-action="close-mobile-actions" aria-label="Fechar opções">×</button></div><details class="editor-more"><summary aria-label="Mais opções da aula">${studioIcon('more')}<span class="mobile-action-label">Projeto</span></summary><div>${button('rename-draft','Renomear','quiet','aria-label="Editar título e descrição"')}${button('export-draft','Baixar JSON','quiet')}${this.tab==='slides'&&this.currentBlock()?.type==='slides'&&!l.slides[this.index]?.game&&l.slides[this.index]?.recoveredGame&&this.groups.canEdit?button('undo-recover-slide','Restaurar atividade guardada','quiet'):''}${this.tab==='slides'&&!isLiveStage(this.currentBlock()?.type)&&l.slides[this.index]?.kind!=='canvas'?button('toggle-visual',this.visualMode?'Opções do slide':'Editor visual','quiet'):''}</div></details><div class="mobile-project-options">${button('rename-draft','Renomear','quiet','aria-label="Editar título e descrição"')}${button('export-draft','Baixar JSON','quiet')}${this.tab==='slides'&&!isLiveStage(this.currentBlock()?.type)&&l.slides[this.index]?.kind!=='canvas'?button('toggle-visual',this.visualMode?'Opções do slide':'Editor visual','quiet'):''}</div><details class="editor-more editor-download"><summary aria-label="Baixar apresentação" title="Baixar apresentação">${studioIcon('download')}<span class="mobile-action-label">Baixar</span></summary><div>${button('export-pdf','Baixar PDF','quiet')}${button('export-pptx','Baixar PPTX','quiet')}${this.tab==='slides'?button('export-png','Baixar PNG deste slide','quiet'):''}</div></details><details class="editor-more editor-sharing"><summary aria-label="Compartilhar e colaborar" title="Compartilhar e colaborar">${studioIcon('people')}<span class="mobile-action-label">Compartilhar</span></summary><div><button type="button" class="studio-btn quiet" data-group-action="share">${studioIcon('collaborate')} Colaborar</button><button type="button" class="studio-btn quiet" data-chat-action="open">${studioIcon('chat')} Chat</button>${button('share-presentation',studioIcon('share')+' Compartilhar','quiet')}</div></details>${this.tab==='slides'&&this.visualMode&&!isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-storage-ai="toggle" aria-label="Storage AI" title="Storage AI" aria-pressed="${Boolean(this.ai.open)}" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}<span class="mobile-action-label">storageAI</span></button>`:''}${this.editorSaveControls()}${this.tab==='slides'&&isLiveStage(this.currentBlock()?.type)?`<button type="button" class="studio-btn editor-icon ai-tool" data-studio-action="stage-ai-assist" aria-label="Storage AI nesta etapa" title="Storage AI nesta etapa" ${this.groups.canEdit?'':'disabled'}>${studioIcon('sparkle')}<span class="mobile-action-label">storageAI</span></button>`:''}${button('present-draft', 'Apresentar ↗', 'accent studio-launch', this.launching ? 'disabled' : '')}</div>${button('present-draft','▷','accent studio-launch mobile-present','aria-label="Apresentar" title="Apresentar" '+(this.launching?'disabled':''))}</div></div><div class="editor-workspace ${this.visualMode && this.tab === 'slides' ? 'visual-workspace' : ''}"><aside class="editor-outline" data-outline-lesson="${esc(l.id)}"><div class="outline-heading"><span>${this.currentBlock()?.type==='poll'?'ENQUETES':isGameType(this.currentBlock()?.type)?blockNames[this.currentBlock().type].toUpperCase():this.tab === 'slides' ? 'SEQUÊNCIA DA AULA' : 'PERGUNTAS'}</span></div><div class="outline-actions">${this.itemActions(this.tab==='slides'?'slide':'question',this.tab==='slides'?this.index:this.questionIndex,this.tab==='slides'?l.slides.length:l.questions.length)}${button(this.tab === 'slides' ? 'add-slide' : 'add-question', '+', 'outline-add', `aria-label="${this.tab === 'slides' ? 'Adicionar slide' : 'Adicionar pergunta'}"`)}</div><div class="outline-items">${this.visibleItems().map(({item,index:i},position) => `<button class="outline-item ${i === (this.tab === 'slides' ? this.index : this.questionIndex) ? 'active' : ''}" data-studio-action="${this.tab === 'slides' ? 'select-slide' : 'select-question'}" data-index="${i}">${this.tab==='slides'?this.slideThumbnail(item):''}<span>${String(position + 1).padStart(2, '0')}</span><div><strong ${i === (this.tab === 'slides' ? this.index : this.questionIndex) ? 'data-current-label' : ''}>${esc((this.tab === 'slides' ? item.title : item.text) || 'Sem título')}</strong><small>${this.tab === 'slides' ? (item.poll ? 'Enquete' : item.game ? gameNames[item.game.type] : kindLabel(item.kind)) : esc(item.difficulty) + ' · ' + item.seconds + ' s'}</small></div>${this.tab==='slides'&&this.groups.live?`<span class="collaborator-avatars outline-presence" data-slide-presence="${esc(item.id)}"></span>`:''}</button>`).join('')}</div></aside><section class="editor-form-area">${this.slideRecoveryMarkup()}${this.tab==='quiz'?gameSettingsMarkup(l,this.gameSettingsOpen):!this.visualMode&&!isLiveStage(this.currentBlock()?.type)&&l.slides[this.index].kind!=='canvas'?audioEditor(l.slides[this.index].audio,'slide'):''}${this.tab === 'slides' ? this.currentBlock()?.type==='poll'?this.pollBlockEditor():(isGameType(this.currentBlock()?.type)||l.slides[this.index]?.game)?this.stages.markup():(this.visualMode ? this.itemToolbar('slide', this.index, l.slides.length) + this.mobileSlidePreviews() + this.designer.markup(false,false) : this.slideEditor()) + (this.visualMode?'':this.slideActivities()) : this.quizEditor()}</section><aside class="editor-preview-area"><span class="studio-kicker">UM OLHAR DA TURMA</span><div id="editor-mini-preview">${this.previewMarkup()}</div></aside></div></main>`);
+  }
+  slideRecoveryMarkup() {
+    const slide=this.draft?.slides[this.index],block=this.currentBlock();
+    if(this.tab!=='slides'||block?.type!=='slides'||!slide)return '';
+    if(slide.game){
+      const label=gameNames[slide.game.type]||'atividade';
+      return `<aside class="slide-recovery" role="note"><strong>Este slide também contém ${esc(label)}.</strong><p>Se a atividade apareceu aqui por engano, restaure o slide. Os dados da atividade ficam guardados nesta aula para desfazer.</p>${this.groups.canEdit&&!slide.recoveredGame?button('recover-slide','Restaurar como slide','quiet'):''}${slide.recoveredGame?'<p>Já existe uma atividade guardada neste slide. Desfaça a restauração anterior antes de trocar novamente.</p>':''}</aside>`;
+    }
+    return '';
   }
   slideActivities() {
     const s = this.draft.slides[this.index], poll = s.poll || { text: '', options: ['Concordo', 'Ainda tenho dúvidas'] };
@@ -651,12 +779,12 @@ export class Studio {
   slideThumbnail(item) {
     const slide=presentationSlide(item);
     const content=item.kind==='document'?assetImage(item):canvasMarkup(slide,{interactive:false}).replace(/<button\b[\s\S]*?<\/button>/gi,'');
-    return `<div class="slide-thumbnail" style="aspect-ratio:${slide.pageWidth&&slide.pageHeight?slide.pageWidth/slide.pageHeight:16/9}" inert aria-hidden="true">${content}</div>`;
+    return `<div class="slide-thumbnail" data-thumbnail-slide="${esc(item.id)}" style="aspect-ratio:${slide.pageWidth&&slide.pageHeight?slide.pageWidth/slide.pageHeight:16/9}" inert aria-hidden="true">${content}</div>`;
   }
   mobileSlidePreviews() {
-    return `<div class="mobile-slide-previews" aria-label="Páginas do slide">${this.visibleItems().map(({item,index}) =>
+    return `<div class="mobile-slide-previews" aria-label="Páginas do slide">${this.visibleItems().map(({item,index},position) =>
       `<div class="mobile-slide-preview">
-        <button type="button" data-studio-action="select-slide" data-index="${index}" aria-current="${index===this.index?'page':'false'}" aria-label="${esc(item.title || 'Slide '+(index+1))}">${this.slideThumbnail(item)}<span class="mobile-slide-number">${index+1}</span></button>
+        <button type="button" data-studio-action="select-slide" data-index="${index}" aria-current="${index===this.index?'page':'false'}" aria-label="${esc(item.title || 'Slide '+(position+1))}">${this.slideThumbnail(item)}<span class="mobile-slide-number">${position+1}</span></button>
       </div>`).join('')}${this.groups.canEdit?button('add-slide','+', 'studio-btn','aria-label="Adicionar slide" title="Adicionar slide"'):''}</div>`;
   }
   itemToolbar(type, i, total, plain = false) {
@@ -686,20 +814,20 @@ export class Studio {
       return q ? `<div class="mini-slide"><span>✦ QUIZ · ${esc(q.seconds)} s</span><h3>${esc(q.text || 'Sua pergunta')}</h3><div class="mini-answers">${q.options.map((o, i) => `<p><b>${'ABCD'[i]}</b>${esc(o)}</p>`).join('')}</div></div>` : '<div class="mini-slide"><span>✦ SEU QUIZ</span><h3>A próxima descoberta começa com uma pergunta.</h3></div>';
     }
     const s = this.draft.slides[this.index];
-    if (s.kind === 'canvas') return `<div class="mini-slide"><span>SLIDE LIVRE</span><h3>${esc(s.title)}</h3><p>${s.elements.length} elementos · visual editável</p></div>`;
+    if (s.kind === 'canvas' || s.kind === 'model') return `<div class="mini-canvas-preview" aria-label="Prévia do slide">${canvasMarkup(this.miniSlide(s),{interactive:false})}</div>`;
     if (s.kind === 'document') return `<div class="mini-slide mini-imported"><span>${esc(s.sourceType.toUpperCase())} · ${esc(s.title)}</span>${assetImage(s)}</div>`;
     let media = '';
     try { if (s.kind === 'image' && (s.image || s.assetId)) media = assetImage(s); } catch { media = '<p>Adicione uma imagem válida.</p>'; }
     return `<div class="mini-slide"><span>${esc(s.tag || 'SUA AULA')}</span><h3>${esc(s.title || 'Título do slide')}</h3>${media}${s.kind === 'model' ? `<div class="mini-model">◇<small>${s.model === 'custom' ? esc(s.customModel?.name || 'Envie seu modelo') : esc(modelShortName(s.model))}</small></div>` : ''}<p>${esc(s.intro)}</p><ul>${s.points.map(p => `<li>${esc(p)}</li>`).join('')}</ul>${s.prompt ? `<blockquote>${esc(s.prompt)}</blockquote>` : ''}</div>`;
   }
   // O diálogo novo (busca, link, colar) vive em cover-picker.js; aqui só salvamos o resultado.
-  async openCoverDialog(lesson) {
+  async openCoverDialog(lesson, cloud = null) {
     if(!lesson)return;
     try{
       const {pickLessonCover}=await import('./cover-picker.js');
       const thumbnail=await pickLessonCover({current:lesson.thumbnail||'',query:lesson.title||'',toast:this.callbacks.toast});
       if(thumbnail===null)return;
-      this.dialog={type:'cover',id:lesson.id,form:{thumbnail}};
+      this.dialog={type:'cover',id:lesson.id,cloud,form:{thumbnail}};
       await this.action('confirm-cover',{dataset:{}});
       this.callbacks.toast(thumbnail?'Capa atualizada.':'Capa removida.');
     }catch(error){this.dialog=null;this.callbacks.toast(error.message||'Não foi possível trocar a capa.');}
@@ -795,12 +923,14 @@ export class Studio {
     if (key === 'kind' || key === 'optionCount' || key === 'model') this.callbacks.render();
     else {
       const preview = document.querySelector('#editor-mini-preview');
-      if (preview) { preview.innerHTML = this.previewMarkup(); fillAssetImages(preview); }
+      if (preview) { preview.innerHTML = this.previewMarkup(); fillAssetImages(preview); this.mountMiniPreview(); }
       const label = document.querySelector('[data-current-label]');
       if (label && scope !== 'lesson') label.textContent = (this.tab === 'slides' ? item.title : item.text) || 'Sem título';
       if (key === 'difficulty') document.querySelector('#difficulty-points').textContent = 'Até ' + item.base.toLocaleString('pt-BR') + ' pontos';
     }
   }
+  miniSlide(slide){const preview=canvasFromSlide(slide);return slide.kind==='canvas'?preview:{...preview,elements:preview.elements.map((element,i)=>({...element,id:'mini-preview-'+i}))};}
+  mountMiniPreview(){const root=this.root.querySelector('#editor-mini-preview .mini-canvas-preview');const slide=this.draft?.slides?.[this.index];if(root&&slide&&root.getClientRects().length)this.miniModels.mount(root,this.miniSlide(slide));else this.miniModels.mount(null,null);}
   // Texto único do estado de salvamento: evita piscar "Alterações não salvas"
   // durante um salvamento em andamento (local, nuvem ou automático).
   saveStateText() {
@@ -820,17 +950,21 @@ export class Studio {
     // Persiste sem trocar a referência do draft: substituir por um clone
     // descolava o editor visual do objeto vivo e fazia edições feitas logo
     // após um salvamento automático desaparecerem no re-render.
+    if(!this.library.isCurrent())throw Error('A biblioteca mudou em outra aba. Baixe suas alterações em JSON antes de recarregar a página.');
     this.draft.updatedAt = Date.now();
     this.library.save(this.draft);
     this.dirty = false;
+    this.sharing.queueSync(this.draft);
   }
-  open(id, navigate = true) {
+  open(id, navigate = true, source = null) {
+    this.cloudSession=null;
+    this.ai.closeEditSession();
     clearTimeout(this.autoSaveTimer);
     this.autoSaveTimer = 0;
     this.autoSaveCloudPending = false;
     this.saving = false;
     this.scrollEditorTop = true;
-    this.draft = clone(this.library.lessons.find(l => l.id === id));
+    this.draft = clone(source || this.library.lessons.find(l => l.id === id));
     this.blockId=''; this.index = 0; this.questionIndex = 0; this.tab = 'slides'; this.visualMode = true; this.designer.selected = ''; this.dirty = false; this.view = 'editor';
     if (navigate) this.writeRoute();
   }
@@ -901,15 +1035,19 @@ export class Studio {
   }
   sharePresentation() { this.sharing.show(); }
   afterRender() {
+    if(this.view!=='editor'||(this.ai.open&&!this.root.querySelector('.storage-ai-inspector')))this.ai.closeEditSession();
     if (this.scrollEditorTop && this.view === 'editor') { this.scrollEditorTop = false; window.scrollTo({ top: 0, left: 0, behavior: 'instant' }); }
     this.account.afterRender();
     this.remote.paint();
     this.ai.mountCreate();
     const cloudVisible=this.view==='library';
-    if(cloudVisible&&this.account.user&&!this.cloudBusy&&(!this.cloudLoaded||!this.cloudWasVisible))queueMicrotask(()=>{if(this.view==='library'&&this.account.user&&!this.cloudBusy)this.cloudAction('cloud-refresh',{});});
+    if(cloudVisible&&this.account.user&&!this.cloudBusy&&!this.cloudRefreshing&&(!this.cloudLoaded||!this.cloudWasVisible))queueMicrotask(()=>{if(this.view==='library'&&this.account.user&&!this.cloudBusy&&!this.cloudRefreshing)this.cloudAction('cloud-refresh',{}, {silent:true});});
     this.cloudWasVisible=cloudVisible;
     this.editorMusic.mountPanel();
-    if(this.groups.live&&!this.groups.canEdit)for(const node of this.root.querySelectorAll('.designer-toolbar,.designer-workspace,.editor-field,.quiz-options-editor,.slide-activities'))node.inert=true;
+    if(this.groups.live&&!this.groups.canEdit){
+      for(const node of this.root.querySelectorAll('.designer-workspace,.editor-field,.quiz-options-editor,.slide-activities'))node.inert=true;
+      for(const node of this.root.querySelectorAll('.designer-toolbar > :not(.mobile-toolbar-route)'))node.inert=true;
+    }
     this.groups.afterRender();this.groups.live?.trackPosition();
     this.sharing.mount();
     this.showcase.mount();
@@ -937,12 +1075,15 @@ export class Studio {
       this.root.querySelector('#rename-description').value=this.dialog.form.description;
     }
     if (this.view === 'editor' && this.tab === 'slides') this.designer.afterRender(); else if (!stageCache()?.node) this.designer.models.mount(null, null); // palco em cache: modelos 3D ficam vivos para reanexo
+    this.mountMiniPreview();
+    if(this.view==='editor')this.modelThumbnails.mount(this.root,this.draft?.slides);
     this.stages.afterRender();
     this.designer.simulations.mountStatic(this.root);
     const slot = this.root.querySelector('.native-model-preview');
     if (slot) {
       this.nativeViewer ||= new HardwareViewer(); slot.append(this.nativeViewer.el);
       const slide = this.draft.slides[this.index];
+      this.nativeViewer.setCameraKey(modelCameraKey({ type: 'model', model: slide.model, customModel: slide.customModel }));
       if (slide.model === 'custom' && slide.customModel) this.nativeViewer.setCustomModel(slide.customModel);
       else this.nativeViewer.setModel(slide.model === 'custom' ? 'ssd' : slide.model, false);
       requestAnimationFrame(() => this.nativeViewer.resize());
@@ -971,12 +1112,14 @@ export class Studio {
   async importSlideFile(file) {
     if (!file || this.importing) return;
     const controller = new AbortController();
+    const loading = importLoading(controller);
     this.importing = { controller, name: file.name }; this.importDialog = true; this.importError = '';
     this.callbacks.render();
     let ids = [], committed = false;
     try {
       const { importSlides } = await import('./import-slides.js');
       const lesson = await importSlides(file, { signal: controller.signal, progress: (done, total) => {
+        loading.progress(done,total);
         const status = document.querySelector('#import-read-status'), progress = document.querySelector('#import-progress');
         if (status) status.textContent = total ? 'Preparando slide ' + Math.min(done + 1, total) + ' de ' + total : 'Abrindo o arquivo…';
         if (progress && total) { progress.max = total; progress.value = done; }
@@ -985,14 +1128,14 @@ export class Studio {
       const archived = await archiveImportedPages(validateLesson(lesson));
       ids = archived.ids; controller.signal.throwIfAborted();
       const saved = this.library.save(archived.lesson); committed = true;
-      this.open(saved.id); this.importDialog = false;
+      this.open(saved.id); this.importDialog = false;loading.complete();
       this.callbacks.toast(saved.slides.length + ' slides importados. Confira a prévia antes de apresentar.');
     } catch (error) {
       if (controller.signal.aborted||error.name==='AbortError') { this.importDialog = false; this.callbacks.toast('Importação cancelada.'); }
       else { this.importError = error.message || 'Não foi possível importar o arquivo. Tente exportá-lo como PDF.'; }
     } finally {
       if (!committed) await removePageAssets(ids).catch(() => {});
-      this.importing = null; this.callbacks.render();
+      this.importing = null; this.callbacks.render();loading.close();
     }
   }
   async uploadNativeModel(files) {
@@ -1024,14 +1167,14 @@ export class Studio {
       }
       return;
     }
-    if(action==='open-navigation'){const drawer=this.root.querySelector('#studio-navigation');if(drawer&&!drawer.open){drawer.showModal();drawer.querySelector('[data-studio-action="close-navigation"]')?.focus();}return;}
+    if(action==='open-navigation'){const drawer=this.root.querySelector('#studio-navigation');if(drawer&&!drawer.open){target.setAttribute('aria-expanded','true');drawer.addEventListener('close',()=>target.setAttribute('aria-expanded','false'),{once:true});drawer.showModal();const externalClose=drawer.querySelector('.fc-drawer-close');(externalClose?.getClientRects().length?externalClose:drawer.querySelector('[data-studio-action="close-navigation"]'))?.focus();}return;}
     if(action==='close-navigation'){target.closest('dialog')?.close();return;}
     if(this.view==='editor'&&this.groups.live&&!this.groups.canEdit&&!['library','select-slide','select-question','tab-slides','tab-quiz','toggle-visual','list-activities','preview-draft','present-draft','share-presentation','export-draft','stage-ai-assist'].includes(action)){this.callbacks.toast('Sua permissão permite '+(this.groups.role==='commenter'?'comentar':'visualizar')+' esta aula.');return;}
     if (this.importing && action !== 'cancel-import') return;
     if (action.startsWith('cloud-')) { await this.cloudAction(action, target); return; }
     const id = target.dataset.id;
     const lookup = () => this.library.lessons.find(l => l.id === id);
-    if (['library', 'join', 'shared', 'storage-ai', 'templates'].includes(action)) {
+    if (['library', 'join', 'shared', 'storage-ai', 'templates', 'review', 'flashcards'].includes(action)) {
       // Sair com mudanças pendentes pede confirmação em vez de decidir sozinho.
       if (this.view==='editor'&&this.dirty&&!this.groups.live&&this.groups.canEdit&&!this.leaveDecided) {
         this.dialog={type:'leave',target:action};this.callbacks.render();return;
@@ -1041,9 +1184,33 @@ export class Studio {
       if (this.dirty) this.save();
       if(action==='storage-ai'&&this.view!=='storage-ai')this.ai.freshPending=true;
       if (action === 'templates') { this.dialog = null; this.importDialog = false; this.templateStore.openCatalog(); }
-      this.view = action; this.writeRoute(); this.callbacks.render();
+      this.slideLoading.cancel();this.cloudSession=null;this.view = action; this.writeRoute(); this.callbacks.render();
       if(action==='shared'&&this.account.user){await this.groups.refresh();if(this.view==='shared')this.callbacks.render();}
       return;
+    }
+    if (action === 'review-open') { this.reviewCloudLesson=null;this.reviewId=id;this.reviewIndex=0;this.reviewChoice=null;this.callbacks.render();return; }
+    if (action === 'review-back') { this.reviewCloudLesson=null;this.reviewId='';this.callbacks.render();return; }
+    if (action === 'review-cloud-list' || action === 'review-cloud-open') {
+      if(!this.account.user){this.account.show('login');return;}
+      const uid=this.account.user.id,item=this.reviewCloudItems?.[Number(target.dataset.reviewIndex)];this.reviewBusy=true;this.reviewMessage='';this.callbacks.render();
+      try {
+        if(action==='review-cloud-list'){const list=await listCloudLessons(this.account.client);if(this.account.user?.id!==uid)return;this.reviewCloudItems=list;this.reviewMessage=list.length?'Selecione uma aula.':'Nenhuma aula salva na conta.';}
+        else {if(!item)throw Error('Atualize a lista de aulas.');const lesson=validateLesson(await readCloudLesson(this.account.client,item.path),{draft:true});if(this.account.user?.id!==uid)return;if(!reviewQuestions(lesson).length)throw Error('Esta aula não tem questões completas para revisar.');this.reviewCloudLesson=lesson;this.reviewId='';this.reviewIndex=0;this.reviewChoice=null;}
+      }catch(error){if(this.account.user?.id===uid)this.reviewMessage=error.message||'Não foi possível carregar a aula.';}finally{this.reviewBusy=false;this.callbacks.render();}return;
+    }
+    if (['review-answer','review-prev','review-next','review-retry'].includes(action)) {
+      const lesson=this.reviewCloudLesson||this.library.lessons.find(l=>l.id===this.reviewId), questions=lesson?reviewQuestions(lesson):[];
+      if(action==='review-answer'&&this.reviewChoice==null){const n=Number(target.dataset.choice);if(Number.isInteger(n)&&n>=0&&n<questions[this.reviewIndex]?.options.length)this.reviewChoice=n;}
+      if(action==='review-prev'||action==='review-next'){this.reviewIndex=Math.max(0,Math.min(questions.length-1,(this.reviewIndex||0)+(action==='review-next'?1:-1)));this.reviewChoice=null;}
+      if(action==='review-retry')this.reviewChoice=null;
+      this.callbacks.render();return;
+    }
+    if(action==='recover-slide'||action==='undo-recover-slide'){
+      const slide=this.draft?.slides[this.index];
+      if(this.tab!=='slides'||this.currentBlock()?.type!=='slides'||!slide)return;
+      if(action==='recover-slide'&&slide.game&&!slide.recoveredGame){slide.recoveredGame=slide.game;delete slide.game;delete slide.keepMixedGame;this.visualMode=true;this.designer.selected='';this.markDirty();this.callbacks.toast('Slide restaurado. Salve a aula para manter a correção.');}
+      else if(action==='undo-recover-slide'&&!slide.game&&slide.recoveredGame){slide.game=slide.recoveredGame;delete slide.recoveredGame;slide.keepMixedGame=true;this.markDirty();this.callbacks.toast('A atividade foi restaurada.');}
+      this.callbacks.render();return;
     }
     if(action==='list-activities'){this.activityOrder.list();return;}
     if(action==='add-activity'){this.activityOrder.open();return;}
@@ -1060,13 +1227,13 @@ export class Studio {
       window.scrollTo?.({ top: 0, behavior: 'instant' });
     }
     else if (action === 'use-deck-template') {
-      const lesson = this.library.save(createDeckFromTemplate(target.dataset.template || 'basic'));
+      const lesson = this.library.save(await createDeckFromTemplate(target.dataset.template || 'basic'));
       this.dialog = null;
       this.open(lesson.id);
       this.callbacks.toast('Modelo pronto aberto no editor.');
     }
     else if (action === 'download-deck-pptx') {
-      const sample = createDeckFromTemplate(target.dataset.template || 'basic');
+      const sample = await createDeckFromTemplate(target.dataset.template || 'basic');
       await this.exportVisual(sample, 'pptx');
       return;
     }
@@ -1093,12 +1260,23 @@ export class Studio {
     else if(action==='confirm-new'){
       const form=this.dialog?.form,title=form?.title.trim();
       if(!title){this.root.querySelector('#rename-lesson').reportValidity();return;}
-      const l=this.library.save(createDeckFromTemplate(form.template||'basic',{title,description:form.description,thumbnail:form.thumbnail}));
+      const l=this.library.save(await createDeckFromTemplate(form.template||'basic',{title,description:form.description,thumbnail:form.thumbnail}));
       this.dialog=null;this.open(l.id);
     }
     else if(action==='cover')this.openCoverDialog(lookup());
     else if(action==='clear-cover')this.dialog.form.thumbnail='';
     else if(action==='confirm-cover'){
+      const cloud=this.dialog?.cloud;
+      if(cloud){
+        if(cloud.uid!==this.account.user?.id)throw Error('A conta mudou. Tente novamente.');
+        const content=validateLesson(await readCloudLesson(this.account.client,cloud.path),{draft:true});
+        if(this.dialog.form.thumbnail)content.thumbnail=this.dialog.form.thumbnail;else delete content.thumbnail;
+        const {thumbnailFor}=await import('./cover-render.js');
+        const cover=await thumbnailFor(content).catch(()=>'');
+        if(cloud.uid!==this.account.user?.id)return;
+        await saveCloudLesson(this.account.client,content,cover);
+        this.dialog=null;await this.refreshCloud(true);return;
+      }
       const lesson=this.library.lessons.find(l=>l.id===this.dialog?.id);
       if(!lesson)return;
       const saved=this.library.save({...lesson,thumbnail:this.dialog.form.thumbnail});
@@ -1172,7 +1350,7 @@ export class Studio {
     }
     else if (['preview-draft', 'present-draft'].includes(action)) { this.save(); await this.launch(this.draft, action === 'preview-draft', action === 'present-draft', this.tab==='slides'?this.index:undefined, action==='present-draft'); return; }
     else if (action.startsWith('tab-')) { this.selectBlock(target.dataset.block||activityBlocks(this.draft).find(b=>(b.type==='quiz'?'quiz':'slides')===action.slice(4))?.id); this.writeRoute(); }
-    else if (action === 'select-slide') { this.index = Number(target.dataset.index); this.designer.mobilePanel = ''; this.writeRoute(this.view, this.draft.id, true); }
+    else if (action === 'select-slide') { await this.slideLoading.select(Number(target.dataset.index)); return; }
     else if (action === 'select-question') this.questionIndex = Number(target.dataset.index);
     else if (action === 'clear-comparison') { this.draft.slides[this.index].comparison = false; this.markDirty(); }
     else if (action === 'clear-image') { this.draft.slides[this.index].image = ''; delete this.draft.slides[this.index].assetId; this.markDirty(); }

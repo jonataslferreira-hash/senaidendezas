@@ -1,0 +1,153 @@
+/* Flashcards são uma área de estudo independente da sala ao vivo. */
+#app .flashcards-page{max-width:1180px;padding-bottom:48px;color:#30233d}
+.flashcards-page .fc-hero{position:relative;display:grid;grid-template-columns:minmax(0,1fr) 260px;gap:24px;align-items:center;min-height:250px;padding:clamp(24px,4vw,46px);border:1px solid #e7ddf0;border-radius:26px;background:radial-gradient(circle at 89% 12%,#dfd0f6 0,transparent 32%),linear-gradient(125deg,#fcfaff,#f5effc);overflow:hidden}
+.flashcards-page .fc-eyebrow{font-size:10px;letter-spacing:.13em;font-weight:750;color:#805aae}.flashcards-page h1{font-size:clamp(29px,3.5vw,43px);letter-spacing:-.04em;line-height:1.12;margin:12px 0;color:#30233d}.flashcards-page h1 span{color:#9567c8}.flashcards-page p{font-size:14px;line-height:1.6;color:#6d6079}.flashcards-page .fc-hero p,.flashcards-page .fc-page-head p{max-width:550px;margin:0}.fc-hero-actions,.fc-form-actions,.fc-controls,.fc-card-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center}.fc-hero-actions{margin-top:24px}.flashcards-page .studio-btn{min-height:42px}.fc-hero-art{height:180px;position:relative;display:grid;place-items:center}.fc-hero-art>span,.fc-hero-art>div{position:absolute;width:190px;height:145px;border-radius:18px}.fc-hero-art>span{background:#d4bce9;transform:rotate(10deg)}.fc-hero-art>div{display:flex;flex-direction:column;justify-content:space-between;padding:18px;background:#fff;box-shadow:0 15px 40px #65468624;transform:rotate(-5deg);color:#3f2b53}.fc-hero-art small,.fc-hero-art i{font-size:10px;color:#9675af;font-style:normal}.fc-hero-art b{font-size:18px;line-height:1.25}.fc-collections{margin-top:38px}.fc-section-title,.fc-study-header{display:flex;justify-content:space-between;align-items:end;gap:20px}.fc-section-title h2{margin:8px 0 0;font-size:24px;letter-spacing:-.03em}.fc-section-title>span,.fc-storage-note{color:#7d7085;font-size:12px}.fc-storage-note{margin:10px 0 18px!important}.fc-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(225px,1fr));gap:16px}.fc-deck{min-width:0;padding:20px;border:1px solid #e9e0ef;border-radius:19px;background:#fff;box-shadow:0 5px 24px #53406a0a}.fc-deck-top{display:flex;justify-content:space-between;align-items:center;font-size:11px;color:#8a7b93}.fc-deck-icon,.fc-empty-icon{display:grid;place-items:center;width:42px;height:42px;border-radius:13px;background:#f1e6fa;color:#8f64b6;font-size:22px}.fc-deck h3{font-size:17px;line-height:1.35;min-height:46px;margin:18px 0;overflow-wrap:anywhere}.fc-deck-actions{display:flex;gap:8px;flex-wrap:wrap}.fc-deck-actions .studio-btn{flex:1}.fc-empty{display:grid;justify-items:center;text-align:center;gap:10px;padding:36px 20px;border:1px dashed #d9cbe3;border-radius:20px;background:#ffffffa6}.fc-empty p{margin:0}.fc-empty strong{font-size:16px}.fc-back{margin-bottom:22px}.fc-page-head{margin:0 0 24px}.fc-page-head h1{font-size:clamp(28px,3vw,38px)}.fc-form{max-width:760px;display:grid;gap:16px;padding:24px;border:1px solid #e8deef;border-radius:20px;background:#fff}.fc-form label{display:grid;gap:7px;font-size:13px;font-weight:700;color:#49394f}.fc-form label small{font-size:11px;font-weight:400;color:#85758a}.fc-form input,.fc-form select,.fc-form textarea{width:100%;min-width:0;padding:12px 14px;border:1px solid #dbd0e3;border-radius:11px;background:#fcfaff;color:#30233d;font:inherit;font-size:15px;line-height:1.4}.fc-form textarea{resize:vertical}.fc-form :is(input,textarea,select):focus-visible,.fc-card:focus-visible{outline:3px solid #ad82d5;outline-offset:2px}.fc-form-note{font-size:12px!important;margin:0}.fc-form>button{justify-self:start}.fc-notice{max-width:760px;margin:14px 0!important;padding:11px 14px;border-radius:10px;background:#f3eafa;color:#573b70!important}.fc-study-header h1{margin-bottom:4px}.fc-study-header p{margin:0}.fc-study{max-width:760px;margin:28px auto 0}.fc-counter{font-size:10px;letter-spacing:.12em;color:#8b719b;text-align:center;font-weight:750;margin-bottom:12px}.fc-card{width:100%;min-height:250px;padding:28px;border:1px solid #dfcdea;border-radius:24px;background:linear-gradient(140deg,#fff,#faf5ff);box-shadow:0 15px 42px #5c407513;color:#30233d;display:flex;flex-direction:column;align-items:center;justify-content:space-between;gap:24px;cursor:pointer;text-align:center}.fc-card.is-flipped{background:linear-gradient(140deg,#f8f1ff,#e9dcf5)}.fc-card-label,.fc-card-hint{font-size:10px;letter-spacing:.1em;color:#8a6fa0;font-weight:700}.fc-card-text{font-size:clamp(20px,2.5vw,29px);font-weight:650;line-height:1.35;overflow-wrap:anywhere;white-space:pre-wrap}.fc-card-hint{letter-spacing:0;font-weight:500;font-size:12px}.fc-controls{justify-content:center;margin-top:18px}.fc-card-actions{justify-content:center;margin-top:10px}.fc-card-actions .studio-btn{font-size:12px}
+html[data-appearance=dark] #app .flashcards-page{color:#eee4f4}html[data-appearance=dark] .flashcards-page h1{color:#f3e9f8}html[data-appearance=dark] .flashcards-page p{color:#c0aecb}html[data-appearance=dark] .flashcards-page .fc-hero{border-color:#4e3e5b;background:radial-gradient(circle at 89% 12%,#563d6c,transparent 36%),#211a29}html[data-appearance=dark] .fc-deck,html[data-appearance=dark] .fc-form,html[data-appearance=dark] .fc-empty{border-color:#4e3e5b;background:#241c2c}html[data-appearance=dark] .fc-form label{color:#ebdef2}html[data-appearance=dark] .fc-form :is(input,select,textarea){background:#17121c;color:#f5edf9;border-color:#5c4968}html[data-appearance=dark] .fc-card{background:linear-gradient(140deg,#34243f,#251b30);border-color:#644d71;color:#fbf4ff}html[data-appearance=dark] .fc-card.is-flipped{background:linear-gradient(140deg,#493153,#2d2139)}html[data-appearance=dark] .fc-card-label,html[data-appearance=dark] .fc-card-hint,html[data-appearance=dark] .fc-counter{color:#d0b4e3}html[data-appearance=dark] .fc-notice{background:#463054;color:#f3e6fa!important}
+@media(max-width:650px){#app .flashcards-page{padding-bottom:24px}.flashcards-page .fc-hero{grid-template-columns:1fr;min-height:0;padding:23px;gap:0}.fc-hero-art{display:none}.flashcards-page .fc-hero h1{font-size:29px}.fc-hero-actions{margin-top:16px}.fc-hero-actions .studio-btn{flex:1}.fc-collections{margin-top:24px}.fc-study-header{align-items:start;flex-direction:column;gap:12px}.fc-study{margin-top:18px}.fc-card{min-height:210px;padding:20px}.fc-card-text{font-size:20px}.fc-form{padding:18px}.fc-controls{gap:6px}.fc-controls .studio-btn{flex:1;padding-inline:8px}.fc-grid{grid-template-columns:1fr}}
+
+/* A mesma caixa e paleta da área principal, adaptadas ao espaço de estudo. */
+html[data-theme][data-ui-style] #app .studio-shell .flashcards-page{max-width:1440px;color:var(--ui-ink)}
+html[data-theme][data-ui-style] #app .studio-shell .flashcards-page .fc-hero{
+  display:grid;grid-template-columns:minmax(0,1fr) minmax(230px,.7fr);gap:clamp(24px,4vw,56px);align-items:center;
+  min-height:0;padding:clamp(24px,3vw,36px);margin:18px 0 30px;border:1px solid var(--ui-line);border-radius:22px;
+  background:var(--ui-panel);box-shadow:0 12px 30px #12102012;color:var(--ui-ink)
+}
+html[data-theme][data-ui-style] #app .studio-shell .flashcards-page h1{color:var(--ui-ink)}
+html[data-theme][data-ui-style] #app .studio-shell .flashcards-page :is(p,.fc-keyboard){color:var(--ui-muted)}
+#app .flashcards-page .fc-hero h1{font-size:clamp(32px,4vw,50px);max-width:12ch}
+#app .flashcards-page .fc-hero h1 span{color:var(--ui-accent)}
+#app .flashcards-page .fc-hero-art{height:210px;max-width:330px;width:100%;justify-self:center}
+#app .flashcards-page .fc-hero-art>div,#app .flashcards-page .fc-hero-art>span{width:min(220px,85%);height:160px}
+#app .flashcards-page .fc-collections{margin-top:34px}
+#app .flashcards-page .fc-section-title{align-items:center}
+#app .flashcards-page .fc-section-title p{margin:6px 0 0;font-size:13px}
+#app .flashcards-page .fc-search{display:grid;gap:6px;max-width:400px;margin:18px 0;color:var(--ui-ink);font-size:12px;font-weight:700}
+#app .flashcards-page .fc-search input{box-sizing:border-box;width:100%;min-height:44px;padding:10px 14px;border:1px solid var(--ui-line);border-radius:12px;background:var(--ui-panel);color:var(--ui-ink);font:inherit;font-size:15px}
+#app .flashcards-page .fc-search-empty{margin:12px 0;font-size:13px}
+#app .flashcards-page [hidden]{display:none!important}
+html[data-theme][data-ui-style] #app .studio-shell .flashcards-page :is(.fc-deck,.fc-form,.fc-empty,.fc-dashboard,.fc-self-check){background:var(--ui-panel);color:var(--ui-ink);border-color:var(--ui-line)}
+#app .flashcards-page .fc-deck{display:flex;flex-direction:column;gap:0}
+#app .flashcards-page .fc-deck h3{color:var(--ui-ink);min-height:0;margin:16px 0 5px}
+#app .flashcards-page .fc-deck-progress{margin:0 0 18px;font-size:12px}
+#app .flashcards-page .fc-deck-actions{margin-top:auto}
+#app .flashcards-page .fc-dashboard{max-width:820px;margin:22px auto 12px;padding:18px 20px;border:1px solid var(--ui-line);border-radius:16px;box-sizing:border-box}
+#app .flashcards-page .fc-progress-head{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#app .flashcards-page .fc-progress-head>div{display:grid;gap:5px}
+#app .flashcards-page .fc-progress-head strong{font-size:17px;color:var(--ui-ink)}
+#app .flashcards-page .fc-progress-head>span{font-size:18px;font-weight:800;color:var(--ui-accent)}
+#app .flashcards-page .fc-progress-track{height:8px;margin-top:14px;border-radius:99px;background:var(--ui-soft);overflow:hidden}
+#app .flashcards-page .fc-progress-track span{display:block;height:100%;border-radius:inherit;background:var(--ui-accent);transition:width .25s ease}
+#app .flashcards-page .fc-dashboard p{margin:8px 0 0;font-size:12px}
+#app .flashcards-page .fc-study-tools{display:flex;max-width:820px;gap:8px;flex-wrap:wrap;margin:0 auto;align-items:center}
+#app .flashcards-page .fc-study-tools .studio-btn{font-size:12px;padding:8px 12px;min-height:40px}
+html[data-theme][data-ui-style] #app .flashcards-page .fc-study-tools button[aria-pressed=true],
+html[data-theme][data-ui-style] #app .flashcards-page .fc-self-check button[aria-pressed=true]{border-color:var(--ui-accent)!important;background:var(--ui-tint)!important;color:var(--ui-ink)!important}
+#app .flashcards-page .fc-study{margin-top:20px}
+#app .flashcards-page .fc-self-check{display:grid;justify-items:center;gap:6px;margin:20px auto 0;padding:16px;border:1px solid var(--ui-line);border-radius:16px;text-align:center}
+#app .flashcards-page .fc-self-check strong{font-size:14px;color:var(--ui-ink)}
+#app .flashcards-page .fc-self-check>span{font-size:12px;color:var(--ui-muted)}
+#app .flashcards-page .fc-self-check>div{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:6px}
+#app .flashcards-page .fc-keyboard{text-align:center;font-size:11px;margin:14px 0}
+@media(max-width:650px){
+  html[data-theme][data-ui-style] #app .studio-shell .flashcards-page .fc-hero{grid-template-columns:1fr;padding:22px;gap:18px}
+  #app .flashcards-page .fc-hero-art{display:grid;height:145px;max-width:240px}
+  #app .flashcards-page .fc-hero-art>div,#app .flashcards-page .fc-hero-art>span{height:120px;width:180px}
+  #app .flashcards-page .fc-hero-actions .studio-btn{flex:1 1 180px}
+  #app .flashcards-page .fc-study-tools .studio-btn{flex:1 1 auto}
+  #app .flashcards-page .fc-self-check>div{width:100%}
+  #app .flashcards-page .fc-self-check>div button{flex:1 1 120px}
+  #app .flashcards-page .fc-keyboard{display:none}
+}
+@media(prefers-reduced-motion:reduce){#app .flashcards-page .fc-progress-track span{transition:none}}
+@media(max-width:650px){
+  #app .flashcards-page .fc-hero-art{height:155px}
+  #app .flashcards-page .fc-hero-art>div,#app .flashcards-page .fc-hero-art>span{height:140px;width:190px}
+  #app .flashcards-page .fc-hero-art>div{box-sizing:border-box;padding:14px}
+  #app .flashcards-page .fc-hero-art b{font-size:15px;line-height:1.2}
+  #app .flashcards-page .fc-hero-art small,#app .flashcards-page .fc-hero-art i{font-size:9px}
+}
+#app .flashcards-page .fc-writing{margin:16px auto 0;text-align:center}
+#app .flashcards-page .fc-writing-panel{display:grid;gap:10px;margin-top:12px;padding:18px;text-align:left;border:1px solid var(--ui-line);border-radius:16px;background:var(--ui-panel);color:var(--ui-ink)}
+#app .flashcards-page .fc-writing-panel label{font-size:13px;font-weight:700}
+#app .flashcards-page .fc-writing-panel textarea{box-sizing:border-box;width:100%;min-width:0;resize:vertical;padding:12px;border:1px solid var(--ui-line);border-radius:10px;background:var(--ui-soft);color:var(--ui-ink);font:inherit;font-size:15px;line-height:1.5}
+#app .flashcards-page .fc-writing-panel textarea:focus-visible{outline:3px solid var(--ui-accent);outline-offset:2px}
+#app .flashcards-page .fc-writing-panel small{color:var(--ui-muted);font-size:12px}
+#app .flashcards-page .fc-comparison{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;text-align:left}
+#app .flashcards-page .fc-comparison>div{padding:12px;border:1px solid var(--ui-line);border-radius:10px;overflow-wrap:anywhere}
+#app .flashcards-page .fc-comparison strong{font-size:12px}
+#app .flashcards-page .fc-comparison p{margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere;font-size:13px}
+#app .flashcards-page .fc-comparison>p{grid-column:1/-1}
+@media(max-width:500px){#app .flashcards-page .fc-comparison{grid-template-columns:1fr}#app .flashcards-page .fc-writing>.studio-btn{width:100%}}
+/* As ações secundárias ficam recolhidas para manter o foco no cartão. */
+#app .flashcards-page .fc-study-header{align-items:center}
+#app .flashcards-page .fc-study-header h1{margin:0 0 4px}
+#app .flashcards-page .fc-options{position:relative;flex:none;z-index:5}
+#app .flashcards-page .fc-options summary{display:flex;align-items:center;gap:12px;min-height:42px;box-sizing:border-box;padding:9px 14px;border:1px solid var(--ui-line);border-radius:10px;background:var(--ui-soft);color:var(--ui-ink);font-size:13px;font-weight:700;cursor:pointer;list-style:none}
+#app .flashcards-page .fc-options summary::-webkit-details-marker{display:none}
+#app .flashcards-page .fc-options summary:focus-visible{outline:3px solid var(--ui-accent);outline-offset:2px}
+#app .flashcards-page .fc-options[open] summary{border-color:var(--ui-accent)}
+#app .flashcards-page .fc-options-panel{position:absolute;right:0;top:calc(100% + 8px);width:min(350px,calc(100vw - 48px));box-sizing:border-box;display:grid;gap:14px;padding:16px;border:1px solid var(--ui-line);border-radius:16px;background:var(--ui-panel);box-shadow:0 14px 36px #0003;color:var(--ui-ink)}
+#app .flashcards-page .fc-option-group{display:grid;gap:8px}
+#app .flashcards-page .fc-option-group+ .fc-option-group{border-top:1px solid var(--ui-line);padding-top:12px}
+#app .flashcards-page .fc-option-group>strong{font-size:12px;color:var(--ui-muted)}
+#app .flashcards-page .fc-options-panel .fc-study-tools{margin:0;justify-content:flex-start}
+#app .flashcards-page .fc-options-panel .studio-btn{font-size:12px;min-height:38px;padding:8px 12px}
+#app .flashcards-page .fc-dashboard{margin:16px auto 0;padding:14px 18px}
+#app .flashcards-page .fc-dashboard p{margin:7px 0 0}
+@media(max-width:650px){#app .flashcards-page .fc-study-header{flex-direction:row;align-items:center}#app .flashcards-page .fc-study-header>div{min-width:0}#app .flashcards-page .fc-study-header h1{overflow-wrap:anywhere}#app .flashcards-page .fc-options-panel .fc-study-tools .studio-btn{flex:0 1 auto}}
+/* Navegação reduzida apenas durante o estudo; o menu completo abre por cima. */
+@media(min-width:901px){
+  html[data-theme][data-ui-style] #app .studio-shell.fc-focus-shell{grid-template-columns:68px minmax(0,1fr)}
+  #app .fc-focus-shell>.fc-compact-rail{box-sizing:border-box;width:68px;padding:12px 9px;align-items:center;overflow-y:auto;overflow-x:hidden}
+  #app .fc-focus-shell>.fc-compact-rail .fc-open-navigation{width:46px;height:44px;min-height:44px;flex:none;margin:0 0 14px}
+  #app .fc-focus-shell>.fc-compact-rail nav{width:100%;gap:5px}
+  #app .fc-focus-shell>.fc-compact-rail nav .rail-link{box-sizing:border-box;justify-content:center!important;width:100%;min-height:40px;padding:9px!important;font-size:0!important;gap:0!important}
+  #app .fc-focus-shell>.fc-compact-rail nav .rail-link svg{width:19px;height:19px;flex:none}
+  #app .fc-focus-shell>.fc-compact-rail .chat-badge:not([hidden]){font-size:10px;margin-left:2px}
+  #app .fc-focus-shell>.fc-compact-rail .rail-footer{width:100%;padding-top:10px}
+  #app .fc-focus-shell>.fc-compact-rail .rail-quick-actions{grid-template-columns:1fr;margin:0;gap:5px}
+  #app .fc-focus-shell>.fc-compact-rail .rail-quick-actions .studio-btn{width:100%;min-height:40px;padding:7px;gap:0}
+  #app .fc-focus-shell>.fc-compact-rail .rail-quick-actions .studio-btn span{font-size:0}
+  #app .fc-focus-shell #studio-navigation{width:min(var(--studio-rail-width),calc(100vw - 24px));overflow:visible}
+  #app .fc-focus-shell #studio-navigation>.studio-rail{box-sizing:border-box;padding:30px 19px 22px;height:100%;display:flex;flex-direction:column;align-items:stretch;overflow:auto}
+  #app .fc-focus-shell #studio-navigation nav{margin-top:24px}
+  #app .fc-focus-shell #studio-navigation .ai-rail-brand{display:contents}
+  #app .fc-focus-shell #studio-navigation .ai-rail-brand .ai-nav-toggle{display:none}
+  #app .fc-focus-shell #studio-navigation .studio-wordmark{gap:11px;font-size:23px;letter-spacing:-1px}
+  #app .fc-focus-shell #studio-navigation .studio-wordmark .lab-logo{width:40px;height:40px;flex:none}
+  #app .fc-focus-shell #studio-navigation .rail-link{gap:8px!important}
+  #app .fc-focus-shell #studio-navigation .fc-drawer-close{display:grid!important;place-items:center;position:absolute;top:24px;left:calc(100% + 8px);width:38px;height:38px;min-height:38px;background:var(--ui-panel);color:var(--ui-ink);border:1px solid var(--ui-line);border-radius:10px;box-shadow:0 6px 20px #0003}
+
+}
+/* Os cartões curtos cabem melhor em telas baixas; textos longos ainda podem crescer. */
+#app .fc-focus-shell .flashcards-page{padding-top:clamp(12px,2vh,22px);padding-bottom:24px}
+#app .fc-focus-shell .flashcards-page .fc-back{min-height:36px;padding:6px 12px;margin-bottom:10px}
+#app .fc-focus-shell .flashcards-page .fc-study-header h1{font-size:clamp(22px,2.2vw,30px);line-height:1.15}
+#app .fc-focus-shell .flashcards-page .fc-study-header p{font-size:12px}
+#app .fc-focus-shell .flashcards-page .fc-dashboard{margin:10px auto 0;padding:10px 14px}
+#app .fc-focus-shell .flashcards-page .fc-progress-head strong{font-size:14px}
+#app .fc-focus-shell .flashcards-page .fc-progress-head>span{font-size:14px}
+#app .fc-focus-shell .flashcards-page .fc-progress-track{height:6px;margin-top:8px}
+#app .fc-focus-shell .flashcards-page .fc-study{margin-top:12px}
+#app .fc-focus-shell .flashcards-page .fc-counter{margin-bottom:8px}
+#app .fc-focus-shell .flashcards-page .fc-face{min-height:clamp(195px,32dvh,300px);padding:20px 26px;gap:14px}
+#app .fc-focus-shell .flashcards-page .fc-controls{margin-top:12px}
+#app .fc-focus-shell .flashcards-page .fc-writing{margin-top:10px}
+#app .fc-focus-shell .flashcards-page .fc-self-check{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;margin-top:10px;padding:10px 14px}
+#app .fc-focus-shell .flashcards-page .fc-self-check>div{margin:0;width:auto}
+#app .fc-focus-shell .flashcards-page .fc-keyboard{margin:8px 0}
+@media(max-width:650px){#app .fc-focus-shell .flashcards-page{padding-top:14px}#app .fc-focus-shell .flashcards-page .fc-face{min-height:clamp(180px,28dvh,240px);padding:18px;gap:12px}#app .fc-focus-shell .flashcards-page .fc-self-check>div{width:100%}}
+
+/* Um giro com profundidade, sem movimento contínuo nem perda de legibilidade. */
+#app .fc-focus-shell .flashcards-page .fc-card-inner{transition:transform .72s cubic-bezier(.22,.68,.18,1)}
+#app .fc-focus-shell .flashcards-page .fc-card.fc-turning{animation:fc-turn-lift .72s cubic-bezier(.22,.68,.18,1)}
+@keyframes fc-turn-lift{0%,100%{transform:translateY(0) scale(1)}45%{transform:translateY(-7px) scale(1.015)}}
+@media(prefers-reduced-motion:reduce){html:not([data-motion=normal]) #app .fc-focus-shell .flashcards-page .fc-card-inner{transition:none}html:not([data-motion=normal]) #app .fc-focus-shell .flashcards-page .fc-card.fc-turning{animation:none}}
+html[data-motion=reduced] #app .fc-focus-shell .flashcards-page .fc-card-inner{transition:none}
+html[data-motion=reduced] #app .fc-focus-shell .flashcards-page .fc-card.fc-turning{animation:none}
+
+#app .fc-drawer-close{display:none!important}
+@media(min-width:901px) and (max-width:1200px){
+  #app .fc-focus-shell #studio-navigation>.studio-rail{padding:27px 13px}
+  #app .fc-focus-shell #studio-navigation .studio-wordmark{font-size:20px}
+}

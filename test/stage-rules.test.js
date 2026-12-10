@@ -26,7 +26,8 @@ test('experimento: três tentativas e só', () => {
   room.clock.tick(2000); gameInput(room, 'p1', wrong);
   room.clock.tick(2000);
   assert.equal(room.data.game.tries.p1.n, 3);
-  assert.throws(() => gameInput(room, 'p1', wrong), /3 tentativas acabaram/);
+  assert.equal(room.data.game.state, 'done');
+  assert.throws(() => gameInput(room, 'p1', wrong), /rodada já terminou/);
 });
 
 test('experimento: errar entrega dica de proximidade por controle', () => {
@@ -67,7 +68,8 @@ test('experimento: aluno que acertou vê o próprio lugar e dicas não vazam a r
   const snap = gameSnapshot(room, 'p1');
   assert.equal(snap.me.ok, true);
   assert.equal(snap.me.place, 1);
-  assert.equal(snap.answer, undefined);
+  assert.equal(snap.state, 'done');
+  assert.ok(snap.answer, 'a resposta aparece após todos terminarem');
 });
 
 const flashRoom = () => ({
@@ -127,4 +129,18 @@ test('remoção só vira banimento na terceira vez', () => {
   room.data.players.push({ id: 'a3', online: true, token: 'tk' });
   Room.prototype.kick.call(room, 'a3');
   assert.deepEqual(room.data.removedTokens, ['tk'], 'terceira: banida');
+});
+
+test('ofensiva é desenhada em CSS: nenhum emoji de fogo nas telas', async () => {
+  // O "tchau emoji" da ofensiva: placar, corrida e selo do aluno usam a chama
+  // animada (.streak-flame/.rank-fire/.streak-badge), então o HTML não pode
+  // voltar a carregar 🔥.
+  const { readFileSync } = await import('node:fs');
+  const ui = readFileSync(new URL('../src/game-ui.js', import.meta.url), 'utf8');
+  assert.ok(!ui.includes('🔥'), 'game-ui.js sem emoji de fogo');
+  assert.ok(ui.includes('class="rank-fire"') && ui.includes('data-n="${p.streak}"'), 'corrida marca a chama com o número da ofensiva');
+  assert.ok(ui.includes('class="streak-badge" data-n="${state.me.streak}"'), 'selo do aluno carrega o número da ofensiva');
+  const css = readFileSync(new URL('../src/finishing.css', import.meta.url), 'utf8');
+  assert.ok(css.includes('@keyframes streak-flicker'), 'chama tem animação própria');
+  assert.ok(/\.streak-flame,.rank-fire,.streak-badge\)::before/.test(css), 'mesma chama nos três lugares');
 });

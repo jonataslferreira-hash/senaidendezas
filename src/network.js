@@ -1,6 +1,7 @@
 import { createUuid } from './uuid.js';
 import Peer from 'peerjs';
 import { Room } from './room.js';
+import {issueIdentityProof,verifyIdentityProof} from './classroom-identity.js';
 import { compactLesson, hydrateLesson } from './assets.js';
 
 const prefix = 'senai-storage-lab-v1-';
@@ -9,10 +10,31 @@ const storage = {
   set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* navegação privada */ } }
 };
 const playerStorage={get(k){try{return JSON.parse(localStorage.getItem(k))||storage.get(k);}catch{return storage.get(k);}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{storage.set(k,v);}}};
+// Servidores ICE adicionais são configuráveis para redes que exigem TURN.
+// Valores VITE ficam públicos no navegador: use apenas credenciais temporárias
+// ou dedicadas, nunca uma senha administrativa.
+export function parseIceServers(value) {
+  if (!value) return undefined;
+  try {
+    const servers=JSON.parse(value);
+    if (!Array.isArray(servers) || !servers.length) return undefined;
+    const valid=servers.filter(s=>s && (typeof s.urls==='string'||Array.isArray(s.urls)) &&
+      (Array.isArray(s.urls)?s.urls:[s.urls]).every(url=>typeof url==='string' && /^(stun|stuns|turn|turns):/i.test(url)));
+    return valid.length ? valid.map(s=>({urls:s.urls,...(typeof s.username==='string'?{username:s.username}:{}),...(typeof s.credential==='string'?{credential:s.credential}:{})})) : undefined;
+  } catch { return undefined; }
+}
 function options() {
   // Somente no desenvolvimento: sinalizador local para testes reais de WebRTC.
   if (import.meta.env.DEV && new URLSearchParams(location.search).has('localSignal')) return { host: location.hostname, port: 9000, path: '/', secure: false, debug: 0 };
-  return { debug: 0 };
+  const iceServers=parseIceServers(import.meta.env.VITE_WEBRTC_ICE_SERVERS);
+  // Um sinalizador próprio pode ser autorizado pela TI; sem configuração mantém PeerJS público.
+  let signaling = {};
+  try {
+    const url = new URL(import.meta.env.VITE_PEER_SIGNAL_URL);
+    if (['https:', 'http:'].includes(url.protocol) && !url.username && !url.password && !url.search && !url.hash)
+      signaling = {host:url.hostname,port:Number(url.port)||(url.protocol==='https:'?443:80),path:url.pathname,secure:url.protocol==='https:'};
+  } catch { /* valor ausente ou inválido: mantém o padrão */ }
+  return { debug: 0, ...signaling, ...(iceServers ? {config:{iceServers}} : {}) };
 }
 export class Classroom {
   constructor(onState, onStatus) {
@@ -50,7 +72,7 @@ export class Classroom {
       this.peer.on('error', err => {
         if (!opened) {
           clearTimeout(timeout);
-          const text = err.type === 'unavailable-id' ? 'Esta sala ainda está conectada em outra aba. Feche a outra aba ou crie uma nova sala.' : err.type === 'peer-unavailable' ? 'Sala não encontrada ou apresentador desconectado. Confira o código.' : 'Falha de conexão. Verifique a internet; a rede pode bloquear WebRTC.';
+          const text = err.type === 'unavailable-id' ? 'Esta sala ainda está conectada em outra aba. Feche a outra aba ou crie uma nova sala.' : err.type === 'peer-unavailable' ? 'Sala não encontrada ou apresentador desconectado. Confira o código.' : 'Não foi possível conectar ao serviço da sala. Verifique se esta rede permite acessar o serviço de sinalização e WebRTC; tente outra rede.';
           reject(Object.assign(Error(text), { type: err.type }));
           return;
         }
@@ -84,7 +106,12 @@ export class Classroom {
     if (this.connections.size >= 65) { conn.close(); return; }
     const timeout = setTimeout(() => { if (!conn.playerId) conn.close(); }, 12_000);
     conn.on('data', msg => {
-      if (!msg || typeof msg !== 'object' || JSON.stringify(msg).length > (['join','profile'].includes(msg.type)?32768:4096)) return;
+      // A foto do time viaja dentro da resposta (até 30 KB). Com o limite antigo
+      // de 4 KB ela era descartada em silêncio: o líder salvava, o cartão dele
+      // mostrava a prévia e o telão continuava sem foto — e, na renderização
+      // seguinte, a prévia voltava para a inicial do nome.
+      const limit = msg?.type === 'answer' ? 48000 : msg?.type === 'join' ? 56000 : msg?.type === 'profile' ? 32768 : 4096;
+      if (!msg || typeof msg !== 'object' || JSON.stringify(msg).length > limit) return;
       const time = Date.now();
       conn.actions = (conn.actions || []).filter(t => t > time - 10_000);
       if (conn.actions.length > 40) return;
@@ -94,11 +121,19 @@ export class Classroom {
           const joined = this.room.join(msg.payload);
           const previous = this.connections.get(joined.id);
           conn.playerId = joined.id;
+          const player=this.room.data.players.find(p=>p.id===joined.id);if(player)delete player.googleUserId;
           this.connections.set(joined.id, conn);
           if (previous && previous !== conn) previous.close();
           clearTimeout(timeout);
           conn.send({ type: 'joined', ...joined });
+          if(msg.payload?.identifyGoogle===true)this.challengeIdentity(conn);
           this.broadcast();
+        } else if(msg.type==='identity-request'&&conn.playerId){this.challengeIdentity(conn);
+        } else if(msg.type==='identity-clear'&&conn.playerId){conn.identityNonce=null;conn.identityVersion=(conn.identityVersion||0)+1;const player=this.room.data.players.find(p=>p.id===conn.playerId);if(player)delete player.googleUserId;this.broadcast();
+        } else if(msg.type==='identity-proof'&&conn.playerId&&conn.identityNonce){
+          const nonce=conn.identityNonce;conn.identityNonce=null;const playerId=conn.playerId,version=conn.identityVersion;
+          verifyIdentityProof(this.code,nonce,msg.proof).then(googleUserId=>{if(this.stopped||this.connections.get(playerId)!==conn||conn.identityVersion!==version)return;const player=this.room.data.players.find(p=>p.id===playerId);if(!player)return;player.googleUserId=googleUserId;conn.send({type:'identity-result',ok:true,nonce});this.broadcast();}).catch(()=>{if(conn.open&&conn.identityVersion===version)conn.send({type:'identity-result',ok:false,nonce});});
+        } else if(msg.type==='identity-failed'&&conn.playerId){conn.identityNonce=null;
         } else if(msg.type==='profile'&&conn.playerId){this.room.updateProfile(conn.playerId,msg.payload);conn.send({type:'ack',request:msg.request});this.broadcast();
         } else if (msg.type === 'answer' && conn.playerId) {
           this.room.answer(conn.playerId, msg.payload);
@@ -115,6 +150,9 @@ export class Classroom {
     };
     conn.on('close', close); conn.on('error', close);
   }
+  challengeIdentity(conn){conn.identityVersion=(conn.identityVersion||0)+1;conn.identityNonce=createUuid();const player=this.room.data.players.find(p=>p.id===conn.playerId);if(player)delete player.googleUserId;conn.send({type:'identity-challenge',nonce:conn.identityNonce});this.broadcast();}
+  enableIdentity(client,uid){if(!this.conn?.open)throw Error('Aguarde a reconexão à sala.');this.identity=client;this.identityUid=uid;this.identityVerified=false;this.identityPending=true;clearTimeout(this.identityTimer);this.identityTimer=setTimeout(()=>{if(!this.identityPending)return;this.clearIdentity();this.onStatus('identity','Não foi possível confirmar seu Google. Avise o professor; ele poderá identificar você manualmente.');},30000);this.conn.send({type:'identity-request'});}
+  clearIdentity(){clearTimeout(this.identityTimer);this.identity=null;this.identityUid=null;this.identityVerified=false;this.identityPending=false;this.identityNonce=null;if(this.conn?.open)this.conn.send({type:'identity-clear'});}
   broadcast() {
     if (this.stopped) return;
     storage.set('sl-host', { code: this.code, data: { ...this.room.data, lesson: compactLesson(this.room.data.lesson) } });
@@ -133,8 +171,8 @@ export class Classroom {
     if (!transient) this.lastLive = message;
     for (const conn of this.connections.values()) if (conn.open && conn.lessonSent) { conn.send(message); if (!transient) conn.liveSent = message; }
   }
-  async join(code, name, avatar) {
-    this.host = false; this.code = code; this.name = name; this.avatar = avatar;
+  async join(code, name, avatar, accountPhoto, identity = null) {
+    this.host = false; this.code = code; this.name = name; this.avatar = avatar; this.accountPhoto = accountPhoto; this.identity=identity;
     this.peer = new Peer(options());
     await this.open();
     await this.connect();
@@ -145,20 +183,26 @@ export class Classroom {
       this.onStatus('reconnecting');
       const conn = this.peer.connect(prefix + this.code, { reliable: true });
       this.conn = conn;
-      let ready = false;
-      let timeout = setTimeout(() => { conn.close(); reject(Error('A sala não respondeu. Confira se o apresentador está online; tente outra rede se necessário.')); }, 18_000);
+      let ready = false, closed = false;
+      const unavailable = err => { if(err.type==='peer-unavailable' && !ready && this.conn===conn) { closed=true; clearTimeout(timeout); this.peer.off('error',unavailable); conn.close(); reject(Error('Sala não encontrada na sinalização. Confira o código e se o apresentador está conectado.')); } };
+      this.peer.on('error', unavailable);
+      let timeout = setTimeout(() => { closed=true; this.peer.off('error',unavailable); conn.close(); reject(Error('Sinalização acessada, mas a conexão direta com a sala não foi concluída. Confira o código e o apresentador; teste outra rede ou peça à TI para verificar WebRTC e TURN.')); }, 18_000);
       conn.on('open', () => {
         const saved = playerStorage.get('sl-player-' + this.code);
-        conn.send({ type: 'join', payload: { name: this.name, avatar: this.avatar, token: saved?.token } });
+        conn.send({ type: 'join', payload: { name: this.name, avatar: this.avatar, accountPhoto: this.accountPhoto, token: saved?.token, identifyGoogle:Boolean(this.identity) } });
       });
       conn.on('data', msg => {
         if (msg.type === 'joined') {
           clearTimeout(timeout);
-          timeout = setTimeout(() => { conn.close(); reject(Error('A aula demorou demais para chegar. Tente uma conexão melhor ou uma apresentação menor.')); }, 120_000);
-          playerStorage.set('sl-player-' + this.code, { token: msg.token, name: this.name, avatar: this.avatar });
-          storage.set('sl-mode', { host: false, code: this.code, name: this.name, avatar: this.avatar });
-          playerStorage.set('sl-active-player',{host:false,code:this.code,name:this.name,avatar:this.avatar});
+          timeout = setTimeout(() => { closed=true; this.peer.off('error',unavailable); conn.close(); reject(Error('Conexão com a sala aberta, mas a aula não terminou de carregar. Tente novamente, outra rede ou uma apresentação menor.')); }, 120_000);
+          playerStorage.set('sl-player-' + this.code, { token: msg.token, name: this.name, avatar: this.avatar, accountPhoto: this.accountPhoto });
+          storage.set('sl-mode', { host: false, code: this.code, name: this.name, avatar: this.avatar, accountPhoto: this.accountPhoto });
+          playerStorage.set('sl-active-player',{host:false,code:this.code,name:this.name,avatar:this.avatar,accountPhoto:this.accountPhoto});
           this.onStatus('online');
+        } else if(msg.type==='identity-challenge'&&this.identity){
+          const nonce=msg.nonce,identity=this.identity;this.identityNonce=nonce;this.identityPending=true;this.identityVerified=false;
+          issueIdentityProof(identity,this.code,nonce).then(proof=>{if(conn.open&&this.conn===conn&&this.identity===identity&&this.identityNonce===nonce)conn.send({type:'identity-proof',proof});}).catch(()=>{if(this.identity!==identity||this.identityNonce!==nonce)return;if(conn.open)conn.send({type:'identity-failed'});clearTimeout(this.identityTimer);this.identityPending=false;this.identityVerified=false;this.onStatus('identity','Não foi possível confirmar seu Google. Avise o professor; ele poderá identificar você manualmente.');});
+        } else if(msg.type==='identity-result'&&this.identity&&this.identityNonce===msg.nonce){this.identityNonce=null;clearTimeout(this.identityTimer);this.identityPending=false;this.identityVerified=msg.ok===true;this.onStatus('identity',msg.ok?'Identidade Google confirmada para o professor.':'Não foi possível confirmar seu Google. Avise o professor; ele poderá identificar você manualmente.');
         } else if(msg.type==='ended'){this.stopped=true;clearTimeout(timeout);try{localStorage.removeItem('sl-active-player');sessionStorage.removeItem('sl-mode');}catch{}this.onStatus('ended','O professor encerrou a apresentação.');conn.close();
         } else if(msg.type==='kicked'){this.stopped=true;clearTimeout(timeout);try{localStorage.removeItem('sl-active-player');sessionStorage.removeItem('sl-mode');}catch{}this.onStatus('removed','Você foi removido da sala pelo professor.');conn.close();
         } else if (msg.type === 'lesson') this.lesson = msg.lesson;
@@ -168,7 +212,7 @@ export class Classroom {
         else if (msg.type === 'live') this.onLive?.(msg);
         else if (msg.type === 'state') {
           this.onState({ ...msg.state, lesson: this.lesson });
-          if (!ready) { ready = true; clearTimeout(timeout); resolve(); }
+          if (!ready) { ready = true; clearTimeout(timeout); this.peer.off('error', unavailable); resolve(); }
         }
         else if (msg.type === 'ack' || msg.type === 'error') {
           const pending = this.pending.get(msg.request);
@@ -176,10 +220,9 @@ export class Classroom {
           else if (msg.type === 'error') { clearTimeout(timeout); reject(Error(msg.message)); this.onStatus('error', msg.message); }
         }
       });
-      let closed = false;
       const reconnect = () => {
         if (closed || this.stopped || this.conn !== conn) return;
-        closed = true; clearTimeout(timeout); this.onStatus('reconnecting');
+        closed = true; clearTimeout(timeout); this.peer.off('error', unavailable); this.onStatus('reconnecting');
         if (!ready) reject(Error('A conexão foi interrompida ao carregar a aula. Tente entrar novamente.'));
         this.retry = setTimeout(() => this.connect().catch(err => this.onStatus('error', err.message)), 2500);
       };
@@ -220,7 +263,7 @@ export class Classroom {
     try { sessionStorage.removeItem('sl-mode'); } catch { /* ignore */ }
   }
   stop() {
-    this.stopped = true; clearInterval(this.timer); clearTimeout(this.retry);
+    this.stopped = true; clearInterval(this.timer); clearTimeout(this.retry); clearTimeout(this.identityTimer);
     for (const p of this.pending.values()) { clearTimeout(p.timeout); p.reject(Error('Você saiu da sala.')); }
     this.pending.clear(); this.conn?.close(); this.peer?.destroy();
     try { sessionStorage.removeItem('sl-mode');if(!this.host)localStorage.removeItem('sl-active-player'); } catch { /* ignore */ }

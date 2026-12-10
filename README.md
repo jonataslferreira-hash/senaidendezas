@@ -213,9 +213,6 @@ Para verificar o build real no subdiretório do Pages, execute
 sem WebGL e verifica carregamento, logo, favicon, aparência, largura no celular
 e a mensagem de recuperação quando o JavaScript não carrega.
 
-A revisão completa dos pedidos e as limitações atuais estão em
-[docs/REVISAO-DOS-PEDIDOS.md](docs/REVISAO-DOS-PEDIDOS.md).
-
 ### Perfil e arquivos da conta
 
 No cabeçalho, abra **Minha conta → Editar perfil** para escolher nome, foto,
@@ -366,8 +363,6 @@ O roteiro de 10–12 minutos e as explicações da aula demonstrativa estão em
 [docs/AULA-HDD-SSD.md](docs/AULA-HDD-SSD.md). Esse documento registra a
 demonstração original; use este README para o fluxo atual da plataforma.
 
-Controle remoto pelo celular, reações e quizzes criados durante a apresentação estão registrados em
-[docs/PROXIMAS-ETAPAS.md](docs/PROXIMAS-ETAPAS.md) como próximas evoluções.
 Cadastro, entrada, recuperação de senha e saída da conta estão implementados.
 A configuração das URLs no painel Supabase e o fluxo futuro de controle estão em
 [docs/CONTAS-E-CONTROLE.md](docs/CONTAS-E-CONTROLE.md).

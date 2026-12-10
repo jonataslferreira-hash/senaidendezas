@@ -407,3 +407,22 @@ test('Storage AI troca somente a imagem selecionada por um PNG transparente', as
   expect(await object.evaluate(el=>[el.style.left,el.style.top,el.style.width,el.style.height])).toEqual(frame);
   await expect(object.locator('.canvas-image-window')).toHaveCSS('background-color','rgba(0, 0, 0, 0)');
 });
+
+test('memória do assistente do slide dura só enquanto o chat está aberto',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await mockAccounts(page);const requests=[];let release,hold=false;let waiting=new Promise(resolve=>release=resolve);
+ await page.route('https://storage-lab-files.lagujf.workers.dev/storage-ai',async route=>{const body=route.request().postDataJSON();requests.push(body);if(hold)await waiting;try{return await route.fulfill({json:{reply:'Entendi sua preferência.',changes:requests.length===1?[{id:body.context.elements.find(item=>item.type==='text').id,text:'Título simplificado'}]:[]}});}catch{/* O navegador cancelou o pedido antigo. */}});
+ await page.goto('/');await createProject(page);await page.locator('.editor-top-actions [data-storage-ai=toggle]').click();
+ const prompt=page.getByLabel('Pedido para Storage AI');await prompt.fill('Use linguagem simples para crianças');await page.getByRole('button',{name:'Enviar pedido'}).click();await expect(page.locator('.storage-ai-messages')).toContainText('Entendi sua preferência.');expect(requests[0].context.history).toEqual([]);await expect(page.locator('.designer-stage .canvas-object').first()).toContainText('Título simplificado');
+ await prompt.fill('Agora faça igual para o título');await page.getByRole('button',{name:'Enviar pedido'}).click();await expect.poll(()=>requests.length).toBe(2);expect(requests[1].context.history).toEqual([{role:'user',text:'Use linguagem simples para crianças'},{role:'assistant',text:'Entendi sua preferência.'}]);await expect(page.locator('.storage-ai-messages [data-role=assistant]')).toHaveCount(2);
+ await page.getByRole('button',{name:'Fechar Storage AI'}).click();await page.locator('.editor-top-actions [data-storage-ai=toggle]').click();await expect(page.locator('.storage-ai-messages')).not.toContainText('Use linguagem simples');
+ hold=true;await prompt.fill('Este pedido deve ser cancelado');await page.getByRole('button',{name:'Enviar pedido'}).click();await expect.poll(()=>requests.length).toBe(3);expect(requests[2].context.history).toEqual([]);
+ await page.getByRole('button',{name:'Fechar Storage AI'}).click();await page.locator('.editor-top-actions [data-storage-ai=toggle]').click();hold=false;release();await prompt.fill('Conversa nova');await page.getByRole('button',{name:'Enviar pedido'}).click();await expect.poll(()=>requests.length).toBe(4);expect(requests[3].context.history).toEqual([]);await expect(page.locator('.storage-ai-messages')).toContainText('Entendi sua preferência.');await expect(page.locator('.storage-ai-messages')).not.toContainText('Este pedido deve ser cancelado');
+ expect(new Set(requests.map(r=>r.prompt.split(':')[0])).size).toBe(4);
+});
+
+test('memória do Storage AI não atravessa slides nem fica salva no navegador',async({page})=>{
+ await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await mockAccounts(page);const requests=[];await page.route('https://storage-lab-files.lagujf.workers.dev/storage-ai',route=>{requests.push(route.request().postDataJSON());return route.fulfill({json:{reply:'Preferência entendida.',changes:[]}});});
+ await page.goto('/');await createProject(page);await page.locator('.editor-top-actions [data-storage-ai=toggle]').click();await page.getByLabel('Pedido para Storage AI').fill('Segredo temporário só deste slide');await page.getByRole('button',{name:'Enviar pedido'}).click();await expect(page.locator('.storage-ai-messages')).toContainText('Preferência entendida.');
+ expect(await page.evaluate(()=>Object.values(localStorage).some(value=>value.includes('Segredo temporário só deste slide')))).toBe(false);
+ await page.locator('.editor-outline [data-studio-action=duplicate-slide]').click();await expect(page.locator('.storage-ai-messages')).not.toContainText('Segredo temporário');await page.getByLabel('Pedido para Storage AI').fill('Uma nova página');await page.getByRole('button',{name:'Enviar pedido'}).click();await expect.poll(()=>requests.length).toBe(2);expect(requests[1].context.history).toEqual([]);
+});

@@ -22,3 +22,13 @@ test('Spotify importa metadados públicos sem Worker, login ou SQL e conserva o 
     await assert.rejects(()=>spotifyMetadata('https://example.com/file'));
   }finally{global.fetch=original;}
 });
+
+test('dono atualiza apresentação sem trocar token e condição impede recriação após exclusão',async()=>{
+ const {writePublicPresentation}=await import('../cloudflare/presentation-worker.js');const files=new Map();let serial=0,deletedDuringPut=false;
+ const env={FILES:{head:async k=>files.get(k),put:async(k,b,o)=>{if(o.onlyIf){if(deletedDuringPut)files.delete(k);if(files.get(k)?.etag!==o.onlyIf.etagMatches)return null;}const obj={etag:String(++serial),body:await new Response(b).text(),customMetadata:o.customMetadata};files.set(k,obj);return obj;},get:async k=>files.get(k),delete:async k=>files.delete(k)}};
+ const owner={id:'owner'},req=(path,method,body)=>new Request('https://w'+path,{method,headers:body?{'Content-Type':'application/json','Content-Length':String(body.length)}:{},...(body?{body}:{})});
+ const result=await (await writePublicPresentation(req('/presentations','POST','{}'),env,owner,{})).json();const path='/presentations/'+result.token;
+ assert.equal((await writePublicPresentation(req(path,'PUT','{"updated":true}'),env,{id:'other'},{})).status,403);
+ assert.equal((await writePublicPresentation(req(path,'PUT','{"updated":true}'),env,owner,{})).status,200);assert.equal(files.get('presentations/'+result.token).body,'{"updated":true}');
+ deletedDuringPut=true;assert.equal((await writePublicPresentation(req(path,'PUT','{}'),env,owner,{})).status,409);assert.equal(files.has('presentations/'+result.token),false);
+});
