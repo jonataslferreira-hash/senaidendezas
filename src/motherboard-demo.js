@@ -3,7 +3,7 @@ const paper = '#edf9f5';
 const mint = '#74f0c4';
 const muted = '#bfd2d2';
 
-function makeSlide({ id, title, tag, lead, cards, note, transition = 'fade', prompt, answer, showModel = false }) {
+function makeSlide({ id, title, tag, lead, cards, note, transition = 'fade', prompt, answer, poll, showModel = false }) {
   const modelId = id + '-model';
   const elements = [];
   const animations = [];
@@ -48,7 +48,7 @@ function makeSlide({ id, title, tag, lead, cards, note, transition = 'fade', pro
     intro: '', points: [], note, callout: '', prompt: prompt || '', answer: answer || '',
     image: '', imageAlt: '', background: ink,
     backgroundFill: { mode: 'gradient', end: '#163d3e', angle: 140 },
-    transition, elements, animations,
+    transition, elements, animations, ...(poll ? { poll } : {}),
   };
 }
 
@@ -63,9 +63,9 @@ export const motherboardSlides = [
   },
   {
     id: 'mb-identidade', title: 'O mapa da placa', tag: 'Arquitetura',
-    lead: 'A placa oferece caminhos diferentes para a CPU conversar com os demais componentes.',
+    lead: 'No modelo 3D, localizem o soquete, os slots de memória e o dissipador do chipset.',
     cards: [['CPU e soquete', 'O LGA 775 faz o contato elétrico entre o processador e a placa.'], ['Ponte norte · G31', 'Liga a CPU à memória DDR2 e ao PCI Express da placa de vídeo.'], ['Ponte sul · ICH7', 'Gerencia conexões como SATA, USB e PCI.']],
-    note: 'Abra o modelo 3D e localize o soquete, os slots de RAM e os dissipadores. Na plataforma LGA 775, a CPU se comunica com a ponte norte pelo FSB.',
+    note: 'Em duplas, uma pessoa aponta as três peças no modelo e a outra explica suas funções. Depois, invertam os papéis. Na plataforma LGA 775, a CPU se comunica com a ponte norte pelo FSB.',
     transition: 'slide',
   },
   {
@@ -86,7 +86,11 @@ export const motherboardSlides = [
     id: 'mb-energia', title: 'O que acontece ao ligar o PC?', tag: 'Energia e inicialização',
     lead: 'A fonte fornece energia e a BIOS prepara o hardware antes de carregar o sistema.',
     cards: [['ATX e CPU', 'O conector ATX alimenta a placa. A CPU tem um conector de energia dedicado.'], ['BIOS e POST', 'O firmware inicializa e verifica componentes, depois procura um dispositivo de boot.'], ['Bateria CR2032', 'Mantém o relógio interno e ajuda a preservar as configurações CMOS.']],
-    note: 'Uma bateria esgotada pode fazer a data e a hora se perderem após desconectar o computador da tomada.',
+    poll: {
+      text: 'A data e a hora voltam a um valor antigo sempre que o PC é tirado da tomada. Qual peça você verificaria primeiro?',
+      options: ['Bateria CMOS CR2032', 'Memória DDR2', 'SSD SATA'],
+    },
+    note: 'Depois da votação, explique que a bateria CR2032 mantém o relógio interno quando a fonte fica sem energia. Uma bateria esgotada é uma causa provável para esse sintoma.',
     transition: 'slide',
   },
   {
