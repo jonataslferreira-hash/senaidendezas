@@ -133,3 +133,28 @@ html:not([data-motion=reduced]) dialog.stage-options.stage-confirm {animation:st
 #app :is(.publish-dialog,.collaboration-dialog) .dialog-title-row h2{margin:0;min-width:0;line-height:1.2}
 #app :is(.publish-dialog,.collaboration-dialog) .dialog-title-row .group-close{float:none;position:static;display:grid;place-items:center;align-self:center;justify-self:center;width:32px;height:32px;min-width:32px;min-height:32px;padding:0;line-height:1;border-radius:50%;box-sizing:border-box}
 #app :is(.account-dialog header button[data-account-action=close],.dialog-title-row .group-close) svg{display:block;width:16px;height:16px;flex:none}
+
+/* Cursores ao vivo de quem edita junto no mesmo slide (estilo Canva). */
+.live-cursor-layer{position:absolute;inset:0;z-index:60;pointer-events:none;overflow:visible}
+.live-cursor{position:absolute;left:0;top:0;display:flex;align-items:flex-start;transform:translate(-2px,-2px);transition:left .085s linear,top .085s linear;will-change:left,top;--cursor-hue:280}
+.live-cursor-arrow{width:20px;height:20px;flex:none;filter:drop-shadow(0 1px 2px #0008)}
+.live-cursor-tag{display:flex;align-items:center;gap:6px;margin:11px 0 0 -2px;padding:3px 10px 3px 3px;border-radius:99px;background:hsl(var(--cursor-hue) 74% 44%);color:#fff;box-shadow:0 3px 10px #0007;font:600 11px/1.25 system-ui,'Segoe UI',sans-serif;white-space:nowrap;max-width:220px}
+.live-cursor-photo{width:20px;height:20px;border-radius:50%;overflow:hidden;flex:none;display:grid;place-items:center;background:#ffffff2e;font-size:11px;color:#fff}
+.live-cursor-photo img{width:100%;height:100%;object-fit:cover}
+.live-cursor-name{overflow:hidden;text-overflow:ellipsis}
+@media (prefers-reduced-motion:reduce){.live-cursor{transition:none}}
+
+
+/* Fotinha de presença: ao passar o mouse (ou focar pelo teclado), mostra o nome
+   e o slide em que a pessoa está, com tooltip imediato estilo Canva. */
+.collaborator-avatars [data-tip],.outline-presence [data-tip]{position:relative}
+.collaborator-avatars [data-tip]:is(:hover,:focus-visible)::after,
+.outline-presence [data-tip]:is(:hover,:focus-visible)::after{
+  content:attr(data-tip);position:absolute;bottom:calc(100% + 10px);left:50%;transform:translate(-50%,4px);
+  z-index:90;pointer-events:none;white-space:nowrap;max-width:280px;overflow:hidden;text-overflow:ellipsis;
+  background:#241f2e;color:#f4effc;font:600 11px/1.35 system-ui,'Segoe UI',sans-serif;
+  padding:7px 11px;border-radius:10px;border:1px solid #ffffff1f;box-shadow:0 8px 26px #0007;
+  opacity:0;animation:collab-tip .16s ease-out .05s forwards}
+@keyframes collab-tip{to{opacity:1;transform:translate(-50%,0)}}
+@media (prefers-reduced-motion:reduce){.collaborator-avatars [data-tip]:is(:hover,:focus-visible)::after,.outline-presence [data-tip]:is(:hover,:focus-visible)::after{animation:none;opacity:1;transform:translate(-50%,0)}}
+

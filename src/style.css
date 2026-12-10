@@ -13,3 +13,6 @@
 #app .studio-shell .studio-legal-footer nav a{display:inline-flex;align-items:center;min-height:38px;padding:8px 11px;border-radius:9px;color:var(--ui-ink,#eee);opacity:1;text-decoration:none;font-weight:600;transition:background .2s,color .2s}
 #app .studio-shell .studio-legal-footer nav a:hover{background:var(--ui-soft,#ffffff15);color:var(--ui-accent,#c4a0ec)}
 @media(max-width:600px){#app .studio-shell .studio-legal-footer{align-items:flex-start;flex-direction:column;gap:12px;padding-bottom:24px}#app .studio-shell .studio-legal-footer nav{gap:3px}#app .studio-shell .studio-legal-footer nav a{padding:8px 9px}}
+/* Elemento marcado como oculto no palco: continua presente na aula (dados e camadas),
+   mas não aparece nem intercepta toques na apresentação. */
+.canvas-object[data-hidden=true]{visibility:hidden;pointer-events:none}

@@ -25,6 +25,7 @@ import {SocialChat} from './social-chat.js';
 import {LessonChat} from './chat.js';
 import { PresentationSharing } from './public-presentations.js';
 import { EditorMusic } from './editor-music.js';
+import { modelCameraKey } from './model-camera-state.js';
 import { canvasFromSlide } from './canvas-data.js';
 import { GroupsPanel } from './groups.js';
 import brandUrl from './assets/brand.svg';
@@ -1082,6 +1083,7 @@ export class Studio {
     if (slot) {
       this.nativeViewer ||= new HardwareViewer(); slot.append(this.nativeViewer.el);
       const slide = this.draft.slides[this.index];
+      this.nativeViewer.setCameraKey(modelCameraKey({ type: 'model', model: slide.model, customModel: slide.customModel }));
       if (slide.model === 'custom' && slide.customModel) this.nativeViewer.setCustomModel(slide.customModel);
       else this.nativeViewer.setModel(slide.model === 'custom' ? 'ssd' : slide.model, false);
       requestAnimationFrame(() => this.nativeViewer.resize());

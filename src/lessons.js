@@ -3,6 +3,7 @@ import {validateCustomFonts} from './custom-fonts.js';
 import {normalizeBlocks,blockNames} from './activity-blocks.js';
 import {validateGameSettings} from './game-settings.js';
 import { slides, defaultQuestions } from './content.js';
+import { motherboardSlides, motherboardQuestions } from './motherboard-demo.js';
 import { compactLesson } from './assets.js';
 import { validateCustomModel } from './model-files.js';
 import { isValidModelId } from './model-catalog.js';
@@ -13,6 +14,9 @@ import { validateGame } from './stage-games.js';
 import {isCatalogPhoto} from './catalog-photos.js';
 
 export const LIBRARY_KEY = 'storage-lab-lessons-v1';
+// Marca que a migração aditiva da aula “Desvendando a Placa-Mãe” já rodou neste
+// navegador, para não recriar a aula se o usuário a excluir depois.
+export const MOTHERBOARD_DEMO_MIGRATION_KEY = 'storage-lab-motherboard-demo-migration-v1';
 export const MAX_LESSON_BYTES = 48 * 1024 * 1024;
 export const difficulties = { 'Fácil': 1000, 'Média': 1500, 'Difícil': 2000 };
 export const clone = value => JSON.parse(JSON.stringify(value));
@@ -58,6 +62,12 @@ export function newQuestion() {
 export function newLesson() {
   return { version: 1, id: uid(), title: 'Minha nova aula', description: '',gameSettings:validateGameSettings(),activityOrder:['slides','quiz'],lobbyAudio:null,questionAudio:null,quizAudio:null, updatedAt: Date.now(), slides: [newSlide()], questions: [] };
 }
+export function motherboardDemoLesson() {
+  return { version: 1, id: 'motherboard-demo', title: 'Desvendando a Placa-Mãe · ASRock G31M-GA', description: 'Laboratório de Investigação · SENAI · Turma 103581 · Grupo 4 · 10–12 minutos', updatedAt: 0, gameSettings: validateGameSettings(), activityOrder: ['slides','quiz'], lobbyAudio: null, questionAudio: null, quizAudio: null,
+    slides: motherboardSlides.map((slide) => ({ ...clone(slide) })),
+    questions: motherboardQuestions.map((q, i) => ({ ...clone(q), id: 'motherboard-question-' + i })) };
+}
+
 export function demoLesson() {
   return { version: 1, id: 'hdd-ssd-demo', title: 'HDD e SSD: por dentro dos seus dados', description: 'Professor por um dia · Senai · Grupo 4 · 10–12 minutos', updatedAt: 0,gameSettings:validateGameSettings(),activityOrder:['slides','quiz'],lobbyAudio:null,questionAudio:null,quizAudio:null,
     slides: slides.map((slide, i) => ({ ...clone(slide), id: 'hardware-' + i, kind: 'model', mobileFocus:'auto', image: '', imageAlt: '' })),
@@ -145,13 +155,25 @@ export class LessonLibrary {
     const raw = storage.getItem(LIBRARY_KEY);
     this.storageSnapshot = raw;
     if (raw === null) {
-      this.lessons = [demoLesson()];
+      this.lessons = [demoLesson(), motherboardDemoLesson()];
       this.persist(this.lessons);
+      // O seed já inclui a aula; marca a migração como feita.
+      try { storage.setItem(MOTHERBOARD_DEMO_MIGRATION_KEY, '1'); } catch { /* sem quota */ }
     } else {
       try {
         const parsed = JSON.parse(raw);
         if (!Array.isArray(parsed)) throw Error();
         this.lessons = parsed.map(lesson => validateLesson(lesson, { draft: true }));
+        // Migração aditiva: garante a aula de demonstração “Desvendando a
+        // Placa-Mãe” ao lado da de HDD/SSD sem tocar em nada do usuário.
+        let migrated = null;
+        try { migrated = storage.getItem(MOTHERBOARD_DEMO_MIGRATION_KEY); } catch { migrated = 'unavailable'; }
+        if (!migrated && !this.lessons.some(lesson => lesson?.id === 'motherboard-demo') && this.lessons.length > 0) {
+          const upgraded = [...this.lessons.slice(0, 1), motherboardDemoLesson(), ...this.lessons.slice(1)];
+          try { this.persist(upgraded); }
+          catch { this.lessons = upgraded; }
+        }
+        try { storage.setItem(MOTHERBOARD_DEMO_MIGRATION_KEY, '1'); } catch { /* sem quota: migra de novo depois, sem duplicar */ }
       } catch {
         this.lessons = [];
         this.warning = 'Não foi possível ler a biblioteca salva. Seus dados foram preservados; exporte ou recupere o armazenamento antes de substituí-los.';

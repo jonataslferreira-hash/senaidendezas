@@ -1,4 +1,4 @@
-// Catálogo central dos 15 modelos 3D nativos do Storage Lab,
+// Catálogo central dos 16 modelos 3D nativos do Storage Lab,
 // focados nas disciplinas de Ciências e Tecnologia (sem dependência de Three.js).
 
 export const BUILTIN_MODELS = [
@@ -7,6 +7,7 @@ export const BUILTIN_MODELS = [
   { id: 'hdd', name: 'Disco Rígido (HDD)', shortName: 'HDD', subject: 'Tecnologia', defaultPart: 'platter' },
   { id: 'nvme', name: 'SSD M.2 NVMe', shortName: 'SSD NVMe', subject: 'Tecnologia', defaultPart: 'controller' },
   { id: 'cpu', name: 'Processador (CPU)', shortName: 'CPU 3D', subject: 'Tecnologia', defaultPart: 'cpu_die' },
+  { id: 'motherboard', name: 'Placa-mãe ASRock G31M-GA', shortName: 'Placa-mãe', subject: 'Tecnologia', defaultPart: 'mb_socket' },
   // Física (3 modelos)
   { id: 'circuit', name: 'Circuito Elétrico (Lei de Ohm)', shortName: 'Circuito 3D', subject: 'Física', defaultPart: 'bulb' },
   { id: 'prism', name: 'Prisma Óptico e Dispersão', shortName: 'Prisma Óptico', subject: 'Física', defaultPart: 'prism' },
@@ -27,7 +28,7 @@ export const BUILTIN_MODELS = [
 export const BUILTIN_MODEL_IDS = BUILTIN_MODELS.map(m => m.id);
 const MODEL_BY_ID = new Map(BUILTIN_MODELS.map(m => [m.id, m]));
 
-export const HARDWARE_MODEL_IDS = ['ssd', 'hdd', 'nvme'];
+export const HARDWARE_MODEL_IDS = ['ssd', 'hdd', 'nvme', 'motherboard'];
 
 export function isBuiltinModel(id) {
   return MODEL_BY_ID.has(id);

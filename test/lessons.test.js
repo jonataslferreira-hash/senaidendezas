@@ -81,7 +81,7 @@ test('erros de armazenamento não apagam a biblioteca e uma falha de quota não 
   const before = healthyDisk.getItem(LIBRARY_KEY);
   healthyDisk.setItem = () => { throw Error('quota'); };
   assert.throws(() => healthy.save(newLesson()), /não conseguiu salvar/);
-  assert.equal(healthy.lessons.length, 1);
+  assert.equal(healthy.lessons.length, 2, 'seed traz a demo HDD/SSD e a aula Desvendando a Placa-Mãe');
   assert.equal(healthyDisk.getItem(LIBRARY_KEY), before);
 });
 test('páginas importadas mantêm imagem na apresentação e referências compactas na biblioteca e na sessão', () => {

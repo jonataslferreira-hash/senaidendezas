@@ -23,6 +23,21 @@ export const PART_DETAILS = {
   cpu_ihs: ['Espalhador térmico (IHS)', 'Tampa metálica de cobre niquelado que protege o silício e distribui o calor para o cooler.'],
   cpu_cooler: ['Dissipador e heatpipes', 'Aletas de alumínio e tubos de cobre que absorvem o calor do IHS e o dissipam para o ar.'],
 
+  // 16: Tecnologia — Placa-mãe ASRock G31M-GA (LGA 775 · DDR2)
+  mb_pcb: ['Placa-mãe ASRock G31M-GA', 'PCB azul de fibra de vidro com trilhas de cobre multicamadas (até 6 camadas) que interligam todos os componentes e distribuem energia.'],
+  mb_socket: ['Socket LGA 775', 'Encaixe do processador: 775 contatos dourados na placa recebem a base do CPU. A alavanca de metal prende o processador por pressão.'],
+  mb_ram: ['Slots de memória DDR2', 'Dois encaixes DIMM para memórias DDR2 800 (Dual Channel, até 8 GB no total); o sentido correto é garantido pelo chanfro no meio do pente.'],
+  mb_chipset: ['Chipset Intel G31 (ponte norte + sul)', 'O G31 gerencia a comunicação entre processador, memória e placa de vídeo (ponte norte) e conversa com SATA, USB e BIOS (ponte sul).'],
+  mb_pcie: ['Slots de expansão PCI Express', 'O PCIe x16 azul recebe placas de vídeo; os encaixes PCI brancos recebem placas de som, rede e outras expansões.'],
+  mb_sata: ['Conectores SATA', 'Encaixes em L para HDs e SSDs SATA (1,5/3,0 Gb/s). É por aqui que o armazenamento da máquina conversa com o chipset.'],
+  mb_cmos: ['Bateria CMOS (CR2032)', 'Pilha de lítio que mantém as configurações da BIOS e o relógio do sistema mesmo com o computador desligado da tomada.'],
+  mb_bios: ['Chip de BIOS', 'Memória flash com o firmware que inicia o computador: testa o hardware (POST) e carrega o sistema operacional.'],
+  mb_power: ['Conectores de alimentação', 'O bloco ATX de 24 pinos alimenta a placa inteira; o conector ATX de 4 pinos no canto alimenta o regulador de tensão do processador.'],
+  mb_caps: ['Capacitores eletrolíticos', 'Filtram e estabilizam a corrente que alimenta o processador e a memória, segurando picos e quedas de tensão.'],
+  mb_io: ['Painel traseiro I/O', 'Portas externas: PS/2 do teclado/mouse, VGA, USB, rede Ethernet e saídas de áudio (line-out, mic, line-in).'],
+  mb_crystal: ['Cristal oscilador', 'Pequeno quartzo de 14,318 MHz que dita o ritmo de todo o sistema — a “batida do coração” da placa.'],
+  mb_front_panel: ['Conector do painel frontal', 'Pinos coloridos onde chegam os fios do gabinete: botão power, reset, LED de atividade do HD e LEDs de energia.'],
+
   // 5: Física — Circuito Elétrico
   battery: ['Fonte de tensão (9V)', 'Fornece a diferença de potencial (tensão U) que impulsiona os elétrons pelo circuito.'],
   wire: ['Condutores de cobre', 'Fios de baixa resistência que conduzem a corrente elétrica (I) da fonte até os componentes.'],
@@ -224,7 +239,7 @@ function volcanoStrataTexture() {
 }
 
 /**
- * Helper de construção compartilhado entre todos os 15 modelos.
+ * Helper de construção compartilhado entre todos os modelos.
  * Cada malha recebe `basePos` e `explode` ([dx, dy, dz]) para o modo explodido 3D suave.
  */
 function createBuilder(group) {
@@ -306,7 +321,7 @@ function createBuilder(group) {
 }
 
 /* ========================================================================== */
-/*  OS 13 MODELOS 3D (3 REMAKES PREMIUM + 10 NOVOS MODELOS DAS MATÉRIAS)      */
+/*  MODELOS 3D (REMAKES DE ARMAZENAMENTO + MATÉRIAS + PLACA-MÃE ASROCK)     */
 /* ========================================================================== */
 
 function buildSSD(b) {
@@ -1187,11 +1202,141 @@ function buildVolcano(b) {
   }
 }
 
+
+function buildMotherboard(b) {
+  const gold = makeMaterial(0xeab308, 0.22, 0.94);
+  const pcbTex = pcbTexture('#10395f', '#d9b555');
+  const pcbMat = makeMaterial(0x14406b, 0.42, 0.22, pcbTex ? { map: pcbTex } : {});
+  const pcbEdge = makeMaterial(0x0b2740, 0.5, 0.18);
+  const cream = makeMaterial(0xe7e0cd, 0.42, 0.12);
+  const blackChip = makeMaterial(0x171a21, 0.38, 0.32);
+  const silver = makeMaterial(0xd8dde8, 0.22, 0.9);
+  const aluFin = makeMaterial(0xbec6d6, 0.3, 0.86);
+  const blueSlot = makeMaterial(0x1c5fb8, 0.4, 0.28);
+  const whiteSlot = makeMaterial(0xe9e6da, 0.42, 0.1);
+  const amberSlot = makeMaterial(0xe0a32e, 0.42, 0.18);
+  const sataOrange = makeMaterial(0xe07a2b, 0.44, 0.2);
+  const capBody = makeMaterial(0x1d2c4e, 0.36, 0.24);
+  const capTop = makeMaterial(0xc9d2e2, 0.26, 0.88);
+  const ioMetal = makeMaterial(0xcfd6e3, 0.24, 0.92);
+  const stickPcb = makeMaterial(0x14532d, 0.45, 0.18);
+
+  const y = 0.12; // altura da face superior da PCB
+
+  // 1) PCB azul ASRock G31M-GA com trilhas douradas e furação de montagem
+  b.box(0, 0, 0, 6.5, 0.12, 5.4, pcbMat, 'mb_pcb', 0);
+  b.box(0, -0.075, 0, 6.5, 0.03, 5.4, pcbEdge, 'mb_pcb', 0);
+  b.label('ASRock', -1.9, y + 0.001, 2.15, 1.15, 0, '#eef4ff', { part: 'mb_pcb', fontSize: 46 });
+  b.label('G31M-GA', 2.05, y + 0.001, 2.15, 1.25, 0, '#ffe9a8', { part: 'mb_pcb', fontSize: 34 });
+  b.label('LGA 775 · DDR2', 0, y + 0.001, -2.32, 1.9, 0, '#bcd2f0', { part: 'mb_pcb', fontSize: 24 });
+  for (const [hx, hz] of [[-2.95, -2.35], [2.95, -2.35], [-2.95, 2.35], [2.95, 2.35]]) {
+    b.cyl(hx, y + 0.001, hz, 0.17, 0.05, pcbEdge, 'mb_pcb', 0, { segs: 20 });
+  }
+
+  // 2) Socket LGA 775: moldura creme, contatos dourados e alavanca metálica
+  b.box(-0.55, y + 0.09, -0.55, 2.0, 0.16, 2.0, cream, 'mb_socket', 1.0);
+  b.box(-0.55, y + 0.18, -0.55, 1.62, 0.05, 1.62, makeMaterial(0x3a3a34, 0.4, 0.4), 'mb_socket', 1.0);
+  for (let ix = 0; ix < 12; ix += 1) {
+    for (let iz = 0; iz < 12; iz += 1) {
+      b.box(-0.55 + (ix - 5.5) * 0.128, y + 0.215, -0.55 + (iz - 5.5) * 0.128, 0.052, 0.02, 0.052, gold, 'mb_socket', 1.0);
+    }
+  }
+  b.box(-0.55, y + 0.30, -1.66, 2.15, 0.055, 0.14, silver, 'mb_socket', 1.0, { rx: 0.32 }); // alavanca
+  b.box(-1.62, y + 0.30, -1.6, 0.17, 0.055, 0.5, silver, 'mb_socket', 1.0, { rz: 0.32 }); // dobradiça da alavanca
+
+  // 3) Slots DDR2 (um com memória instalada) com travas nas pontas
+  for (const slotZ of [-1.85, -1.28]) {
+    b.box(1.15, y + 0.14, slotZ, 2.35, 0.24, 0.16, amberSlot, 'mb_ram', 1.3);
+    b.box(1.15 - 1.21, y + 0.22, slotZ, 0.12, 0.34, 0.24, amberSlot, 'mb_ram', 1.3);
+    b.box(1.15 + 1.21, y + 0.22, slotZ, 0.12, 0.34, 0.24, amberSlot, 'mb_ram', 1.3);
+  }
+  // Pente DDR2 instalado no primeiro slot (PCB verde + 8 chips pretos)
+  b.box(1.15, y + 0.48, -1.85, 2.15, 0.62, 0.075, stickPcb, 'mb_ram', 1.3);
+  for (let c = -3.5; c <= 3.5; c += 1) {
+    b.box(1.15 + c * 0.24, y + 0.52, -1.79, 0.17, 0.36, 0.035, blackChip, 'mb_ram', 1.3);
+  }
+  b.label('DDR2', 1.15, y + 0.80, -1.85, 0.9, 0, '#e6ffe6', { part: 'mb_ram', fontSize: 34 });
+
+  // 4) Chipsets: ponte norte com dissipador aletado e ponte sul G31 plana
+  b.box(0.15, y + 0.13, -0.35, 0.78, 0.12, 0.78, blackChip, 'mb_chipset', 1.5);
+  for (let fin = -2; fin <= 2; fin += 1) {
+    b.box(0.15, y + 0.36, -0.35 + fin * 0.13, 0.72, 0.36, 0.05, aluFin, 'mb_chipset', 1.5);
+  }
+  b.label('G31', 0.15, y + 0.55, -0.35, 0.52, 0, '#2b3552', { part: 'mb_chipset', fontSize: 40 });
+  b.box(0.2, y + 0.09, 1.15, 0.62, 0.1, 0.62, blackChip, 'mb_chipset', 1.5);
+  b.label('ICH7', 0.2, y + 0.15, 1.15, 0.46, 0, '#9aa7c4', { part: 'mb_chipset', fontSize: 30 });
+
+  // 5) Expansão: PCIe x16 azul e dois PCI brancos
+  b.box(0.55, y + 0.13, 0.28, 3.15, 0.22, 0.17, blueSlot, 'mb_pcie', 0.9);
+  b.box(0.55, y + 0.20, 0.28, 0.13, 0.3, 0.24, blueSlot, 'mb_pcie', 0.9);
+  b.label('PCIe x16', 0.55, y + 0.26, 0.28, 1.05, 0, '#dbeafe', { part: 'mb_pcie', fontSize: 26 });
+  for (const pciZ of [0.78, 1.32]) {
+    b.box(0.35, y + 0.11, pciZ, 2.35, 0.18, 0.15, whiteSlot, 'mb_pcie', 0.9);
+  }
+
+  // 6) Dois conectores SATA laranja em L na borda direita
+  for (const sataZ of [0.15, 0.68]) {
+    b.box(2.72, y + 0.13, sataZ, 0.42, 0.2, 0.22, sataOrange, 'mb_sata', 1.1);
+    b.box(2.72, y + 0.235, sataZ, 0.3, 0.07, 0.1, makeMaterial(0x8a4a12, 0.45, 0.15), 'mb_sata', 1.1);
+  }
+
+  // 7) Bateria CMOS CR2032 prateada com sinal de +
+  b.cyl(2.15, y + 0.06, 1.75, 0.27, 0.11, silver, 'mb_cmos', 0.8, { segs: 28 });
+  b.cyl(2.15, y + 0.115, 1.75, 0.2, 0.02, makeMaterial(0xb9c3d4, 0.3, 0.85), 'mb_cmos', 0.8, { segs: 28 });
+  b.label('+', 2.15, y + 0.135, 1.75, 0.3, 0, '#3f4a63', { part: 'mb_cmos', fontSize: 44 });
+
+  // 8) Chip de BIOS com etiqueta
+  b.box(2.35, y + 0.06, -1.35, 0.55, 0.09, 0.38, blackChip, 'mb_bios', 1.1);
+  b.label('BIOS', 2.35, y + 0.11, -1.35, 0.5, 0, '#ffd9a0', { part: 'mb_bios', fontSize: 26 });
+
+  // 9) Alimentação: ATX 24 pinos (direita) e ATX 4 pinos (canto superior esquerdo)
+  b.box(2.85, y + 0.28, -0.9, 0.5, 0.52, 1.85, whiteSlot, 'mb_power', 1.3);
+  for (let p = -3; p <= 3; p += 1) {
+    b.box(2.85, y + 0.55, -0.9 + p * 0.24, 0.36, 0.05, 0.13, makeMaterial(0xd5d0c0, 0.5, 0.05), 'mb_power', 1.3);
+  }
+  b.box(-2.35, y + 0.21, -2.15, 0.55, 0.38, 0.45, whiteSlot, 'mb_power', 1.3);
+
+  // 10) Trilha de capacitores eletrolíticos ao redor do socket e da alimentação
+  const capSpots = [[-1.95, -0.15], [-1.95, -0.62], [-1.95, 0.32], [-1.5, -1.35], [-0.62, -1.35], [0.28, -1.35], [-2.35, 1.0], [-2.35, 1.45], [1.35, 2.0], [-0.6, 1.9]];
+  for (const [cx, cz] of capSpots) {
+    b.cyl(cx, y + 0.21, cz, 0.088, 0.42, capBody, 'mb_caps', 1.6, { segs: 18 });
+    b.cyl(cx, y + 0.423, cz, 0.088, 0.03, capTop, 'mb_caps', 1.6, { segs: 18 });
+  }
+
+  // 11) Painel traseiro de I/O: PS/2, VGA, USB, rede e áudio
+  b.box(-3.14, y + 0.28, -0.35, 0.26, 0.6, 3.15, ioMetal, 'mb_io', 1.1); // blindagem
+  b.cyl(-3.24, y + 0.3, -1.35, 0.16, 0.24, makeMaterial(0x3f7fd1, 0.4, 0.35), 'mb_io', 1.1, { segs: 16, rz: Math.PI / 2 }); // PS/2 teclado
+  b.cyl(-3.24, y + 0.3, -0.9, 0.16, 0.24, makeMaterial(0xc04ac0, 0.4, 0.35), 'mb_io', 1.1, { segs: 16, rz: Math.PI / 2 }); // PS/2 mouse
+  b.box(-3.26, y + 0.28, -0.18, 0.16, 0.3, 0.72, makeMaterial(0x274060, 0.4, 0.5), 'mb_io', 1.1); // VGA
+  for (const usbZ of [0.42, 0.86]) {
+    b.box(-3.26, y + 0.3, usbZ, 0.14, 0.14, 0.32, makeMaterial(0x1c2740, 0.35, 0.55), 'mb_io', 1.1);
+    b.box(-3.345, y + 0.3, usbZ, 0.015, 0.08, 0.22, makeMaterial(0xd7b55b, 0.3, 0.9), 'mb_io', 1.1);
+  }
+  b.box(-3.26, y + 0.44, 1.5, 0.14, 0.3, 0.34, makeMaterial(0x2c3444, 0.4, 0.5), 'mb_io', 1.1); // RJ45
+  for (const [jackZ, jackColor] of [[1.12, 0x7ee2a0], [1.38, 0x7ea8e2], [1.64, 0xe27e7e]]) {
+    b.cyl(-3.24, y + 0.16, jackZ, 0.085, 0.14, makeMaterial(jackColor, 0.45, 0.2), 'mb_io', 1.1, { segs: 12, rz: Math.PI / 2 });
+  }
+
+  // 12) Cristal oscilador de 14,318 MHz
+  b.cyl(1.05, y + 0.06, -0.62, 0.14, 0.075, silver, 'mb_crystal', 0.7, { segs: 14 });
+  b.label('14.318', 1.05, y + 0.105, -0.62, 0.6, 0, '#4a5468', { part: 'mb_crystal', fontSize: 22 });
+
+  // 13) Pinos do painel frontal (power, HDD LED, reset) coloridos
+  b.box(0.75, y + 0.05, 2.42, 1.25, 0.09, 0.22, makeMaterial(0x2a2f3d, 0.45, 0.25), 'mb_front_panel', 0.9);
+  const pinColors = [0xe05252, 0xe08c2e, 0xe0d02e, 0x52e07c, 0x52a8e0, 0xe052a8];
+  for (let pin = 0; pin < 10; pin += 1) {
+    b.box(0.32 + (pin % 5) * 0.2, y + 0.14, 2.42 + (pin < 5 ? -0.05 : 0.05), 0.055, 0.14, 0.055, makeMaterial(pinColors[pin % pinColors.length], 0.42, 0.45), 'mb_front_panel', 0.9);
+  }
+  b.label('PWR', 0.32, y + 0.22, 2.42, 0.36, 0, '#ffd7c2', { part: 'mb_front_panel', fontSize: 18 });
+}
+
+
 export const MODEL_BUILDERS = {
   ssd: buildSSD,
   hdd: buildHDD,
   nvme: buildNVMe,
   cpu: buildCPU,
+  motherboard: buildMotherboard,
   circuit: buildCircuit,
   prism: buildPrism,
   motor: buildMotor,
