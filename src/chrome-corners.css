@@ -30,18 +30,24 @@ html[data-theme][data-ui-style] body #app .editor-shell .editor-context > [data-
 /* O botão da etapa e o "···" ganham a superfície unificada do wrap;    */
 /* dentro deles fica tudo transparente, com só um filete divisor.       */
 /* ------------------------------------------------------------------ */
-html[data-theme][data-ui-style] body #app .block-tab-wrap {
+html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-wrap {
   background: var(--control-surface, var(--ui-soft)) !important;
   border-color: var(--control-border, var(--ui-line)) !important;
   box-shadow: var(--control-shadow, 0 1px 2px #0000000a) !important;
+  border-radius: var(--control-radius, 10px) !important;
 }
-html[data-theme][data-ui-style] body #app .block-tab-wrap > .block-tab,
-html[data-theme][data-ui-style] body #app .block-tab-wrap > .block-more {
+html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-wrap > .block-tab,
+html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-wrap > .block-more {
   background: transparent !important;
   border: 0 !important;
+  border-radius: 0 !important;
   box-shadow: none !important;
 }
-html[data-theme][data-ui-style] body #app .block-tab-wrap > .block-more {
+html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-wrap > .block-tab[aria-selected=true] {
+  background: color-mix(in srgb, var(--ui-accent) 30%, transparent) !important;
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--ui-accent) 55%, transparent) !important;
+}
+html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-wrap > .block-more {
   border-left: 1px solid color-mix(in srgb, var(--control-border, var(--ui-line)), transparent 35%) !important;
 }
 
