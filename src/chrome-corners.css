@@ -469,3 +469,24 @@ html[data-theme][data-ui-style] body #app .editor-shell .slide-activities {
   padding: 6px 8px !important;
   margin-top: 12px !important;
 }
+
+/* ================================================================== */
+/* Rodada 2026-11c: a barra vai até o topo e o "fundo" fica quadrado.  */
+/* O usuário pediu: (1) a barra do editor ir até lá em cima (sem a      */
+/* faixa do padding); (2) o painel de fundo na esquerda sem os cantos   */
+/* arredondados superior/inferior esquerdo.                             */
+/* ================================================================== */
+/* (1) Sem respiro acima da barra: o conteúdo começa na borda do topo.  */
+html[data-theme][data-ui-style] body #app .editor-shell .studio-editor {
+  padding-top: 0 !important;
+}
+/* (2) Painéis de fundo na borda esquerda: cantos retos em qualquer tema */
+html[data-theme][data-ui-style] body #app .editor-shell :is(.editor-outline, .editor-form-area),
+html[data-theme][data-ui-style] body #app .editor-shell .designer-stage-wrap {
+  border-radius: 0 !important;
+}
+/* Inspetor: cantos esquerdos retos (mesmo pedido dos cards de conteúdo). */
+html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector {
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+}
