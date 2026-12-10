@@ -13,3 +13,183 @@ html[data-theme][data-ui-style] body #app .designer-notes > summary,
 html[data-theme][data-ui-style] body #app .slide-activities > summary {
   border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important;
 }
+
+/* ------------------------------------------------------------------ */
+/* Barra superior: música encostada no perfil, sem vão morto no meio. */
+/* Antes o cluster de música ficava centralizado (margin auto num flex)  */
+/* e o gap clamp(28px,4.2vw,72px) abria um buraco enorme antes do chip.  */
+/* ------------------------------------------------------------------ */
+html[data-theme][data-ui-style] body #app .editor-shell .editor-context { gap: clamp(8px, 1vw, 14px) !important; }
+html[data-theme][data-ui-style] body #app .editor-shell .editor-context > [data-editor-music] {
+  flex: 0 1 auto !important;
+  min-width: 0;
+}
+
+/* ------------------------------------------------------------------ */
+/* Etapa "Slides  7  ···": uma única peça, sem emenda nem fundo solto. */
+/* O botão da etapa e o "···" ganham a superfície unificada do wrap;    */
+/* dentro deles fica tudo transparente, com só um filete divisor.       */
+/* ------------------------------------------------------------------ */
+html[data-theme][data-ui-style] body #app .block-tab-wrap {
+  background: var(--control-surface, var(--ui-soft)) !important;
+  border-color: var(--control-border, var(--ui-line)) !important;
+  box-shadow: var(--control-shadow, 0 1px 2px #0000000a) !important;
+}
+html[data-theme][data-ui-style] body #app .block-tab-wrap > .block-tab,
+html[data-theme][data-ui-style] body #app .block-tab-wrap > .block-more {
+  background: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme][data-ui-style] body #app .block-tab-wrap > .block-more {
+  border-left: 1px solid color-mix(in srgb, var(--control-border, var(--ui-line)), transparent 35%) !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* "Perguntas e roteiro" / "Atividades e passagem deste slide" no Aero: */
+/* antes eram lajes planas; agora levam o mesmo gloss do resto do tema. */
+/* ------------------------------------------------------------------ */
+html[data-theme][data-ui-style=aero][data-appearance] body #app :is(.designer-notes, .editor-details.slide-activities) {
+  background: var(--aero-panel) !important;
+  border: 1px solid var(--aero-line) !important;
+  box-shadow: var(--aero-shadow) !important;
+}
+html[data-theme][data-ui-style=aero][data-appearance] body #app :is(.designer-notes, .editor-details.slide-activities) > summary {
+  background: var(--aero-button) !important;
+  border: 1px solid var(--aero-line) !important;
+  box-shadow: var(--aero-shadow) !important;
+  color: var(--aero-ink) !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Aba "Animações": o rótulo não pode vazar para fora do botão.        */
+/* Ícone menor, selo menor, texto encolhe com reticências se precisar. */
+/* ------------------------------------------------------------------ */
+html[data-theme][data-ui-style] body #app .editor-shell .slide-settings-tabs button {
+  gap: 5px !important;
+  padding: 8px 7px !important;
+  font-size: 11px !important;
+  min-width: 0 !important;
+  letter-spacing: 0 !important;
+}
+html[data-theme][data-ui-style] body #app .editor-shell .slide-settings-tabs button > span:not(.background-swatch) {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+html[data-theme][data-ui-style] body #app .editor-shell .slide-settings-tabs .tab-badge {
+  margin-left: auto !important;
+  flex: none;
+  font-size: 9px !important;
+  padding: 1px 5px !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Painel "Animações de elementos": nada pode estourar a coluna.       */
+/* Grade de uma coluna minmax(0,1fr) em painel, seção e lista, e o     */
+/* texto da linha com ellipsis dentro do espaço disponível.            */
+/* ------------------------------------------------------------------ */
+html[data-theme][data-ui-style] body #app .editor-shell .slide-setting-panel {
+  grid-template-columns: minmax(0, 1fr) !important;
+  min-width: 0 !important;
+}
+html[data-theme][data-ui-style] body #app .inspector-animations {
+  grid-template-columns: minmax(0, 1fr) !important;
+  min-width: 0 !important;
+}
+html[data-theme][data-ui-style] body #app .inspector-anim-section,
+html[data-theme][data-ui-style] body #app .inspector-anim-list,
+html[data-theme][data-ui-style] body #app .inspector-anim-list li,
+html[data-theme][data-ui-style] body #app .inspector-anim-list li > div {
+  min-width: 0 !important;
+}
+html[data-theme][data-ui-style] body #app .inspector-anim-list {
+  grid-template-columns: minmax(0, 1fr) !important;
+}
+html[data-theme][data-ui-style] body #app .inspector-anim-list li strong {
+  max-width: 100% !important;
+}
+
+/* ------------------------------------------------------------------ */
+/* Pré-visualização da transição do slide (miniatura animada + botão). */
+/* ------------------------------------------------------------------ */
+#app .transition-preview { display: grid; gap: 6px; }
+#app .transition-preview-stage {
+  height: 96px;
+  border-radius: 10px;
+  border: 1px solid var(--ui-line);
+  background: radial-gradient(circle at 50% 12%, color-mix(in srgb, var(--ui-accent) 24%, var(--ui-soft)), var(--ui-soft));
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  perspective: 520px;
+}
+#app .transition-preview-slide {
+  width: 118px;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  padding: 9px 11px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  background: linear-gradient(150deg, color-mix(in srgb, var(--ui-accent) 32%, var(--ui-panel)), var(--ui-panel));
+  border: 1px solid color-mix(in srgb, var(--ui-line), transparent 25%);
+  box-shadow: 0 8px 18px #0000002e;
+}
+#app .transition-preview-slide .tp-bar { height: 8px; width: 52%; border-radius: 99px; background: color-mix(in srgb, var(--ui-accent) 78%, transparent); }
+#app .transition-preview-slide .tp-line { height: 5px; border-radius: 99px; background: color-mix(in srgb, var(--ui-ink) 30%, transparent); }
+#app .transition-preview-slide .tp-line.short { width: 64%; }
+#app .transition-preview-slide .tp-chip { margin-top: auto; height: 9px; width: 34%; border-radius: 99px; background: color-mix(in srgb, var(--ui-accent) 48%, transparent); }
+#app .transition-preview-play {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 32px;
+  border: 1px solid var(--ui-line);
+  border-radius: 9px;
+  background: var(--ui-soft);
+  color: var(--ui-ink);
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+}
+#app .transition-preview-play:hover { border-color: var(--ui-accent); color: var(--ui-ink); }
+html[data-theme][data-ui-style=aero][data-appearance] body #app .transition-preview-play {
+  background: var(--aero-button) !important;
+  border: 1px solid var(--aero-line) !important;
+  box-shadow: var(--aero-shadow) !important;
+  color: var(--aero-ink) !important;
+  border-radius: 999px !important;
+}
+@keyframes tp-slide { from { transform: translateX(48%); opacity: 0; } }
+@keyframes tp-fade { from { opacity: 0; } }
+@keyframes tp-zoom { from { transform: scale(.7); opacity: 0; } }
+@keyframes tp-rise { from { transform: translateY(40%); opacity: 0; } }
+@keyframes tp-wipe { from { clip-path: inset(0 100% 0 0); } }
+@keyframes tp-iris { from { clip-path: circle(4% at 50% 50%); } }
+@keyframes tp-split { from { clip-path: inset(0 50% 0 50%); } }
+@keyframes tp-flip { from { transform: rotateY(-64deg); opacity: .2; } }
+#app .transition-preview[data-transition-preview=slide] .tp-run { animation: tp-slide .52s cubic-bezier(.2,.8,.2,1); }
+#app .transition-preview[data-transition-preview=fade] .tp-run { animation: tp-fade .5s ease-out; }
+#app .transition-preview[data-transition-preview=zoom] .tp-run { animation: tp-zoom .5s cubic-bezier(.2,.8,.2,1); }
+#app .transition-preview[data-transition-preview=rise] .tp-run { animation: tp-rise .5s cubic-bezier(.2,.8,.2,1); }
+#app .transition-preview[data-transition-preview=wipe] .tp-run { animation: tp-wipe .56s ease-out; }
+#app .transition-preview[data-transition-preview=iris] .tp-run { animation: tp-iris .56s ease-out; }
+#app .transition-preview[data-transition-preview=split] .tp-run { animation: tp-split .56s ease-out; }
+#app .transition-preview[data-transition-preview=flip] .tp-run { animation: tp-flip .55s ease-out; transform-style: preserve-3d; }
+#app .transition-preview[data-transition-preview=none] .tp-run { animation: none !important; }
+@media (prefers-reduced-motion: reduce) {
+  #app .transition-preview-slide.tp-run { animation: none !important; }
+}
+
+/* ------------------------------------------------------------------ */
+/* Sidebar ("treco de fundo") sem cantos arredondados em nenhum tema.  */
+/* ------------------------------------------------------------------ */
+html[data-theme][data-ui-style] body #app .studio-rail,
+html[data-theme][data-ui-style] body #app .studio-header {
+  border-radius: 0 !important;
+}

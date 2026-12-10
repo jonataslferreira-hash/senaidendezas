@@ -425,6 +425,10 @@ export class SlideDesigner {
       <div class="inspector-anim-section">
         <div class="inspector-anim-head"><strong>Transição do slide</strong><small>Ao entrar na apresentação</small></div>
         <label class="inspector-anim-field"><span class="sr-only">Transição ao entrar neste slide</span><select data-slide-transition aria-label="Transição ao entrar neste slide">${transitions.map(([value,label])=>`<option value="${value}" ${current===value?'selected':''}>${label}</option>`).join('')}</select></label>
+        <div class="transition-preview" data-transition-preview="${current}">
+          <div class="transition-preview-stage" aria-hidden="true"><div class="transition-preview-slide"><span class="tp-bar"></span><span class="tp-line"></span><span class="tp-line short"></span><span class="tp-chip"></span></div></div>
+          <button type="button" class="transition-preview-play" data-designer-action="transition-preview" aria-label="Pré-visualizar a transição selecionada">▶ <span>Pré-visualizar</span></button>
+        </div>
       </div>
       <div class="inspector-anim-section designer-timeline">
         <div class="inspector-anim-head"><strong>Animações de elementos</strong><span class="inspector-anim-count">${ordered.length}</span></div>
@@ -688,6 +692,12 @@ export class SlideDesigner {
       if(this.original.transition!==value)this.record();
       this.original.transition = value;
       this.studio.markDirty();
+      const preview = this.studio.root.querySelector('.transition-preview');
+      if (preview) {
+        preview.dataset.transitionPreview = value;
+        const mock = preview.querySelector('.transition-preview-slide');
+        if (mock) { mock.classList.remove('tp-run'); void mock.offsetWidth; mock.classList.add('tp-run'); }
+      }
       return;
     }
     if(t.dataset.elementAnimation){
@@ -779,6 +789,12 @@ export class SlideDesigner {
       this.refreshSelection();
       button.setAttribute('aria-expanded', 'true');
       this.studio.root.querySelector('.mobile-inspector-close')?.focus({preventScroll: true});
+      return;
+    }
+    if(action==='transition-preview'){
+      const preview = this.studio.root.querySelector('.transition-preview');
+      const mock = preview?.querySelector('.transition-preview-slide');
+      if (mock) { mock.classList.remove('tp-run'); void mock.offsetWidth; mock.classList.add('tp-run'); }
       return;
     }
     if(!this.studio.groups.canEdit)return;
