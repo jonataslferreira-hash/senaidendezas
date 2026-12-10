@@ -61,21 +61,22 @@ export class LiveDocument {
     }
     for(const node of layer.children)if(!seen.has(node.dataset.cursorUid))node.remove();
   }
-  setEditing(editing){this.editingSlideId=editing?this.studio.draft.slides[this.studio.index]?.id:'';this.trackPosition(true);}
+  setEditing(editing){this.editingSlideId=editing?this.studio.draft.slides[this.studio.index]?.id:'';this.trackPosition();}
   presenceName(){return this.studio.account.user?.user_metadata?.display_name||'Colaborador';}
-  trackPosition(force=false){
+  trackPosition(){
     if(!this.presenceReady||!this.current())return;
+    if(!this.channel)return; // reconectando: presença manda de novo quando o canal volta
     const now=Date.now();
     const slideId=this.studio.tab==='slides'?this.studio.draft.slides[this.studio.index]?.id||'':'';
     const editing=Boolean(slideId&&this.editingSlideId===slideId&&this.studio.groups.canEdit);
     const cursor=this.cursor?{x:Math.round(this.cursor.x*1000)/1000,y:Math.round(this.cursor.y*1000)/1000}:null;
     const positionKey=slideId+':'+editing,cursorKey=cursor?cursor.x+','+cursor.y:'-';
     const positionChanged=positionKey!==this.positionKey,cursorChanged=cursorKey!==this.cursorKey;
-    if(!force&&!positionChanged&&!cursorChanged)return;
-    // Mudança só de posição do mouse: no máximo ~4 envios por segundo.
-    if(!force&&!positionChanged&&cursorChanged&&now-this.presenceSentAt<240){
+    if(!positionChanged&&!cursorChanged)return;
+    // Mudança só de posição do mouse: no máximo ~3 envios por segundo.
+    if(!positionChanged&&cursorChanged&&now-this.presenceSentAt<350){
       clearTimeout(this.presenceTimer);
-      this.presenceTimer=setTimeout(()=>{this.positionKey='';this.cursorKey='';this.trackPosition(true);},250-(now-this.presenceSentAt));
+      this.presenceTimer=setTimeout(()=>{this.positionKey='';this.cursorKey='';this.trackPosition();},360-(now-this.presenceSentAt));
       return;
     }
     this.presenceSentAt=now;this.positionKey=positionKey;this.cursorKey=cursorKey;
@@ -92,17 +93,17 @@ export class LiveDocument {
       this.pointerMove=event=>{
         if(!this.presenceReady||!this.current())return;
         const stage=this.studio.root.querySelector('.designer-stage');
-        if(!stage){if(this.cursor){this.cursor=null;this.trackPosition(true);}return;}
+        if(!stage){if(this.cursor){this.cursor=null;this.trackPosition();}return;}
         const rect=stage.getBoundingClientRect();
         const inside=event.clientX>=rect.left&&event.clientX<=rect.right&&event.clientY>=rect.top&&event.clientY<=rect.bottom;
-        if(!inside){if(this.cursor){this.cursor=null;this.trackPosition(true);}return;}
+        if(!inside){if(this.cursor){this.cursor=null;this.trackPosition();}return;}
         this.cursor={x:(event.clientX-rect.left)/rect.width,y:(event.clientY-rect.top)/rect.height};
-        this.trackPosition(false);
+        this.trackPosition();
       };
       this.studio.root.addEventListener('pointermove',this.pointerMove,{passive:true});
-      this.pointerLeave=()=>{if(this.cursor){this.cursor=null;this.trackPosition(true);}};
+      this.pointerLeave=()=>{if(this.cursor){this.cursor=null;this.trackPosition();}};
       this.studio.root.addEventListener('pointerleave',this.pointerLeave);
-      this.pointerOut=event=>{if(!event.relatedTarget&&this.cursor){this.cursor=null;this.trackPosition(true);}};
+      this.pointerOut=event=>{if(!event.relatedTarget&&this.cursor){this.cursor=null;this.trackPosition();}};
       document.addEventListener('pointerout',this.pointerOut);
     }
     this.channel.on('broadcast',{event:'update'},({payload})=>{if(payload?.client!==this.clientId&&typeof payload?.data==='string'&&payload.data.length<33000){this.queue.push(payload.data);this.drain();}})
@@ -119,7 +120,7 @@ export class LiveDocument {
         if(status==='SUBSCRIBED'){
           this.realtimeConnected=true;this.retries=0;this.lastConnectedAt=Date.now();clearTimeout(this.retryTimer);
           this.status=this.studio.groups.canEdit?'Edição ao vivo conectada':'Acompanhando a aula ao vivo';this.paint();
-          this.presenceReady=true;this.trackPosition(true);
+          this.presenceReady=true;this.trackPosition();
           this.recover();
         }else if(['CHANNEL_ERROR','TIMED_OUT','CLOSED'].includes(status)){
           this.realtimeConnected=false;

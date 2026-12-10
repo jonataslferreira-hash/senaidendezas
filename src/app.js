@@ -1206,6 +1206,9 @@ document.addEventListener('focusin', e => { if (e.target.closest('.document-top'
 document.addEventListener('fullscreenchange',()=>{if(state)render();else syncPresentationMode();app.classList.remove('presenter-controls-visible');});
 document.addEventListener('visibilitychange', () => { document.documentElement.dataset.pageHidden = String(document.hidden); });
 window.addEventListener('beforeunload', e => { if (editDraft) { e.preventDefault(); e.returnValue = ''; } });
+// Diagnóstico: qualquer rejeição de promessa que ninguém tratou vai para o console
+// (nunca para um toast em inglês na cara do usuário).
+window.addEventListener('unhandledrejection', event => { console.error('[app] promessa rejeitada sem tratamento:', event.reason); });
 if (!['preview','present'].includes(params.get('page'))) render();
 else app.innerHTML='<main class="public-loading"><p role="status">Carregando apresentação…</p></main>';
 document.documentElement.dataset.appReady = 'true';
@@ -1303,3 +1306,4 @@ import './review-redesign.css';
 import './showcase-redesign.css';
 
 import './collaboration-polish.css';
+import './chrome-corners.css';
