@@ -484,6 +484,13 @@ html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector {
   border-top-left-radius: 0 !important;
   border-bottom-left-radius: 0 !important;
 }
+/* O cabeçalho do objeto é o primeiro conteúdo do inspetor. Não replique
+   o espaçamento de seção anterior — isso deixava um vão vazio ao selecionar. */
+html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector > .mobile-inspector-close + .designer-selected-heading {
+  margin-top:0 !important;
+  padding-top:0 !important;
+  border-top:0 !important;
+}
 
 /* ================================================================== */
 /* Rodada 2026-11d: (a) o painel Forma ocupa a área toda no celular;    */
@@ -508,8 +515,8 @@ html[data-theme][data-ui-style] body #app .editor-shell .mobile-slide-previews:e
 html[data-theme][data-ui-style] body #app .editor-shell .designer-layer-list:empty {
   display: none !important;
 }
-/* (b) Slides + ···: uma única peça oval. Nada de pílula nem círculo
-      solto dentro dela — a seleção é só cor/peso de texto.            */
+/* (b) Slides + ···: uma peça oval; os controles internos ficam
+      transparentes. A etapa ativa recebe o contorno pulsante externo abaixo. */
 html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-wrap {
   border-radius: 999px !important;
 }
@@ -606,4 +613,105 @@ html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .edi
   box-shadow: none !important;
   color: var(--ui-accent) !important;
   font-weight: 700 !important;
+}
+
+/* Etapa selecionada: contorno colorido e pulsação leve, sem alterar o fluxo. */
+html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs .block-tab-wrap:has(> .block-tab[aria-selected=true]) {
+  position:relative;
+  z-index:1;
+  overflow:visible !important;
+  border-color:var(--ui-accent) !important;
+  box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--ui-accent) 38%,transparent) !important;
+}
+html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs .block-tab-wrap:has(> .block-tab[aria-selected=true])::after {
+  content:"";
+  position:absolute;
+  z-index:2;
+  inset:-2px;
+  border:1.5px solid var(--ui-accent);
+  border-radius:inherit;
+  box-shadow:0 0 0 0 color-mix(in srgb,var(--ui-accent) 32%,transparent);
+  opacity:.5;
+  pointer-events:none;
+  animation:selected-stage-pulse 1.9s ease-in-out infinite;
+}
+@keyframes selected-stage-pulse {
+  0%,100% { opacity:.38; transform:scale(1); box-shadow:0 0 0 0 color-mix(in srgb,var(--ui-accent) 18%,transparent); }
+  50% { opacity:1; transform:scale(1.025); box-shadow:0 0 0 3px color-mix(in srgb,var(--ui-accent) 32%,transparent),0 0 16px color-mix(in srgb,var(--ui-accent) 35%,transparent); }
+}
+@media(prefers-reduced-motion:reduce) {
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs .block-tab-wrap:has(> .block-tab[aria-selected=true])::after { animation:none !important; }
+}
+html[data-motion=reduced][data-ui-style] #app .editor-shell .editor-command-row .editor-tabs .block-tab-wrap:has(> .block-tab[aria-selected=true])::after { animation:none !important; }
+
+/* A gaveta entra rente à borda esquerda; só os cantos do lado do conteúdo
+   permanecem arredondados. */
+#app dialog.ai-drawer.studio-drawer { border-radius:0 20px 20px 0 !important; }
+#app dialog.ai-drawer.studio-drawer > .studio-rail { border-radius:0 !important; }
+
+/* O título da aula é editável diretamente, sem transformar o cabeçalho
+   numa caixa de formulário até a pessoa clicar. */
+html[data-theme][data-ui-style] body #app .editor-shell button.editor-title-trigger:not([hidden]) {
+  display:block;
+  width:auto;
+  max-width:min(100%,380px);
+  min-height:0;
+  margin:0;
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  box-shadow:none !important;
+  color:var(--ui-ink);
+  font-family:inherit;
+  font-weight:650;
+  line-height:1.22;
+  text-align:left;
+  cursor:text;
+}
+html[data-theme][data-ui-style] body #app .editor-shell button.editor-title-trigger:not(:disabled):hover { color:var(--ui-accent); }
+html[data-theme][data-ui-style] body #app .editor-shell button.editor-title-trigger:focus-visible {
+  outline:2px solid var(--ui-accent) !important;
+  outline-offset:3px;
+  border-radius:4px !important;
+}
+html[data-theme][data-ui-style] body #app .editor-shell .editor-title-input {
+  width:min(100%,380px);
+  min-width:0;
+  max-width:100%;
+  min-height:38px;
+  padding:6px 10px;
+  border:1px solid var(--control-border,var(--ui-line)) !important;
+  border-radius:10px !important;
+  background:var(--ui-panel) !important;
+  color:var(--ui-ink) !important;
+  font:inherit;
+  font-size:17px;
+  line-height:1.25;
+  box-shadow:inset 0 1px 2px #203f4a12,0 2px 8px #203f4a10;
+}
+html[data-theme][data-ui-style] body #app .editor-shell .editor-title-input:focus {
+  border-color:var(--ui-accent) !important;
+  outline:2px solid color-mix(in srgb,var(--ui-accent) 28%,transparent);
+  outline-offset:1px;
+}
+@media(max-width:900px) {
+  html[data-theme][data-ui-style] body #app .editor-shell button.editor-title-trigger:not([hidden]) {
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+    overflow:hidden;
+    white-space:normal;
+    overflow-wrap:break-word;
+    word-break:normal;
+    text-wrap:balance;
+  }
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-title-input { width:100%; font-size:16px; }
+}
+
+/* Um pouco mais de respiro entre controles no mobile sem forçar quebra em
+   larguras compactas, onde o layout mantém os botões em uma linha. */
+@media(min-width:361px) and (max-width:900px) {
+  html[data-theme][data-ui-style] body #app .editor-shell .mobile-right-actions { gap:7px; }
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar .mobile-object-tools { gap:6px; }
 }

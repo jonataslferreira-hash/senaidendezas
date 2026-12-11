@@ -38,6 +38,36 @@ test('Storage AI passa apenas dados validados ao modelo e exige login e limites'
  assert.equal((await handle(request({mode:'revise',prompt:'Revise o slide',context}),reviseEnv)).status,200);
 });
 
+test('inspetor do Storage AI usa uma única marca SVG nítida e identifica o Storage Lab', async()=>{
+ const {createServer}=await import('vite');
+ const previousDocument=Object.getOwnPropertyDescriptor(globalThis,'document');
+ const server=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'silent'});
+ try{
+  globalThis.document={hidden:true,createElement:()=>({style:{},content:{textContent:''}}),querySelector:()=>null};
+  const {StorageAI}=await server.ssrLoadModule('/src/storage-ai.js');
+  const studio={
+   root:{addEventListener(){}},
+   account:{user:null,client:{},profile(){return ''; }},
+   callbacks:{render(){},toast(){}},
+   designer:{selectionIds:()=>[]},
+   draft:{id:'lesson-a'}
+  };
+  const ai=new StorageAI(studio);
+  const html=ai.inspector({id:'slide-a',title:'Slide de teste',elements:[]});
+  const mark=/class="ai-brand-mark" src="([^"]+)"/.exec(html)?.[1];
+  assert.ok(mark,'a marca única precisa estar em uma imagem');
+  assert.ok(mark.includes('brand.svg')||mark.startsWith('data:image/svg+xml,'),'a marca deve vir do SVG vetorial Storage Lab');
+  if(mark.startsWith('data:image/svg+xml,'))assert.match(decodeURIComponent(mark.slice('data:image/svg+xml,'.length)),/<svg\b/);
+  assert.match(html,/Storage Lab · Assistente de edição/);
+  assert.equal((html.match(/class="ai-brand-mark"/g)||[]).length,1);
+  assert.doesNotMatch(html,/ai-inspector-lab|labMarkUrl/);
+ }finally{
+  if(previousDocument)Object.defineProperty(globalThis,'document',previousDocument);
+  else delete globalThis.document;
+  await server.close();
+ }
+});
+
 test('miniatura de aula fica isolada na conta e é removida com a aula', async()=>{
  const uid='11111111-1111-4111-8111-111111111111',files=new Map();
  const handle=createR2Handler(async()=>({id:uid,email_confirmed_at:'2026-11-01'}));

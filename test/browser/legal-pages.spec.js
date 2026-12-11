@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test';
 test('política e termos acessíveis pela página inicial e com contato',async({page})=>{
- await page.goto('/');const policy=page.getByRole('link',{name:'Política de Privacidade'});await expect(policy).toHaveAttribute('href','./privacidade.html?versao=legal-20261117m');await expect(page.locator('.studio-legal-footer img')).toHaveCount(0);await expect(page.locator('.studio-legal-footer')).toContainText('storagelab. Todos os direitos reservados.');await expect(page.locator('.studio-rail').getByRole('button',{name:'Storage Lab, biblioteca'})).toBeVisible();await policy.click();await expect(page.getByRole('heading',{name:'Política de Privacidade'})).toBeVisible();await expect(page.locator('.contact').getByRole('link',{name:'jonarasgames@gmail.com'})).toHaveAttribute('href','mailto:jonarasgames@gmail.com');await page.getByRole('link',{name:'04 Google Classroom e Drive'}).click();await expect(page).toHaveURL(/#s04$/);await expect(page.getByRole('heading',{name:'Google Classroom e Drive'})).toBeInViewport();await page.getByRole('link',{name:'Termos de uso'}).first().click();await expect(page.getByRole('heading',{name:'Termos de Uso'})).toBeVisible();
+ await page.goto('/');const policy=page.getByRole('link',{name:'Política de Privacidade'});await expect(policy).toHaveAttribute('href','./privacidade.html?versao=legal-20261117m');await expect(page.locator('.studio-legal-footer img')).toHaveCount(0);await expect(page.locator('.studio-legal-footer .studio-legal-tagline')).toHaveText('© 2026 StorageTeam. Todos os direitos reservados.');await expect(page.locator('.studio-rail').getByRole('button',{name:'Storage Lab, biblioteca'})).toBeVisible();await policy.click();await expect(page.getByRole('heading',{name:'Política de Privacidade'})).toBeVisible();await expect(page.locator('.contact').getByRole('link',{name:'jonarasgames@gmail.com'})).toHaveAttribute('href','mailto:jonarasgames@gmail.com');await page.getByRole('link',{name:'04 Google Classroom e Drive'}).click();await expect(page).toHaveURL(/#s04$/);await expect(page.getByRole('heading',{name:'Google Classroom e Drive'})).toBeInViewport();await page.getByRole('link',{name:'Termos de uso'}).first().click();await expect(page.getByRole('heading',{name:'Termos de Uso'})).toBeVisible();
 });
 test('documentos sem transbordar no celular',async({page})=>{await page.setViewportSize({width:390,height:844});await page.goto('/privacidade.html');expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);await expect(page.getByRole('heading',{name:'Política de Privacidade'})).toBeVisible();});
 
@@ -13,7 +13,7 @@ test('índice e rodapé funcionam em ambas as telas sem transbordar',async({page
 
 test('respeita a cor salva no perfil, com CSS versionado',async({page})=>{
  await page.addInitScript(()=>{if(!localStorage.getItem('sl-active-profile-theme'))localStorage.setItem('sl-active-profile-theme','ocean');});await page.emulateMedia({colorScheme:'dark'});
- for(const url of ['/privacidade.html','/termos.html']){await page.goto(url);await expect(page.locator('html')).toHaveAttribute('data-palette','ocean');await expect(page.locator('link[rel=stylesheet]')).toHaveAttribute('href',/legal-20261117j\.css/);await expect(page.locator('script[src]')).toHaveAttribute('src',/legal-20261117i\.js/);await expect(page.locator('.brand-mark').first()).toHaveCSS('width','42px');await expect(page.locator('.hero-beaker')).toBeVisible();await expect(page.locator('.hero-orbit')).toHaveCount(0);await expect(page.locator('footer')).toContainText('storagelab. Todos os direitos reservados.');await expect(page.locator('footer')).not.toContainText('em sala de aula');}
+ for(const url of ['/privacidade.html','/termos.html']){await page.goto(url);await expect(page.locator('html')).toHaveAttribute('data-palette','ocean');await expect(page.locator('link[rel=stylesheet]')).toHaveAttribute('href',/legal-20261117j\.css/);await expect(page.locator('script[src]')).toHaveAttribute('src',/legal-20261117i\.js/);await expect(page.locator('.brand-mark').first()).toHaveCSS('width','42px');await expect(page.locator('.hero-beaker')).toBeVisible();await expect(page.locator('.hero-orbit')).toHaveCount(0);await expect(page.locator('.legal-footer p')).toHaveText('© 2026 StorageTeam. Todos os direitos reservados.');await expect(page.locator('footer')).not.toContainText('em sala de aula');}
  await page.evaluate(()=>localStorage.setItem('sl-active-profile-theme','unknown'));await page.reload();await expect(page.locator('html')).toHaveAttribute('data-palette','violet');
 });
 
@@ -56,12 +56,11 @@ test('gradiente e bolhas animam automaticamente mesmo com movimento reduzido e p
 });
 
 
-test('rodapés mostram direitos autorais com ano atualizado',async({page})=>{
- await page.clock.install({time:new Date('2028-07-15T12:00:00Z')});
+test('todos os rodapés exibem o texto de direitos autorais solicitado exatamente',async({page})=>{
  for(const url of ['/','/privacidade.html?versao=legal-20261117m','/termos.html?versao=legal-20261117m']){
   await page.goto(url);const footer=page.locator(url==='/'?'.studio-legal-footer':'.legal-footer');
-  await expect(footer).toContainText('© 2028 storagelab. Todos os direitos reservados.');
-  await expect(footer).toContainText('Ideias que ganham vida');
+  const copyright=footer.locator(url==='/'?'.studio-legal-tagline':'p');
+  await expect(copyright).toHaveText('© 2026 StorageTeam. Todos os direitos reservados.');
   await expect(footer.getByRole('link',{name:'Contato'})).toHaveAttribute('href','mailto:jonarasgames@gmail.com');
  }
 });

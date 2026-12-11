@@ -65,6 +65,7 @@ test('editor visual cria texto, move e redimensiona, desfaz, adiciona imagem e 3
   await page.getByLabel('Descrição da imagem', { exact: true }).fill('Uma imagem ilustrativa');
   await page.locator('#designer-model-files').setInputFiles({ name: 'piramide.obj', mimeType: 'text/plain', buffer: Buffer.from(objFixture) });
   await expect(page.locator('.canvas-model-slot .hardware-view')).toHaveAttribute('data-custom-loaded', 'true', { timeout: 30000 });
+  await expect.poll(()=>page.locator('.canvas-model-slot>.hardware-view').evaluate(el=>getComputedStyle(el).backgroundColor)).toBe('rgba(0, 0, 0, 0)');
   await page.locator('.designer-toolbar [data-style-picker="layout"]').click();
   await page.locator('.slide-style-menu:popover-open [data-style-value="split"]').click();
   await page.getByRole('button', { name: 'Salvar aula', exact: true }).click();
