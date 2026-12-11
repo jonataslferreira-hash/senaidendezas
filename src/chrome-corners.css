@@ -532,3 +532,14 @@ html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-
   min-width: 30px !important;
   padding: 0 8px !important;
 }
+
+/* ------------------------------------------------------------------ */
+/* Rodada 2026-11e (image-250): capa + título/artista/tempo + aviso    */
+/* de reprodução bloqueada + botões prev/play/next formam UM grupo só. */
+/* Antes o .music-info com flex:1 esticava e empurrava os botões       */
+/* para longe do texto; agora o grupo abraça o conteúdo e os botões    */
+/* ficam encostados no texto. O chip do perfil continua à direita.     */
+/* ------------------------------------------------------------------ */
+html[data-theme][data-ui-style] body #app .editor-shell .editor-context > [data-editor-music] > .editor-music > .music-info {
+  flex: 0 1 auto !important;
+}
