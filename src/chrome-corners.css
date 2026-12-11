@@ -486,3 +486,49 @@ html[data-theme][data-ui-style] body #app .editor-shell .designer-inspector {
   border-top-left-radius: 0 !important;
   border-bottom-left-radius: 0 !important;
 }
+
+/* ================================================================== */
+/* Rodada 2026-11d: (a) o painel Forma ocupa a área toda no celular;    */
+/* (b) "Slides 7 ···" vira UM círculo só — sem peça solta dentro.       */
+/* ================================================================== */
+/* (a) Com a Forma aberta no modo celular/estreito, o painel preenche
+      a área do designer de cima (abaixo da barra de ferramentas) até
+      embaixo — o palco vazio some enquanto o painel está aberto.      */
+@media (max-width: 900px) {
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-workspace:has(:is(.designer-inspector[data-mobile-panel=element], .designer-inspector[data-mobile-panel=slide], .designer-inspector:has(.storage-ai-inspector))) .designer-stage-wrap {
+    display: none !important;
+  }
+  html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-workspace:has(:is(.designer-inspector[data-mobile-panel=element], .designer-inspector[data-mobile-panel=slide], .designer-inspector:has(.storage-ai-inspector))) .designer-inspector {
+    flex: 1 1 auto !important;
+    height: 100% !important;
+    max-height: none !important;
+    min-height: 0 !important;
+  }
+}
+/* Faixas/estrips que ficam vazias com slide vazio não consomem espaço. */
+html[data-theme][data-ui-style] body #app .editor-shell .mobile-slide-previews:empty,
+html[data-theme][data-ui-style] body #app .editor-shell .designer-layer-list:empty {
+  display: none !important;
+}
+/* (b) Slides + ···: uma única peça oval. Nada de pílula nem círculo
+      solto dentro dela — a seleção é só cor/peso de texto.            */
+html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-wrap {
+  border-radius: 999px !important;
+}
+html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-wrap > .block-tab,
+html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-wrap > .block-more {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-wrap > .block-tab[aria-selected=true] {
+  background: transparent !important;
+  box-shadow: none !important;
+  color: var(--ui-accent) !important;
+  font-weight: 700 !important;
+}
+html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-wrap > .block-more {
+  min-width: 30px !important;
+  padding: 0 8px !important;
+}
