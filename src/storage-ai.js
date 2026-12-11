@@ -19,7 +19,7 @@ import {composeAISlide,planSlidePhotos,requestedPalette,requestedFont} from './s
 import {applyOpenLayout,openLayouts} from './open-slide-layouts.js';
 import {presentationSlide} from './slide-display.js';
 import {findSlideImage,imageSourceNote,normalizeImageQuery} from './storage-ai-image-search.js';
-import brandMarkUrl from './assets/storage-ai.svg';
+import brandMarkUrl from './assets/brand.svg';
 
 const label='<span class="storage-ai-wordmark">storage<strong class="storage-ai-accent">AI</strong></span>';
 const brandMark='<img class="ai-brand-mark" src="'+brandMarkUrl+'" alt="" width="64" height="64">';
@@ -1491,7 +1491,7 @@ export class StorageAI {
     }
     const selection=this.scope==='selection';
     return `<section class="storage-ai-inspector">
-      <header><div class="ai-inspector-brand">${brandMark}<div><h2>${label}</h2><span>Assistente de edição</span></div></div><button type="button" data-storage-ai="toggle" aria-label="Fechar Storage AI">${closeIcon}</button></header>
+      <header><div class="ai-inspector-brand">${brandMark}<div><h2>${label}</h2><span>Storage Lab · Assistente de edição</span></div></div><div class="ai-inspector-actions"><button type="button" data-storage-ai="toggle" aria-label="Fechar Storage AI">${closeIcon}</button></div></header>
       <div class="storage-ai-messages" role="log">${this.editMessages.length?'':`<div class="ai-empty-state"><span class="ai-empty-mark">${studioIcon('sparkle')}</span><h3>O que você quer mudar?</h3><p>Descreva em uma frase o que deve ficar diferente no ${selection?'elemento selecionado':'slide aberto'} — eu edito para você.</p><div class="ai-suggestions" role="group" aria-label="Sugestões de pedido">${[['Reescrever o título deste slide para ficar mais direto','Reescrever o título'],['Encurtar o texto deste slide, mantendo a ideia principal','Encurtar o texto'],['Colocar uma imagem de fundo que combine com o tema','Sugerir imagem de fundo'],['Criar uma pergunta sobre o conteúdo deste slide','Criar uma pergunta']].map(([prompt,label_])=>`<button type="button" class="ai-suggestion" data-storage-ai="suggest" data-prompt="${esc(prompt)}">${esc(label_)}</button>`).join('')}</div></div>`}${this.editMessages.map(m=>`<p data-role="${m.role}">${esc(m.text)}</p>`).join('')}${this.busy?`<p data-role="assistant" class="ai-status" data-ai-status><span class="ai-status-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>${esc(this.editStatus||'Pensando…')}</span></p>`:''}</div>
       <form id="storage-ai-edit" aria-busy="${this.busy}"><label class="sr-only" for="storage-ai-prompt">Pedido para Storage AI</label>
       <div class="ai-scope-panel" ${this.scopeOpen?'':'hidden'}>

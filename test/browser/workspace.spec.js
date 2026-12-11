@@ -17,6 +17,23 @@ test('editor abre no topo, sem navegação lateral nem metadados fixos; três po
   await expect(page.getByLabel('Descrição',{exact:true})).toHaveValue('Descrição editada no menu.');
 });
 
+test('título da aula edita no próprio cabeçalho e confirma com Enter ou cancela com Escape',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/');await createProject(page,'Título inicial');
+ const title=page.locator('.editor-title-trigger'),input=page.locator('[data-editor-title-input]');
+ await expect(title).toHaveText('Título inicial');await title.click();await expect(input).toBeVisible();
+ await input.fill('Título atualizado no lugar');await input.press('Enter');await expect(title).toHaveText('Título atualizado no lugar');await expect(page.locator('.studio-dialog')).toHaveCount(0);
+ await title.click();await input.fill('Alteração cancelada');await input.press('Escape');await expect(title).toHaveText('Título atualizado no lugar');
+});
+
+test('a etapa ativa recebe contorno pulsante que respeita movimento reduzido',async({page})=>{
+ await page.emulateMedia({reducedMotion:'no-preference'});await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/');await createProject(page);
+ const active=page.locator('.editor-command-row .block-tab-wrap:has(> .block-tab[aria-selected=true])');await expect(active).toHaveCount(1);
+ await page.evaluate(()=>document.documentElement.dataset.motion='normal');
+ await expect.poll(()=>active.evaluate(el=>getComputedStyle(el,'::after').animationName)).toBe('selected-stage-pulse');
+ await page.evaluate(()=>document.documentElement.dataset.motion='reduced');
+ await expect.poll(()=>active.evaluate(el=>getComputedStyle(el,'::after').animationName)).toBe('none');
+});
+
 test('Spotify aceita o link informado sem login e sem chamar o Worker de colaboração',async({page})=>{
   const requests=[];page.on('request',r=>requests.push(r.url()));
   await page.route('https://open.spotify.com/oembed?*',route=>route.fulfill({json:{title:'ドタバタちょろゴンず',thumbnail_url:'https://image.example/cover.jpg'}}));

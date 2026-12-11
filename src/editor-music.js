@@ -17,13 +17,17 @@ let spotifyApi;
 function loadSpotify(){return spotifyApi ||= new Promise((resolve,reject)=>{window.onSpotifyIframeApiReady=resolve;const script=document.createElement('script');script.src='https://open.spotify.com/embed/iframe-api/v1';script.onerror=()=>{spotifyApi=null;reject(Error('Não foi possível abrir o Spotify.'));};document.head.append(script);});}
 export class EditorMusic {
   constructor(studio){
-    this.studio=studio;this.audio=new Audio();this.audio.hidden=true;this.audio.dataset.editorSoundtrack='';document.body.append(this.audio);this.audio.preload='metadata';this.rate=.85;this.volume=.35;applyEditorPlayback(this.audio,{volume:this.volume,rate:.85});this.standby=new Audio();this.standby.preload='auto';this.standby.hidden=true;this.standby.dataset.editorPreload='';document.body.append(this.standby);this.rhythmCache=new Map();this.automix=false;try{this.automix=localStorage.getItem('sl-music-automix')==='true';}catch{}this.index=0;this.editing=false;this.playing=false;this.wantsPlay=false;this.open=false;this.spotifyFormOpen=false;this.position=0;this.duration=NaN;this.message='';this.selection=0;this.spotifyGeneration=0;
+    this.studio=studio;this.audio=new Audio();this.audio.hidden=true;this.audio.dataset.editorSoundtrack='';document.body.append(this.audio);this.audio.preload='metadata';this.rate=.85;this.volume=.35;applyEditorPlayback(this.audio,{volume:this.volume,rate:.85});this.standby=new Audio();this.standby.preload='auto';this.standby.hidden=true;this.standby.dataset.editorPreload='';document.body.append(this.standby);this.rhythmCache=new Map();this.automix=false;try{this.automix=localStorage.getItem('sl-music-automix')==='true';}catch{}this.index=0;this.editing=false;this.playing=false;this.wantsPlay=false;this.blockedAutoplay=false;this.open=false;this.spotifyFormOpen=false;this.position=0;this.duration=NaN;this.message='';this.selection=0;this.spotifyGeneration=0;
     try{const items=JSON.parse(localStorage.getItem('sl-editor-music')||'[]');this.custom=Array.isArray(items)?items.filter(t=>t&&typeof t.id==='string'&&(t.assetId||spotifyItem(t.url))).slice(0,25):[];}catch{this.custom=[];}
     this.shuffle=true;this.repeat='all';try{const shuffle=localStorage.getItem('sl-music-shuffle'),repeat=localStorage.getItem('sl-music-repeat');if(shuffle==='true'||shuffle==='false')this.shuffle=shuffle==='true';if(['off','all','one'].includes(repeat))this.repeat=repeat;}catch{}this.queue=[];this.history=[];this.played=[];
     this.index=this.shuffle?this.randomAudioIndex():0;
     try{this.covers=JSON.parse(localStorage.getItem('sl-editor-music-covers')||'{}');for(const track of editorTracks)if(this.covers[track.id])Object.assign(track,this.covers[track.id]);}catch{this.covers={};}
     for(const track of editorTracks)this.coverColor(track);
     const root=studio.root;
+    // Se o navegador bloquear a reprodução automática, a primeira interação
+    // real do usuário tenta iniciar a faixa novamente com ativação do browser.
+    document.addEventListener('pointerdown',e=>this.retryBlockedAutoplay(e),true);
+    document.addEventListener('keydown',e=>this.retryBlockedAutoplay(e),true);
     // Clicar fora ou apertar Esc fecha o painel de músicas.
     document.addEventListener('pointerdown',e=>{if(this.open&&!e.target.closest?.('.editor-music,.music-panel')){this.open=false;this.paint();}});
     document.addEventListener('keydown',e=>{if(this.open&&e.key==='Escape'){this.open=false;this.paint();}});
@@ -211,9 +215,17 @@ export class EditorMusic {
     panel.style.maxHeight=Math.round(Math.min(600,innerHeight-top-edge))+'px';
   }
   updateProgress(){this.mountPanel();const label=time(this.position)+' / '+time(this.duration);const bar=this.studio.root.querySelector('[data-music-bar]');if(bar){bar.style.width=(this.duration>0?Math.min(100,this.position/this.duration*100):0)+'%';const a=this.studio.root.querySelector('[data-music-position]'),b=this.studio.root.querySelector('[data-music-duration]');if(a)a.textContent=time(this.position);if(b)b.textContent=time(this.duration);}for(const el of this.studio.root.querySelectorAll('[data-music-time]'))if(el.textContent!==label)el.textContent=label;const shell=this.studio.root.querySelector('.editor-music');if(shell)shell.dataset.playing=String(this.playing);for(const button of this.studio.root.querySelectorAll('[data-music-play]')){const icon=this.playing?'pause':'play';if(button.dataset.musicIcon===icon)continue;/* Trocar o SVG a cada timeupdate cancelava o clique em andamento. */button.dataset.musicIcon=icon;button.innerHTML=musicIcon(icon);button.setAttribute('aria-label',this.playing?'Pausar música':'Tocar música');}}
-  setEditing(value){const entering=value&&!this.editing;this.editing=value;if(!value){this.wantsPlay=false;this.clearTransition();this.audio.pause();this.selection++;this.stopSpotify();}else if(entering){this.played=[];this.select(this.shuffle?this.randomAudioIndex():this.index,true).catch(()=>{});}}
+  retryBlockedAutoplay(event){
+    if(!event?.isTrusted||!this.editing||!this.wantsPlay||!this.blockedAutoplay||this.track.kind==='spotify')return;
+    const control=event.target?.closest?.('[data-music-action]');
+    if(control&&control.dataset.musicAction!=='open')return;
+    if(this.loadedSelection!==this.selection)return;
+    this.playFile(this.selection).catch(()=>{});
+  }
+  setEditing(value){const entering=value&&!this.editing;this.editing=value;if(!value){this.wantsPlay=false;this.blockedAutoplay=false;this.clearTransition();this.audio.pause();this.selection++;this.stopSpotify();}else if(entering){this.played=[];this.select(this.shuffle?this.randomAudioIndex():this.index,true).catch(()=>{});}}
   async select(index,play=true){
     this.clearTransition();
+    this.blockedAutoplay=false;
     if(index!==this.index&&!this.rewinding){this.history.push(this.index);if(this.history.length>50)this.history.shift();}
     const selection=++this.selection;this.stopSpotify();this.spotifyShouldPlay=play;this.wantsPlay=play;
     this.index=index;this.position=0;this.duration=NaN;this.message='';this.audio.pause();this.spotifyController?.pause();this.playing=false;const t=this.track;this.duration=Number(t.duration)||NaN;
@@ -238,12 +250,19 @@ export class EditorMusic {
   }
   async playFile(selection=this.selection){
     if(!this.wantsPlay||selection!==this.selection)return;
-    try{await this.audio.play();if(selection===this.selection&&!this.wantsPlay){this.audio.pause();this.playing=false;this.updateProgress();}}
+    this.blockedAutoplay=false;
+    try{await this.audio.play();if(selection===this.selection){this.blockedAutoplay=false;if(!this.wantsPlay){this.audio.pause();this.playing=false;this.updateProgress();}}}
     catch(error){
       if(selection!==this.selection)return;
-      this.wantsPlay=false;this.playing=false;
-      /* Sem aviso de "o navegador bloqueou": a música toca sozinha; se não rolar, o usuário só aperta play. */
-      if(error?.name!=='NotAllowedError'){this.loadedSelection=null;this.message='Não foi possível carregar esta música externa. Confira a conexão, tente novamente ou envie um arquivo.';}
+      this.playing=false;
+      if(error?.name==='NotAllowedError'){
+        // Preserve a intenção de reprodução automática. Tentaremos de novo na
+        // próxima interação confiável ou quando a pessoa tocar no botão play.
+        this.wantsPlay=true;
+        this.blockedAutoplay=true;
+      }else{
+        this.wantsPlay=false;this.loadedSelection=null;this.message='Não foi possível carregar esta música externa. Confira a conexão, tente novamente ou envie um arquivo.';
+      }
       this.paint();
     }
   }
@@ -345,8 +364,12 @@ export class EditorMusic {
         }
         const controller=await this.openSpotify(track,selection);
         if(this.editing&&selection===this.selection&&this.track===track&&this.spotifyShouldPlay){this.startSpotify(controller,selection);}
+      }else if(this.blockedAutoplay&&this.audio.paused){
+        this.wantsPlay=true;
+        this.blockedAutoplay=false;
+        await this.playFile();
       }else if(this.wantsPlay||!this.audio.paused){
-        this.wantsPlay=false;this.clearTransition();this.audio.pause();this.playing=false;this.updateProgress();
+        this.wantsPlay=false;this.blockedAutoplay=false;this.clearTransition();this.audio.pause();this.playing=false;this.updateProgress();
       }else{
         this.wantsPlay=true;
         if(this.loadedSelection===this.selection)await this.playFile();

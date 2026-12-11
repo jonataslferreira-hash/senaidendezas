@@ -161,6 +161,7 @@ export class SlideDesigner {
   }
   selectObject(id,extend=false,keepGroup=false){
     const ids=this.selectionIds();
+    const keepElementPanel=this.mobilePanel==='element';
     const group=new Set(extend||keepGroup&&ids.includes(id)?ids:[]);
     if(extend&&group.has(id))group.delete(id);
     else if(id)group.add(id);
@@ -168,7 +169,7 @@ export class SlideDesigner {
     this.groupSlide=this.display().id;
     this.selected=group.has(id)?id:[...group].at(-1)||null;
     this.interacting='';
-    this.mobilePanel='';
+    this.mobilePanel=keepElementPanel&&this.selected?'element':'';
     this.mobileLayersOpen=Boolean(this.selected);
     this.refreshSelection();
   }

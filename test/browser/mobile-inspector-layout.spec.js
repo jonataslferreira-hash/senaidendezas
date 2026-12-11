@@ -29,6 +29,7 @@ test('imagem, texto e forma têm ações identificadas e campos utilizáveis',as
  await page.setViewportSize({width:384,height:717});await openWithElements(page);const panel=page.locator('.designer-inspector'),route=page.locator('.mobile-toolbar-route');
  for(const type of ['image','text','shape']){
   await page.locator(`.designer-stage [data-type=${type}]`).click();await expect(route).toBeHidden();await expect(page.locator('.editor-command-row .mobile-activity-list')).toBeHidden();await page.locator('[data-designer-action=mobile-object-edit]').click();await insideViewport(page.locator('.mobile-object-tools'),384,717);
+  const [inspectorBox,selectedHeadingBox]=await Promise.all([panel.boundingBox(),panel.locator('.designer-selected-heading').boundingBox()]);expect(selectedHeadingBox.y-inspectorBox.y).toBeLessThan(19);
   await expect(panel.locator('.designer-arrange .inspector-action-label').first()).toBeVisible();await expect(panel.getByLabel('Duplicar elemento')).toBeVisible();await expect(panel.getByLabel('Excluir elemento')).toBeVisible();
   if(type==='image'){
    for(const label of ['Trocar imagem','Restaurar enquadramento','Pesquisar imagem livre','Enquadrar imagem','Travar proporção'])await expect(panel.getByLabel(label,{exact:true})).toBeVisible();

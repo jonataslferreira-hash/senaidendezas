@@ -27,6 +27,23 @@ test('player do editor tem faixas, volume inicial de 35%, slowed, capa e CD; arq
   await page.screenshot({path:'test-results/editor-music.png',fullPage:true,animations:'disabled'});
 });
 
+test('autoplay bloqueado mantém a intenção e tenta novamente na primeira interação',async({page})=>{
+ await page.goto('/');
+ const first=await page.evaluate(async()=>{
+  const {EditorMusic}=await import('/src/editor-music.js'),root=document.createElement('div'),button=document.createElement('button');
+  button.id='music-autoplay-retry';button.textContent='Interagir';document.body.append(root,button);
+  const music=new EditorMusic({root,callbacks:{render(){},toast(){}}});music.paint=()=>{};music.editing=true;music.wantsPlay=true;music.loadedSelection=music.selection;
+  let calls=0;music.audio.play=()=>++calls===1?Promise.reject(new DOMException('Reprodução bloqueada','NotAllowedError')):Promise.resolve();
+  await music.playFile();window.__musicAutoplayRetry={music,root,button,get calls(){return calls;}};
+  return {calls,wantsPlay:music.wantsPlay,blocked:music.blockedAutoplay};
+ });
+ expect(first).toEqual({calls:1,wantsPlay:true,blocked:true});
+ await page.locator('#music-autoplay-retry').click();
+ await expect.poll(()=>page.evaluate(()=>window.__musicAutoplayRetry.calls)).toBe(2);
+ const retry=await page.evaluate(()=>{const {music,root,button}=window.__musicAutoplayRetry,result={wantsPlay:music.wantsPlay,blocked:music.blockedAutoplay};music.audio.remove();music.standby.remove();root.remove();button.remove();delete window.__musicAutoplayRetry;return result;});
+ expect(retry).toEqual({wantsPlay:true,blocked:false});
+});
+
 test('Spotify atrasado não toca após trocar de faixa ou sair do editor',async({page})=>{
  await page.addInitScript(()=>localStorage.setItem('sl-editor-music',JSON.stringify([{id:'spotify-a',kind:'spotify',title:'Spotify A',artist:'Artista',url:'https://open.spotify.com/track/05TXKw2pxqf8ETIUdvEy6C'},{id:'spotify-b',kind:'spotify',title:'Spotify B',artist:'Artista',url:'https://open.spotify.com/track/4uLU6hMCjMI75M1A2tKUQC'}])));
  await page.route('https://**.vgmtreasurechest.com/**',route=>route.fulfill({status:204}));
