@@ -476,11 +476,7 @@ html[data-theme][data-ui-style] body #app .editor-shell .slide-activities {
 /* faixa do padding); (2) o painel de fundo na esquerda sem os cantos   */
 /* arredondados superior/inferior esquerdo.                             */
 /* ================================================================== */
-/* (1) Sem respiro acima da barra: o conteúdo começa na borda do topo.  */
-html[data-theme][data-ui-style] body #app .editor-shell .studio-editor {
-  padding-top: 0 !important;
-}
-/* (2) Painéis de fundo na borda esquerda: cantos retos em qualquer tema */
+/* Painel de fundo na borda esquerda: cantos retos em qualquer tema */
 html[data-theme][data-ui-style] body #app .editor-shell :is(.editor-outline, .editor-form-area),
 html[data-theme][data-ui-style] body #app .editor-shell .designer-stage-wrap {
   border-radius: 0 !important;

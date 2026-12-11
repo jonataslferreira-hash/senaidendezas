@@ -483,9 +483,12 @@ dialog#storage-image-search.image-finder .image-finder-form input{border:0;backg
 #app .viewer-tools .my-room-avatar{background:#1b1630!important;border-color:#8f6bff!important;opacity:1}
 #app .viewer-tools .my-room-avatar svg{opacity:1}
 
-/* 17. Cabeçalho do editor: mesma folga acima dos botões e abaixo deles até a linha */
+/* 17. Cabeçalho do editor: respiro igual em cima e embaixo —
+   antes o padding-top era 0, o que desalinhava os botões (ficavam altos
+   em relação ao centro da caixa). Agora 10px em ambos os lados e o
+   align-items:center do .editor-heading centraliza de verdade.          */
 @media (min-width:761px){
-  html[data-theme][data-ui-style] body #app .editor-shell .studio-editor .editor-heading{padding-top:0!important;padding-bottom:14px!important}
+  html[data-theme][data-ui-style] body #app .editor-shell .studio-editor .editor-heading{padding-top:10px!important;padding-bottom:10px!important}
 }
 
 /* 18. Experimentos importados -------------------------------------------- */

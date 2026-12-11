@@ -188,8 +188,8 @@ html[data-theme][data-ui-style] body #app .editor-shell .editor-heading {
 }
 /* Botão fantasma atrás da música e do perfil não existe mais: o contexto é transparente */
 html[data-theme][data-ui-style] body #app .editor-shell .editor-context { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; padding: 0 !important; margin: 0 !important; }
-/* Ritmo vertical uniforme entre cabeçalho e barra de comandos */
-html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row { margin: 0 0 10px !important; }
+/* Ritmo vertical uniforme entre cabeçalho e barra de comandos — gap de 12px */
+html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row { margin: 12px 0 10px !important; }
 /* Palco do slide: quase toda a largura disponível e centralizado na vertical —
    antes ficava limitado a 900px com folgas enormes nas laterais e sem respiro em cima */
 html[data-theme][data-ui-style] body #app .editor-shell .designer-stage-wrap { padding: 10px 12px !important; gap: 8px !important; }
