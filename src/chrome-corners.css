@@ -584,3 +584,26 @@ html[data-theme][data-ui-style] body #app .editor-shell :is(.designer-notes, .ed
 html[data-theme][data-ui-style] body #app .editor-shell :is(.designer-notes, .editor-details.slide-activities, .inspector-audio)[open] > summary::after {
   content: '−' !important;
 }
+
+/* Rodada 2026-12a (image-254): dentro de .editor-command-row a regra do
+   Aero para a aba selecionada (…button[role=tab][aria-selected=true]) tem
+   especificidade (1,7,2) e ganhava da nossa (1,6,3), pintando a pílula
+   de gel por cima da cápsula. Aqui a especificidade sobe para (1,7,3):
+   os dois botões da etapa ficam pelados de vez.                        */
+html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs .block-tab-wrap > .block-tab,
+html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs .block-tab-wrap > .block-more {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  outline: 0 !important;
+  box-shadow: none !important;
+  border-radius: 0 !important;
+}
+html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs .block-tab-wrap > .block-tab[aria-selected=true] {
+  background: transparent !important;
+  background-color: transparent !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  color: var(--ui-accent) !important;
+  font-weight: 700 !important;
+}
