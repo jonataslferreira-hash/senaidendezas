@@ -543,3 +543,22 @@ html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-
 html[data-theme][data-ui-style] body #app .editor-shell .editor-context > [data-editor-music] > .editor-music > .music-info {
   flex: 0 1 auto !important;
 }
+
+/* ------------------------------------------------------------------ */
+/* Rodada 2026-11f (image-251): os três totais do painel Forma —       */
+/* "Áudio do elemento", "Perguntas e roteiro" e "Atividades e           */
+/* passagem deste slide" — não estavam com a cara do Frutiger Aero.     */
+/* Agora levam a receita clássica do tema: gel claro brilhante com      */
+/* especular de cima, borda na cor do aero e sombra interna — em        */
+/* qualquer estilo de espaço, porque é isso que o usuário pediu ver.    */
+/* ------------------------------------------------------------------ */
+html[data-theme][data-ui-style] body #app .editor-shell :is(.designer-notes, .editor-details.slide-activities, .inspector-audio) > summary {
+  background: linear-gradient(180deg, #ffffff 0%, hsl(var(--personal-hue) 85% 88%) 45%, hsl(var(--personal-hue) 75% 63%) 51%, hsl(var(--personal-secondary) 70% 82%) 100%) !important;
+  border: 1px solid hsl(var(--personal-hue) 48% 55%) !important;
+  box-shadow: inset 0 1px 0 #ffffff, inset 0 -1px 2px hsl(var(--personal-hue) 60% 45% / .55), 0 2px 6px hsl(var(--personal-hue) 55% 20% / .35) !important;
+  color: hsl(var(--personal-hue) 55% 16%) !important;
+  text-shadow: 0 1px 0 #ffffff80 !important;
+}
+html[data-theme][data-ui-style] body #app .editor-shell :is(.designer-notes, .editor-details.slide-activities, .inspector-audio) > summary:hover {
+  filter: brightness(1.05) !important;
+}
