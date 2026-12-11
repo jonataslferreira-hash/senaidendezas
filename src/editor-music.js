@@ -242,8 +242,8 @@ export class EditorMusic {
     catch(error){
       if(selection!==this.selection)return;
       this.wantsPlay=false;this.playing=false;
-      if(error?.name==='NotAllowedError')this.message='O navegador bloqueou a reprodução automática. Toque em ▶ para ouvir.';
-      else {this.loadedSelection=null;this.message='Não foi possível carregar esta música externa. Confira a conexão, tente novamente ou envie um arquivo.';}
+      /* Sem aviso de "o navegador bloqueou": a música toca sozinha; se não rolar, o usuário só aperta play. */
+      if(error?.name!=='NotAllowedError'){this.loadedSelection=null;this.message='Não foi possível carregar esta música externa. Confira a conexão, tente novamente ou envie um arquivo.';}
       this.paint();
     }
   }
