@@ -206,12 +206,12 @@ html[data-theme][data-ui-style] body #app .studio-header {
 /* ================================================================== */
 
 /* ------------------------------------------------------------------ */
-/* Barra de cima (voltar + título + música + perfil): cantos retos,    */
-/* sem margem extra embaixo (o respiro de cima e de baixo fica igual)  */
-/* e tudo centralizado na vertical dentro da caixa.                     */
+/* Barra de cima (voltar + título + música + perfil): cantos           */
+/* arredondados (raio 18px, como no desenho original do tema), sem      */
+/* margem extra embaixo e tudo centralizado na vertical dentro da caixa.*/
 /* ------------------------------------------------------------------ */
 html[data-theme][data-ui-style] body #app .editor-shell .editor-heading {
-  border-radius: 0 !important;
+  border-radius: 18px !important;
   margin: 0 !important;
   padding: 10px clamp(14px, 1.8vw, 24px) !important;
   display: flex !important;
