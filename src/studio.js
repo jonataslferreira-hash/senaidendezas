@@ -8,7 +8,7 @@ import {StorageAI} from './storage-ai.js';
 import {cropLessonCover,projectFields} from './lesson-cover.js';
 import {canvasMarkup,CanvasModels} from './canvas-view.js';
 import {presentationSlide} from './slide-display.js';
-import {editorShortcut,routeParams} from './editor-route.js';
+import {routeParams} from './editor-route.js';
 import {activityBlocks,normalizeBlocks,isLiveStage,blockNames} from './activity-blocks.js';
 import {exportableSlides} from './export-slide-selection.js';
 import {StageEditor,stageMiniMarkup} from './stage-editor.js';
@@ -72,6 +72,7 @@ const field = (label, key, value, scope, { textarea = false, hint = '', type = '
   return `<div class="editor-field"><label for="${id}">${label}</label>${textarea ? `<textarea id="${id}" data-scope="${scope}" data-field="${key}" ${attributes}>${esc(value)}</textarea>` : `<input id="${id}" type="${type}" data-scope="${scope}" data-field="${key}" value="${esc(value)}" ${attributes}>`}${hint ? `<small>${hint}</small>` : ''}</div>`;
 };
 const kindLabel = kind => ({ text: 'Texto', image: 'Imagem', model: 'Modelo 3D', document: 'Slide importado', canvas: 'Slide livre' }[kind]);
+const EDITOR_RECOVERY_KEY = 'storage-lab-editor-recovery-v1';
 
 export class Studio {
   constructor(root, callbacks) {
@@ -86,6 +87,7 @@ export class Studio {
     this.importDialog = false; this.importing = null; this.importError = '';
     this.cloudItems = []; this.cloudBusy = false; this.cloudRefreshing=false; this.cloudCacheOnly=false; this.cloudMessage = '';this.cloudLoaded=false;this.cloudRequest=0;this.cloudListRequest=0;this.coverPool=createTaskPool(3);
     this.autoSaveTimer = 0; this.autoSaveCloudPending = false; this.saving = false;
+    this.editorRecoveryEnabled = false; this.editorRecoveryTimer = 0;
     document.addEventListener('autosave-preference-changed', () => {
       if (this.autoSaveEnabled() && this.view === 'editor' && this.draft && this.needsSave()) this.scheduleAutoSave(300);
       if (this.view === 'editor') this.callbacks.render();
@@ -232,23 +234,30 @@ export class Studio {
   writeRoute(page = this.view, id = this.draft?.id, replace = false) {
     const url = new URL(location.href);for(const key of ['reload','edit'])url.searchParams.delete(key);url.searchParams.set('page', page);
     if (!['join', 'present'].includes(page)) url.searchParams.delete('s');
-    for (const key of ['lesson', 'tab', 'slide', 'block', 'template']) url.searchParams.delete(key);
+    for (const key of ['lesson', 'tab', 'slide', 'block', 'template', 'question']) url.searchParams.delete(key);
     if (page === 'templates' && this.templateStore?.state.detailId) url.searchParams.set('template', this.templateStore.state.detailId);
     if (['editor', 'preview', 'present'].includes(page) && id) url.searchParams.set('lesson', id);
-    if (page === 'editor') { if(this.draft?.activityBlocks&&this.currentBlock())url.searchParams.set('block',this.currentBlock().id);else url.searchParams.delete('block'); if (this.tab === 'quiz') url.searchParams.set('tab', 'quiz'); url.searchParams.set('slide', String(this.index + 1)); }
+    if (page === 'editor') {
+      if(this.draft?.activityBlocks&&this.currentBlock())url.searchParams.set('block',this.currentBlock().id);
+      if(this.tab==='quiz') { url.searchParams.set('tab','quiz'); url.searchParams.set('question',String(this.questionIndex+1)); }
+      else url.searchParams.set('slide',String(this.index+1));
+    }
     url.searchParams.delete('presentation');
     if (this.groups?.live && page === 'editor') url.searchParams.set('collab', this.groups.live.row.id);
     else url.searchParams.delete('collab');
-    let editor;if(page==='editor'){const context={tab:this.tab,slide:this.index+1,question:this.questionIndex+1,block:this.currentBlock()?.id||'',collab:this.groups?.live?.row.id||''},alias=editorShortcut(id,context);if(alias){const localSignal=url.searchParams.has('localSignal');url.search='';url.searchParams.set('edit',alias);if(localSignal)url.searchParams.set('localSignal','');editor={alias,id,...context};}}
-    if (url.href === location.href && !replace&&JSON.stringify(history.state?.editor)===JSON.stringify(editor)) return;
-    history[replace ? 'replaceState' : 'pushState']({ storageLab: true,...(editor?{editor}:{}),...(page==='editor' && id===this.draft?.id && this.cloudSession?{cloudEditor:{...this.cloudSession,draftId:id}}:{}) }, '', url);
+    const cloudEditor=page==='editor' && id===this.draft?.id && this.cloudSession?{...this.cloudSession,draftId:id}:undefined;
+    if (url.href === location.href && !replace&&JSON.stringify(history.state?.cloudEditor)===JSON.stringify(cloudEditor)) return;
+    history[replace ? 'replaceState' : 'pushState']({ storageLab: true,...(cloudEditor?{cloudEditor}:{}) }, '', url);
   }
   restoreRoute() {
-    const params = routeParams(), page = params.get('page');
-    if (['editor', 'preview', 'present'].includes(page) && this.library.lessons.some(l => l.id === params.get('lesson'))) {
-      this.open(params.get('lesson'), false);
-      const cloud=history.state?.cloudEditor;
-      if(page==='editor' && cloud?.draftId===this.draft.id && cloud.uid && cloud.path && cloud.remoteId && cloud.fingerprint) { const {draftId,...session}=cloud; this.cloudSession=session; }
+    const params=routeParams(),page=params.get('page'),lessonId=params.get('lesson');
+    const hasLocalLesson=this.library.lessons.some(lesson=>lesson.id===lessonId);
+    const recovery=page==='editor'&&!hasLocalLesson?this.readEditorRecovery(lessonId):null;
+    if (['editor', 'preview', 'present'].includes(page) && (hasLocalLesson || page==='editor'&&recovery)) {
+      this.open(lessonId,false,recovery?.lesson);
+      this.editorRecoveryEnabled=Boolean(recovery);
+      const cloud=history.state?.cloudEditor?.draftId===this.draft.id?history.state.cloudEditor:recovery?.cloudSession;
+      if(page==='editor' && cloud?.uid && cloud.path && cloud.remoteId && cloud.fingerprint) { const {draftId,...session}=cloud; this.cloudSession=session; }
       this.tab = params.get('tab') === 'quiz' ? 'quiz' : 'slides';
       const selected=Math.max(0,Math.min(this.draft.slides.length-1,(Number(params.get('slide'))||1)-1));if(params.get('block'))this.selectBlock(params.get('block'));if(!this.draft.activityBlocks||this.currentBlock()?.items.includes(this.draft.slides[selected]?.id))this.index=selected;const question=Math.max(0,Math.min(this.draft.questions.length-1,(Number(params.get('question'))||1)-1));if(this.tab==='quiz'&&this.currentBlock()?.items.includes(this.draft.questions[question]?.id))this.questionIndex=question;
     } else {
@@ -362,6 +371,24 @@ export class Studio {
   syncCloudHistory() {
     if(this.view!=='editor'||!this.draft||!this.cloudSession)return;
     history.replaceState({...history.state,cloudEditor:{...this.cloudSession,draftId:this.draft.id}},'',location.href);
+    this.persistEditorRecovery();
+  }
+  readEditorRecovery(id) {
+    if(!id)return null;
+    try {
+      const saved=JSON.parse(sessionStorage.getItem(EDITOR_RECOVERY_KEY)||'null');
+      if(saved?.id!==id||saved.lesson?.id!==id)return null;
+      return {...saved,lesson:validateLesson(saved.lesson,{draft:true})};
+    } catch { return null; }
+  }
+  persistEditorRecovery() {
+    if(!this.editorRecoveryEnabled||!this.draft)return;
+    try { sessionStorage.setItem(EDITOR_RECOVERY_KEY,JSON.stringify({id:this.draft.id,lesson:this.draft,cloudSession:this.cloudSession||null})); } catch { /* best effort; keep cloud editor usable when session storage is full */ }
+  }
+  scheduleEditorRecovery() {
+    if(!this.editorRecoveryEnabled)return;
+    clearTimeout(this.editorRecoveryTimer);
+    this.editorRecoveryTimer=setTimeout(()=>{this.editorRecoveryTimer=0;this.persistEditorRecovery();},250);
   }
   hasCloudCopy(lesson=this.draft) {
     return Boolean(lesson && lesson.id===this.draft?.id && this.cloudSession?.uid===this.account.user?.id);
@@ -569,7 +596,7 @@ export class Studio {
         if(!current()){await removePageAssets(archived.ids).catch(()=>{});return;}
         const working={...archived.lesson,id:createUuid()};
         this.open(working.id,true,working);
-        this.cloudSession={uid,path:item.path,remoteId:cloudId,fingerprint,savedAt:Date.now()};this.syncCloudHistory();
+        this.cloudSession={uid,path:item.path,remoteId:cloudId,fingerprint,savedAt:Date.now()};this.editorRecoveryEnabled=true;this.syncCloudHistory();
       }
     } catch (error) { if(current()){this.cloudLoaded=true;this.cloudMessage=error.message||'Não foi possível consultar as aulas. Clique em Atualizar arquivos para tentar novamente.';if(!silent)this.callbacks.toast(this.cloudMessage);else if(action==='cloud-save')throw error;} }
     finally {
@@ -948,7 +975,7 @@ export class Studio {
     return 'Salvo';
   }
   markDirty() {
-    this.dirty = true; this.paintSaveButton(); this.groups?.live?.schedule();
+    this.dirty = true; this.paintSaveButton(); this.groups?.live?.schedule(); this.scheduleEditorRecovery();
     const status = document.querySelector('.save-state');
     if (status) { const label = this.saveStateText(); status.textContent = label; status.classList.toggle('unsaved', label !== 'Salvo' && label !== 'Salvo automaticamente'); }
     if (this.autoSaveEnabled()) this.scheduleAutoSave();
@@ -989,6 +1016,7 @@ export class Studio {
   }
   open(id, navigate = true, source = null) {
     this.cloudSession=null;
+    clearTimeout(this.editorRecoveryTimer);this.editorRecoveryTimer=0;this.editorRecoveryEnabled=false;
     this.ai.closeEditSession();
     clearTimeout(this.autoSaveTimer);
     this.autoSaveTimer = 0;

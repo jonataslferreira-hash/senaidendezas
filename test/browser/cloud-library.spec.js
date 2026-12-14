@@ -149,6 +149,16 @@ test('abrir da nuvem não altera edições locais feitas por outra aba',async({p
  await page.evaluate(lesson=>{const key='storage-lab-lessons-v1',list=JSON.parse(localStorage.getItem(key));list.push({...lesson,title:'Edição local preservada'});localStorage.setItem(key,JSON.stringify(list));},lesson);release();await expect(page.locator('.editor-title')).toHaveText('Aula remota');expect(await page.evaluate(id=>JSON.parse(localStorage.getItem('storage-lab-lessons-v1')).find(l=>l.id===id).title,lesson.id)).toBe('Edição local preservada');await page.getByLabel('Mais opções da aula',{exact:true}).click();await page.getByRole('button',{name:'Editar título e descrição'}).click();await page.getByLabel('Título da aula',{exact:true}).fill('Edição bloqueada');await page.getByRole('button',{name:'Salvar alterações',exact:true}).click();await page.getByRole('button',{name:'Salvar neste dispositivo e na nuvem',exact:true}).click();await expect(page.locator('#toast')).toContainText('biblioteca mudou em outra aba');expect(await page.evaluate(id=>JSON.parse(localStorage.getItem('storage-lab-lessons-v1')).find(l=>l.id===id).title,lesson.id)).toBe('Edição local preservada');
 });
 
+test('F5 mantém aberta a aula editada diretamente da nuvem',async({page})=>{
+ await mockAccounts(page);const lesson=newLesson();lesson.title='Aula cloud após F5';
+ await page.route('https://storage-lab-files.lagujf.workers.dev/lessons**',async route=>{const path=new URL(route.request().url()).pathname;if(path==='/lessons')return route.fulfill({json:[{path:'r2:'+lesson.id,title:lesson.title,bytes:100,updatedAt:new Date().toISOString()}]});if(path.endsWith('/cover'))return route.fulfill({status:404});return route.fulfill({json:lesson});});
+ await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/?page=library');await page.locator('.cloud-lesson-card [data-studio-action=cloud-open]').click();
+ await expect(page.locator('.editor-title')).toHaveText(lesson.title);const opened=new URL(page.url()),workingId=opened.searchParams.get('lesson');
+ expect(opened.searchParams.get('page')).toBe('editor');expect(workingId).toBeTruthy();expect(workingId).not.toBe(lesson.id);
+ await page.reload();await expect(page.locator('.slide-designer')).toBeVisible();await expect(page.locator('.editor-title')).toHaveText(lesson.title);
+ const reloaded=new URL(page.url());expect(reloaded.searchParams.get('page')).toBe('editor');expect(reloaded.searchParams.get('lesson')).toBe(workingId);
+});
+
 test('alteração remota após abertura não é sobrescrita ao salvar',async({page})=>{
  await mockAccounts(page);const lesson=newLesson();lesson.title='Original';let remote=lesson,puts=0;
  await page.route('https://storage-lab-files.lagujf.workers.dev/lessons**',async route=>{const req=route.request(),path=new URL(req.url()).pathname;if(path==='/lessons')return route.fulfill({json:[{path:'r2:'+lesson.id,title:remote.title,bytes:100,updatedAt:new Date().toISOString()}]});if(path.endsWith('/cover'))return route.fulfill({status:404});if(req.method()==='PUT'){puts++;return route.fulfill({json:{ok:true}});}return route.fulfill({json:remote});});

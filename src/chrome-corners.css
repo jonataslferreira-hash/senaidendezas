@@ -725,3 +725,4 @@ html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .edi
   background-color:transparent !important;
   box-shadow:none !important;
 }
+html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-wrap { gap:4px !important; }
