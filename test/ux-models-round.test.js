@@ -124,7 +124,7 @@ test('Editor activity tabs keep their capsules without a rectangular tray behind
   assert.match(trayOverride, /background:\s*transparent\s*!important/);
   assert.match(trayOverride, /box-shadow:\s*none\s*!important/);
   const tabGap = css.match(/\.editor-tabs \.block-tab-wrap\s*\{([^}]*)\}/g)?.at(-1) || '';
-  assert.match(tabGap, /gap:\s*4px\s*!important/);
+  assert.match(tabGap, /gap:\s*8px\s*!important/);
 });
 
 test('editor refresh routes preserve explicit lesson, slide, and question identifiers', () => {
