@@ -116,6 +116,15 @@ test('Editor header title wraps cleanly across lines when no subtitle sits below
   assert.match(refineCss, /\.editor-title-block:not\(:has\(\.editor-heading-meta:not\(:empty\)\)\)\s+\.editor-title/, 'wraps title when no metadata is underneath');
 });
 
+test('Editor activity tabs keep their capsules without a rectangular tray behind them', () => {
+  const css = fs.readFileSync('src/chrome-corners.css', 'utf8');
+  const trayOverride = css.match(/\.editor-command-row \.editor-tabs\s*\{([^}]*)\}/g)?.at(-1) || '';
+  assert.match(trayOverride, /padding:\s*0\s*!important/);
+  assert.match(trayOverride, /border:\s*0\s*!important/);
+  assert.match(trayOverride, /background:\s*transparent\s*!important/);
+  assert.match(trayOverride, /box-shadow:\s*none\s*!important/);
+});
+
 test('Profile auto-save preference and unified cloud save button logic', () => {
   const profileJs = fs.readFileSync('src/profile.js', 'utf8');
   const studioJs = fs.readFileSync('src/studio.js', 'utf8');
