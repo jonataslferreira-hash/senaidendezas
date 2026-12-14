@@ -123,6 +123,18 @@ test('Editor activity tabs keep their capsules without a rectangular tray behind
   assert.match(trayOverride, /border:\s*0\s*!important/);
   assert.match(trayOverride, /background:\s*transparent\s*!important/);
   assert.match(trayOverride, /box-shadow:\s*none\s*!important/);
+  const tabGap = css.match(/\.editor-tabs \.block-tab-wrap\s*\{([^}]*)\}/g)?.at(-1) || '';
+  assert.match(tabGap, /gap:\s*4px\s*!important/);
+});
+
+test('editor refresh routes preserve explicit lesson, slide, and question identifiers', () => {
+  const studioJs = fs.readFileSync('src/studio.js', 'utf8');
+  const route = studioJs.slice(studioJs.indexOf('  writeRoute('), studioJs.indexOf('  restoreRoute()'));
+  assert.match(route, /url\.searchParams\.set\('lesson', id\)/);
+  assert.match(route, /url\.searchParams\.set\('slide',String\(this\.index\+1\)\)/);
+  assert.match(route, /url\.searchParams\.set\('question',String\(this\.questionIndex\+1\)\)/);
+  assert.doesNotMatch(route, /editorShortcut|url\.search\s*=/);
+  assert.match(studioJs, /readEditorRecovery\(lessonId\)/, 'cloud editor routes recover the current tab draft after reload');
 });
 
 test('Profile auto-save preference and unified cloud save button logic', () => {

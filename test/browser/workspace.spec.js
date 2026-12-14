@@ -25,6 +25,19 @@ test('título da aula edita no próprio cabeçalho e confirma com Enter ou cance
  await title.click();await input.fill('Alteração cancelada');await input.press('Escape');await expect(title).toHaveText('Título atualizado no lugar');
 });
 
+test('F5 mantém a aula, a etapa e o slide abertos no editor',async({page})=>{
+ await page.setViewportSize({width:1280,height:800});await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/');await createProject(page,'Aula que permanece aberta');
+ await expect(page.locator('.slide-designer')).toBeVisible();
+ const slides=page.locator('.editor-outline .outline-item'),count=await slides.count();if(count>1)await slides.nth(1).click();
+ const selected=await page.locator('.editor-outline .outline-item.active').getAttribute('data-index');
+ const activeBlock=await page.locator('.editor-tabs .block-tab[aria-selected=true]').getAttribute('data-block');
+ const before=new URL(page.url());expect(before.searchParams.get('page')).toBe('editor');expect(before.searchParams.get('lesson')).toBeTruthy();expect(before.searchParams.get('edit')).toBeNull();
+ await page.reload();await expect(page.locator('.slide-designer')).toBeVisible();await expect(page.locator('.editor-title')).toHaveText('Aula que permanece aberta');
+ await expect(page.locator('.editor-outline .outline-item.active')).toHaveAttribute('data-index',selected||'0');
+ await expect(page.locator('.editor-tabs .block-tab[aria-selected=true]')).toHaveAttribute('data-block',activeBlock||'');
+ const after=new URL(page.url());expect(after.searchParams.get('page')).toBe('editor');expect(after.searchParams.get('slide')).toBe(String(Number(selected||0)+1));
+});
+
 test('a etapa ativa recebe contorno pulsante que respeita movimento reduzido',async({page})=>{
  await page.emulateMedia({reducedMotion:'no-preference'});await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/');await createProject(page);
  const active=page.locator('.editor-command-row .block-tab-wrap:has(> .block-tab[aria-selected=true])');await expect(active).toHaveCount(1);
