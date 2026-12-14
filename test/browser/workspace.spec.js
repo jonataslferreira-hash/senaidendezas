@@ -34,6 +34,13 @@ test('a etapa ativa recebe contorno pulsante que respeita movimento reduzido',as
  await expect.poll(()=>active.evaluate(el=>getComputedStyle(el,'::after').animationName)).toBe('none');
 });
 
+test('a barra de etapas não desenha uma caixa atrás das cápsulas',async({page})=>{
+ await page.setViewportSize({width:405,height:850});await page.addInitScript(()=>localStorage.setItem('sl-tour','done'));await page.goto('/');await createProject(page);
+ const tabs=page.locator('.editor-command-row .editor-tabs');await expect(tabs).toBeVisible();await expect(tabs.locator('.block-tab-wrap').first()).toBeVisible();
+ const style=await tabs.evaluate(el=>{const s=getComputedStyle(el);return {background:s.backgroundColor,border:s.borderTopWidth,shadow:s.boxShadow,padding:s.paddingTop};});
+ expect(style).toEqual({background:'rgba(0, 0, 0, 0)',border:'0px',shadow:'none',padding:'0px'});
+});
+
 test('Spotify aceita o link informado sem login e sem chamar o Worker de colaboração',async({page})=>{
   const requests=[];page.on('request',r=>requests.push(r.url()));
   await page.route('https://open.spotify.com/oembed?*',route=>route.fulfill({json:{title:'ドタバタちょろゴンず',thumbnail_url:'https://image.example/cover.jpg'}}));

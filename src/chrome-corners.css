@@ -715,3 +715,13 @@ html[data-theme][data-ui-style] body #app .editor-shell .editor-title-input:focu
   html[data-theme][data-ui-style] body #app .editor-shell .mobile-right-actions { gap:7px; }
   html[data-theme][data-ui-style] body #app .editor-shell .visual-workspace .designer-toolbar .mobile-object-tools { gap:6px; }
 }
+
+/* As etapas ficam em cápsulas independentes; sem uma placa retangular por trás. */
+html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs {
+  padding:0 !important;
+  border:0 !important;
+  border-radius:0 !important;
+  background:transparent !important;
+  background-color:transparent !important;
+  box-shadow:none !important;
+}
