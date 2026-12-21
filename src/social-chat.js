@@ -35,7 +35,22 @@ export class SocialChat {
   if(action==='open'){if(!this.studio.account.user){this.studio.account.show('login');return;}this.studio.chat.stopConnection();this.studio.chat.open=false;this.studio.chat.paint();this.open=true;this.status='';this.paint();await this.refresh();return;}
   if(action==='close'){this.typing.send(false);this.typing.close();this.open=false;this.paint();return;}if(action==='back'){this.typing.close();this.active='';this.pending=null;this.deferred=[];this.messages=[];this.status='';this.paint();return;}
   if(action==='lessons'){this.open=false;this.paint();await this.studio.chat.action({dataset:{chatAction:'open'}});return;}
-  if(action==='accept-invite'){if(this.busy)return;this.busy=true;this.status='Aceitando o convite e preparando a aula…';this.paint();try{const result=await this.rpc('sl_accept_invite',{p_token:button.dataset.token});if(generation!==this.generation)return;const row=Array.isArray(result)?result[0]:result;if(!row?.id)throw Error('O convite foi aceito, mas não encontrei a aula compartilhada. Peça um novo link ao responsável.');await this.studio.groups.open(row);if(generation!==this.generation)return;this.open=false;this.status='';this.paint();this.refresh().catch(()=>{});}finally{if(generation===this.generation){this.busy=false;this.paint();}}return;}
+  if(action==='accept-invite'){
+   if(this.busy)return;
+   const token=button.dataset.token,opening={id:'invite:'+token,uid:this.studio.account.user?.id,title:'',phase:'accept'};
+   this.busy=true;this.status='Aceitando o convite e preparando a aula…';this.studio.groups.opening=opening;this.studio.callbacks.render();
+   try{
+    const result=await this.rpc('sl_accept_invite',{p_token:token});if(generation!==this.generation)return;
+    const row=Array.isArray(result)?result[0]:result;
+    if(!row?.id)throw Error('O convite foi aceito, mas não encontrei a aula compartilhada. Peça um novo link ao responsável.');
+    await this.studio.groups.open(row);if(generation!==this.generation)return;
+    this.open=false;this.status='';this.paint();this.refresh().catch(()=>{});
+   }finally{
+    if(this.studio.groups.opening===opening){this.studio.groups.opening=null;this.studio.callbacks.render();}
+    if(generation===this.generation){this.busy=false;this.paint();}
+   }
+   return;
+  }
   if(action==='search'){const email=this.email.trim();const rows=await this.rpc('sl_find_contact',{p_email:email});if(generation!==this.generation||email!==this.email.trim())return;this.foundEmail=email;this.found=rows?.[0]||null;this.status=this.found?'':'Nenhuma conta confirmada foi encontrada com esse e-mail.';this.paint();return;}
   if(action==='request'){if(!this.found)return;const result=await this.rpc('sl_request_contact',{p_email:this.foundEmail});if(generation!==this.generation)return;this.found=null;this.email='';const row=Array.isArray(result)?result[0]:result;this.status=row?.status==='accepted'?'Vocês já podem conversar.':row?.status==='declined'?'A solicitação anterior foi recusada.':'Solicitação enviada. Aguarde a pessoa aceitar.';await this.refresh();return;}
   if(action==='accept'||action==='decline'){await this.rpc('sl_respond_contact',{p_id:button.dataset.id,p_accept:action==='accept'});if(generation===this.generation)await this.refresh();return;}

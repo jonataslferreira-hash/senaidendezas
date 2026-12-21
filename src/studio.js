@@ -1248,7 +1248,7 @@ export class Studio {
         this.dialog={type:'leave',target:action};this.callbacks.render();return;
       }
       this.leaveDecided=false;
-      if (this.groups.live) await this.groups.stop();
+      if (this.groups.live) await this.groups.stop({showProgress:true});
       if (this.dirty) this.save();
       if(action==='storage-ai'&&this.view!=='storage-ai')this.ai.freshPending=true;
       if (action === 'templates') { this.dialog = null; this.importDialog = false; this.templateStore.openCatalog(); }
@@ -1411,7 +1411,7 @@ export class Studio {
       const shared=this.groups.documents.find(row=>this.groups.lessonIds.get(row.id)===id);
       if(shared){
         if(action==='present')this.requestPresentationFullscreen();
-        await this.groups.open(shared.id);
+        await this.groups.open(shared);
         await this.launch(this.draft,action==='preview',false);
       }else await this.launch(lookup(),action==='preview');
       return;
