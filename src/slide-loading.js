@@ -26,11 +26,11 @@ function waitForImage(image, signal) {
 export class SlideLoading {
   constructor(studio){this.studio=studio;this.current=null;}
   cancel(){if(this.current){const pending=this.current;this.current=null;pending.controller.abort();}}
-  async select(index){
+  async select(index,{force=false}={}){
     const studio=this.studio, lesson=studio.draft;
-    if(!Number.isInteger(index)||index<0||index>=lesson.slides.length||index===studio.index)return;
+    if(!lesson||!Number.isInteger(index)||index<0||index>=lesson.slides.length||(!force&&index===studio.index))return;
     this.cancel();
-    const controller=new AbortController(), pending={controller};this.current=pending;
+    const controller=new AbortController(),pending={controller,index,lesson,startedAt:performance.now()};this.current=pending;
     let timedOut=false;
     const timer=setTimeout(()=>{timedOut=true;controller.abort();},15000);
     try{
@@ -49,7 +49,20 @@ export class SlideLoading {
         studio.callbacks.toast('Alguns recursos do slide não terminaram de carregar. Confira a conexão ou o arquivo.');
     }finally{
       clearTimeout(timer);
-      if(this.current===pending)this.current=null;
+      if(this.current===pending){
+        // O indicador próprio não pisca em recursos já prontos; ainda assim,
+        // permanece visível o suficiente para a troca rápida de slides.
+        const remaining=Math.max(0,240-(performance.now()-pending.startedAt));
+        if(remaining)await new Promise(resolve=>setTimeout(resolve,remaining));
+        if(this.current===pending){
+          this.current=null;
+          if(studio.draft===lesson&&studio.view==='editor'&&studio.index===index){
+            const identity=studio.root.querySelector('.item-identity[data-slide-loading="true"]');
+            identity?.removeAttribute('data-slide-loading');identity?.removeAttribute('aria-busy');
+            identity?.querySelector('.slide-info-loading')?.remove();
+          }
+        }
+      }
     }
   }
 }

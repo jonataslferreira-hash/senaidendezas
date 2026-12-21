@@ -210,3 +210,47 @@ html[data-theme][data-ui-style] body #app .designer-notes,
 html[data-theme][data-ui-style] body #app .editor-details.slide-activities { border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
 html[data-theme][data-ui-style] body #app .designer-notes > summary,
 html[data-theme][data-ui-style] body #app .slide-activities > summary { border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
+
+/* A aula recebida abre em primeiro plano enquanto snapshot/permissões conectam. */
+.group-opening-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:#121522a8;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+.group-opening-card{display:flex;align-items:center;gap:16px;width:min(470px,100%);box-sizing:border-box;padding:22px 24px;border:1px solid var(--ui-line,#d9dce5);border-radius:18px;background:var(--ui-panel,#fff);color:var(--ui-ink,#1f2430);box-shadow:0 22px 70px #080b1680}
+.group-opening-spinner{position:relative;display:block;flex:0 0 40px;width:40px;height:40px;border-radius:13px;background:color-mix(in srgb,var(--ui-accent,#596ad7) 12%,var(--ui-panel,#fff))}
+.group-opening-spinner i,.group-opening-spinner b,.group-opening-spinner em{position:absolute;display:block;width:7px;height:7px;border-radius:50%;background:var(--ui-accent,#596ad7);animation:group-opening-pulse .85s ease-in-out infinite}
+.group-opening-spinner i{left:7px;top:17px}.group-opening-spinner b{left:17px;top:9px;animation-delay:.14s}.group-opening-spinner em{left:26px;top:19px;animation-delay:.28s}
+.group-opening-copy{display:grid;gap:5px;min-width:0}.group-opening-copy strong{font-size:14px;line-height:1.3;overflow-wrap:anywhere}.group-opening-copy small{font-size:12px;line-height:1.45;color:var(--ui-muted,#747b8a)}
+@keyframes group-opening-pulse{0%,60%,100%{opacity:.42;transform:translateY(1px) scale(.82)}30%{opacity:1;transform:translateY(-3px) scale(1.1)}}
+@media(max-width:520px){.group-opening-card{gap:12px;padding:18px}.group-opening-copy small{font-size:11px}}
+@media(prefers-reduced-motion:reduce){.group-opening-spinner i,.group-opening-spinner b,.group-opening-spinner em{animation:none;opacity:1}}
+html[data-motion=reduced] .group-opening-spinner i,html[data-motion=reduced] .group-opening-spinner b,html[data-motion=reduced] .group-opening-spinner em{animation:none;opacity:1}
+
+/* Indicador próprio na caixa de identidade do slide durante a troca/carregamento. */
+#app .item-identity[data-slide-loading="true"]{
+  display:flex!important;flex-direction:column!important;align-items:flex-start!important;justify-content:center!important;gap:5px!important;
+  width:max-content;max-width:min(100%,260px);min-height:68px;box-sizing:border-box;padding:9px 14px 10px!important;
+  border:1px solid #ffffff28!important;border-radius:12px!important;
+  background:linear-gradient(145deg,#171a24f2,#292d39ed)!important;
+  box-shadow:inset 0 1px 0 #ffffff15,0 5px 16px #11131d40!important;color:#f1f3f8!important;
+}
+#app .item-identity[data-slide-loading="true"] .item-number{color:#cbd2e1!important;padding-inline-start:2px}
+#app .item-identity[data-slide-loading="true"] .save-state{min-height:0!important;padding:3px 7px!important;border:1px solid #ffffff1c!important;border-radius:6px!important;background:#ffffff12!important;color:#e5e8ef!important;font-size:10px!important}
+#app .slide-info-loading{display:inline-flex;align-items:center;gap:8px;color:#f0f2f7;font-size:10px;font-weight:650;line-height:1.2;white-space:nowrap}
+#app .slide-info-loading-dots{display:inline-flex;align-items:center;gap:3px;flex:none}
+#app .slide-info-loading-dots i{display:block;width:5px;height:5px;border-radius:50%;background:#9dd5ff;animation:slide-info-loading-pulse .8s ease-in-out infinite}
+#app .slide-info-loading-dots i:nth-child(2){animation-delay:.14s}
+#app .slide-info-loading-dots i:nth-child(3){animation-delay:.28s}
+@keyframes slide-info-loading-pulse{0%,60%,100%{opacity:.42;transform:translateY(1px) scale(.82)}30%{opacity:1;transform:translateY(-2px) scale(1.08)}}
+@media(prefers-reduced-motion:reduce){#app .slide-info-loading-dots i{animation:none;opacity:1}}
+html[data-motion=reduced] #app .slide-info-loading-dots i{animation:none;opacity:1}
+
+/* Presença persistente: círculo ao redor da foto informa o estado, sem ponto extra. */
+.collaborator-avatars>span:not(:hover):not(:focus-visible)::after{content:none!important;display:none!important}
+.collaborator-avatars>span[data-inside-slide="true"]:not([data-editing="true"]),
+.outline-presence>span[data-inside-slide="true"]:not([data-editing="true"]){border-color:#28bf69!important;box-shadow:0 0 0 2px #28bf6940!important}
+.collaborator-avatars>span[data-editing="true"],
+.outline-presence>span[data-editing="true"]{border-color:#f2b83d!important;box-shadow:0 0 0 3px #f2b83d52!important}
+#app .outline-item:has(.outline-presence>span[data-inside-slide="true"]){box-shadow:inset 0 0 0 1px #28bf69!important}
+#app .outline-item:has(.outline-presence>span[data-editing="true"]){box-shadow:inset 0 0 0 1px #f2b83d!important}
+
+/* A etiqueta do cursor tem mais respiro entre a borda esquerda e o nome. */
+.live-cursor-tag{gap:9px;padding:4px 12px 4px 9px}
+.live-cursor-name{padding-inline-start:3px}
