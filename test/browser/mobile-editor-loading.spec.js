@@ -8,8 +8,8 @@ test('troca de slide não bloqueia o editor enquanto a imagem carrega',async({pa
  let release;const wait=new Promise(r=>release=r);const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+/aX8AAAAASUVORK5CYII=','base64');
  await page.route('https://example.com/slow-slide.png',async route=>{await wait;await route.fulfill({contentType:'image/png',body:png});});
  await page.addInitScript(lesson=>{localStorage.setItem('sl-tour','done');localStorage.setItem('storage-lab-lessons-v1',JSON.stringify([lesson]));},lesson);await page.goto('/');await page.getByRole('button',{name:'Editar aula: Aula com imagens'}).click();
- await page.locator('.outline-item[data-index="1"]').click();await expect(page.locator('.slide-loading')).toHaveCount(0);await expect(page.locator('.outline-item[data-index="1"]')).toHaveClass(/active/);await expect(page.locator('.designer-stage')).toBeVisible();
- release();await expect(page.locator('.designer-stage img')).toHaveJSProperty('naturalWidth',1);
+ await page.locator('.outline-item[data-index="1"]').click();await expect(page.locator('.slide-loading')).toHaveCount(0);await expect(page.locator('.item-identity[data-slide-loading="true"]')).toBeVisible();await expect(page.locator('.item-identity[data-slide-loading="true"]')).toHaveCSS('background-image',/linear-gradient/);await expect(page.locator('.slide-info-loading')).toContainText('Carregando slide');await expect(page.locator('.slide-info-loading-dots i')).toHaveCount(3);await expect(page.locator('.outline-item[data-index="1"]')).toHaveClass(/active/);await expect(page.locator('.designer-stage')).toBeVisible();
+ release();await expect(page.locator('.designer-stage img')).toHaveJSProperty('naturalWidth',1);await expect(page.locator('.item-identity[data-slide-loading="true"]')).toHaveCount(0);
 });
 
 test('celular: música, histórico, camadas e seletor de ícones são acessíveis',async({page})=>{

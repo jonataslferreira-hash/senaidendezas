@@ -708,7 +708,7 @@ export class Studio {
     const ai = this.view === 'storage-ai';
     const header = editor ? '' : ai ? this.ai.navigationMarkup() : this.topbarMarkup();
     const focusCards=this.view==='flashcards'&&this.flashcards.screen==='study';
-    return `<div class="studio-shell ${editor ? 'editor-shell' : ai ? 'ai-shell' : focusCards ? 'fc-focus-shell' : ''}">${editor || ai ? '' : focusCards ? this.compactFlashcardsRailMarkup() : this.railMarkup()}<div class="studio-body">${header}${content}</div></div>${this.dialogMarkup()}${this.importMarkup()}${this.sharing.markup()}<div data-remote-dialog>${this.remote.dialog()}</div><div data-account-dialog></div><div data-chat-slot>${this.chat.markup()}</div><div data-social-slot>${this.social.markup()}</div><input type="file" id="import-slides-file" accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>`;
+    return `<div class="studio-shell ${editor ? 'editor-shell' : ai ? 'ai-shell' : focusCards ? 'fc-focus-shell' : ''}">${editor || ai ? '' : focusCards ? this.compactFlashcardsRailMarkup() : this.railMarkup()}<div class="studio-body">${header}${content}</div></div>${this.dialogMarkup()}${this.importMarkup()}${this.sharing.markup()}${this.groups.openingMarkup()}<div data-remote-dialog>${this.remote.dialog()}</div><div data-account-dialog></div><div data-chat-slot>${this.chat.markup()}</div><div data-social-slot>${this.social.markup()}</div><input type="file" id="import-slides-file" accept=".pdf,.pptx,application/pdf,application/vnd.openxmlformats-officedocument.presentationml.presentation" hidden>`;
   }
   markup() {
     if (this.view==='ai-generation') return this.shell(this.ai.generationMarkup());
@@ -825,7 +825,8 @@ export class Studio {
   }
   itemToolbar(type, i, total, plain = false) {
     const position=this.draft.activityBlocks?this.visibleItems().findIndex(v=>v.index===i):i,count=this.draft.activityBlocks?this.visibleItems().length:total;
-    return `<div class="item-toolbar"><div class="item-identity"><span class="item-number">${type === 'slide' ? 'SLIDE' : 'PERGUNTA'} ${String(position + 1).padStart(2, '0')}</span><span class="save-state ${this.dirty ? 'unsaved' : ''}" role="status">${this.groups.live ? esc(this.groups.live.status) : esc(this.saveStateText())}</span></div>${!plain&&type==='slide'&&!this.draft.slides[i]?.game&&!this.draft.slides[i]?.poll&&(this.visualMode||this.draft.slides[i].kind==='canvas')?`<div class="item-tools">${this.designer.toolbarMarkup()}</div>`:''}</div>`;
+    const loading=type==='slide'&&this.tab==='slides'&&this.slideLoading.current?.lesson===this.draft&&this.slideLoading.current.index===i;
+    return `<div class="item-toolbar"><div class="item-identity" ${loading?'data-slide-loading="true" aria-busy="true"':''}><span class="item-number">${type === 'slide' ? 'SLIDE' : 'PERGUNTA'} ${String(position + 1).padStart(2, '0')}</span><span class="save-state ${this.dirty ? 'unsaved' : ''}" role="status">${this.groups.live ? esc(this.groups.live.status) : esc(this.saveStateText())}</span>${loading?'<span class="slide-info-loading" role="status" aria-live="polite"><span class="slide-info-loading-dots" aria-hidden="true"><i></i><i></i><i></i></span><span>Carregando slide…</span></span>':''}</div>${!plain&&type==='slide'&&!this.draft.slides[i]?.game&&!this.draft.slides[i]?.poll&&(this.visualMode||this.draft.slides[i].kind==='canvas')?`<div class="item-tools">${this.designer.toolbarMarkup()}</div>`:''}</div>`;
   }
   slideEditor() {
     const s = this.draft.slides[this.index];
@@ -1015,6 +1016,8 @@ export class Studio {
     if(restoreFocus)title?.focus({preventScroll:true});
   }
   open(id, navigate = true, source = null) {
+    this.slideLoading.cancel();
+    this.initialSlideLoad=true;
     this.cloudSession=null;
     clearTimeout(this.editorRecoveryTimer);this.editorRecoveryTimer=0;this.editorRecoveryEnabled=false;
     this.ai.closeEditSession();
@@ -1108,6 +1111,11 @@ export class Studio {
       for(const node of this.root.querySelectorAll('.designer-toolbar > :not(.mobile-toolbar-route)'))node.inert=true;
     }
     this.groups.afterRender();this.groups.live?.trackPosition();
+    if(this.initialSlideLoad&&this.view==='editor'){
+      this.initialSlideLoad=false;
+      const lesson=this.draft,index=this.index;
+      queueMicrotask(()=>{if(this.view==='editor'&&this.draft===lesson&&this.index===index)this.slideLoading.select(index,{force:true}).catch(error=>this.callbacks.toast(error.message));});
+    }
     this.sharing.mount();
     this.showcase.mount();
     if (this.view === 'templates') this.templateStore.mount(this.root);
