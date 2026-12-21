@@ -61,7 +61,7 @@ export class LessonChat {
       return;
     }
     if(button.dataset.chatAction==='slide'){
-      if(this.studio.groups.live?.row.id!==this.documentId)await this.studio.groups.open(this.documentId);
+      if(this.studio.groups.live?.row.id!==this.documentId){const row=this.studio.groups.documents.find(document=>document.id===this.documentId);await this.studio.groups.open(row||this.documentId);}
       const index=this.studio.draft.slides.findIndex(s=>s.id===button.dataset.slide);if(index<0){this.status='O slide citado foi removido.';this.paint();return;}
       this.studio.index=index;this.studio.callbacks.render();
     }

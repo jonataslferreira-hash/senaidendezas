@@ -12,7 +12,7 @@ const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uuid=/^[a-f0-9-]{36}$/i;
 export class GroupsPanel {
   constructor(studio){
-    this.studio=studio;this.client=studio.account.client;this.documents=[];this.groups=[];this.lessonIds=new Map();this.resolvedSharedDocuments=new Set();this.sharedLessons=new Map();this.photos=new Map();this.message='';this.status='';this.opening=null;this.members=[];this.role='';this.inviteQuery='';this.inviteRole='editor';this.inviteContacts=[];this.inviteMatches=[];this.inviteGeneration=0;this.inviteHighlight=-1;this.inviteSuppressed=false;
+    this.studio=studio;this.client=studio.account.client;this.documents=[];this.groups=[];this.lessonIds=new Map();this.resolvedSharedDocuments=new Set();this.sharedLessons=new Map();this.snapshotTasks=new Map();this.photos=new Map();this.message='';this.status='';this.opening=null;this.members=[];this.role='';this.inviteQuery='';this.inviteRole='editor';this.inviteContacts=[];this.inviteMatches=[];this.inviteGeneration=0;this.inviteHighlight=-1;this.inviteSuppressed=false;
     studio.root.addEventListener('click',e=>{const b=e.target.closest('[data-group-action]');if(b&&!b.disabled)this.action(b.dataset.groupAction,b).catch(error=>{this.message=error.message;studio.callbacks.toast(error.message);this.paint();});});
     studio.root.addEventListener('input',e=>{if(e.target.id!=='collaborator-email')return;this.inviteQuery=e.target.value;this.inviteHighlight=-1;this.inviteSuppressed=false;this.paintInviteSuggestions();});
     studio.root.addEventListener('change',e=>{if(e.target.id==='invite-role')this.inviteRole=e.target.value;});
@@ -22,8 +22,9 @@ export class GroupsPanel {
     studio.root.addEventListener('compositionstart',()=>{if(this.live)this.live.composing=true;});
     studio.root.addEventListener('compositionend',()=>{if(this.live){this.live.composing=false;this.live.schedule();this.live.drain();}});
     studio.root.addEventListener('account-changed',()=>{
+      if(this.opening&&this.opening.uid!==studio.account.user?.id){this.opening=null;studio.callbacks.render();}
       if(this.live&&!this.live.current()){try{this.live.close();}catch{/* já encerrada */}this.live=null;studio.draft=null;studio.dirty=false;studio.view='library';studio.callbacks.render();}
-      this.inviteGeneration++;this.inviteContacts=[];this.inviteMatches=[];this.inviteQuery='';this.documents=[];this.groups=[];this.lessonIds.clear();this.resolvedSharedDocuments.clear();this.sharedLessons.clear();this.resume().catch(e=>{this.message=e.message;this.studio.callbacks.toast(e.message);this.paint();});
+      this.inviteGeneration++;this.inviteContacts=[];this.inviteMatches=[];this.inviteQuery='';this.documents=[];this.groups=[];this.lessonIds.clear();this.resolvedSharedDocuments.clear();this.sharedLessons.clear();this.snapshotTasks.clear();this.resume().catch(e=>{this.message=e.message;this.studio.callbacks.toast(e.message);this.paint();});
     });
     queueMicrotask(()=>this.resume().catch(e=>{this.message=e.message;this.studio.callbacks.toast(e.message);this.paint();}));
   }
@@ -37,12 +38,17 @@ export class GroupsPanel {
   isShared(lessonId){
     return this.documents.some(row=>this.lessonIds.get(row.id)===lessonId);
   }
+  loadSnapshot(row,uid=this.studio.account.user?.id){
+    const key=uid+':'+row.id+':'+row.revision,cached=this.snapshotTasks.get(key);if(cached)return cached;
+    const task=getSnapshot(this.client,row).finally(()=>{if(this.snapshotTasks.get(key)===task)this.snapshotTasks.delete(key);});
+    this.snapshotTasks.set(key,task);return task;
+  }
   async resolveSharedLessons(uid){
     const missing=this.documents.filter(row=>this.sharedLessons.get(row.id)?.revision!==row.revision);
     for(const row of missing){
       if(this.studio.account.user?.id!==uid)return;
       try{
-        const current=await getDocument(this.client,row.id),payload=await getSnapshot(this.client,current);
+        const current=await getDocument(this.client,row.id),payload=await this.loadSnapshot(current,uid);
         if(this.studio.account.user?.id!==uid)return;
         const doc=new Y.Doc();
         try{
@@ -94,12 +100,13 @@ export class GroupsPanel {
     const inside=Boolean(p.slideId),label=p.name+(index>=0?' · Slide '+(index+1):'')+(p.editing?' · editando agora':inside?' · acompanhando':'');
     return `<span data-inside-slide="${inside}" data-editing="${Boolean(p.editing)}" data-tip="${esc(label)}" aria-label="${esc(label)}" tabindex="0" style="--avatar-hue:${parseInt(p.uid.slice(0,4),16)%360}">${photo?`<img src="${esc(photo)}" alt="">`:esc(p.name.slice(0,1).toUpperCase())}</span>`;
   }
-  statusMarkup(){return this.live?`<span class="collab-dot" aria-hidden="true"></span><span>${esc(this.live.status)}</span><div class="collaborator-avatars" aria-label="Presença dos colaboradores">${this.live.people.map(p=>this.presenceAvatar(p)).join('')}</div>`:'';}
+  statusMarkup(){return this.live?`<div class="collaborator-avatars" aria-label="Presença dos colaboradores">${this.live.people.map(p=>this.presenceAvatar(p)).join('')}</div>`:'';}
   openingMarkup(){
     if(!this.opening)return '';
     const title=this.opening.title?`“${esc(this.opening.title)}”`:'a aula compartilhada';
-    const detail=this.opening.phase==='accept'?'Aceitando o convite e preparando a aula…':'Carregando slides e conectando o compartilhamento…';
-    return `<div class="group-opening-overlay" role="status" aria-live="polite" aria-busy="true"><div class="group-opening-card"><span class="group-opening-spinner" aria-hidden="true"><i></i><b></b><em></em></span><span class="group-opening-copy"><strong>Abrindo ${title}</strong><small>${detail}</small></span></div></div>`;
+    const leaving=this.opening.phase==='exit',heading=leaving?'Salvando antes de sair':`Abrindo ${title}`;
+    const detail=leaving?'Sincronizando as últimas alterações…':this.opening.phase==='accept'?'Aceitando o convite e preparando a aula…':'Carregando slides e conectando o compartilhamento…';
+    return `<dialog class="group-opening-overlay" data-group-opening-dialog aria-labelledby="group-opening-title" aria-describedby="group-opening-detail" aria-busy="true"><div class="group-opening-card"><span class="group-opening-spinner" aria-hidden="true"><i></i><b></b><em></em></span><span class="group-opening-copy"><strong id="group-opening-title">${heading}</strong><small id="group-opening-detail" role="status" aria-live="polite">${detail}</small></span></div></dialog>`;
   }
   paint(){
     if(this.live){const item=this.documents.find(d=>d.id===this.live.row.id);if(item)Object.assign(item,this.live.row);}
@@ -114,7 +121,13 @@ export class GroupsPanel {
     if(this.shareDialog)this.paintInviteSuggestions();
     for(const node of this.studio.root.querySelectorAll('[data-person]')){const person=this.studio.people.get(node.dataset.person);if(person.photo&&!node.querySelector('img'))node.innerHTML=`<img src="${esc(person.photo)}" alt="">`;}
   }
-  afterRender(){const dialog=this.studio.root.querySelector('[data-group-dialog]');if(dialog&&!dialog.open){dialog.showModal();dialog.addEventListener('cancel',e=>{e.preventDefault();this.shareDialog=false;this.studio.callbacks.render();});}this.paint();}
+  afterRender(){
+    const dialog=this.studio.root.querySelector('[data-group-dialog]');
+    if(dialog&&!dialog.open){dialog.showModal();dialog.addEventListener('cancel',e=>{e.preventDefault();this.shareDialog=false;this.studio.callbacks.render();});}
+    const opening=this.studio.root.querySelector('[data-group-opening-dialog]');
+    if(opening&&!opening.open){opening.addEventListener('cancel',e=>e.preventDefault());opening.showModal();}
+    this.paint();
+  }
   async loadPhotos(){if(!this.live)return;const live=this.live;for(const p of live.people){if(this.photos.has(p.uid))continue;this.photos.set(p.uid,'');try{const response=await groupRequest(this.client,`/groups/${live.row.group_id}/avatars/${p.uid}`),blob=await response.blob();if(this.live!==live||!blob.type.startsWith('image/'))continue;this.photos.set(p.uid,URL.createObjectURL(blob));this.paint();}catch{/* Initial remains visible if there is no photo. */}}}
   async refresh(){
     if(!this.studio.account.user){this.message='Entre na conta para acessar suas aulas em equipe.';return;}
@@ -165,13 +178,13 @@ export class GroupsPanel {
     for(const row of this.documents){
       if(this.studio.account.user?.id!==uid)throw Error('A conta mudou.');
       if(this.lessonIds.has(row.id)){
-        if(this.lessonIds.get(row.id)===lessonId){await this.open(row.id);return true;}
+        if(this.lessonIds.get(row.id)===lessonId){await this.open(row);return true;}
         continue;
       }
       const doc=new Y.Doc();
       try{
         const current=await getDocument(this.client,row.id);
-        const payload=await getSnapshot(this.client,current);
+        const payload=await this.loadSnapshot(current,uid);
         Y.applyUpdate(doc,decode(payload.state),'snapshot');
         if(this.studio.account.user?.id!==uid)throw Error('A conta mudou.');
         const source=doc.getMap('root').get('lesson')?.get('id');
@@ -202,10 +215,10 @@ export class GroupsPanel {
     if(this.live)await this.stop();
     const uid=opening.uid;if(!uid)throw Error('Entre na conta para colaborar.');
     let row=knownRow?.id===id&&knownRow?.group_id&&knownRow?.revision?knownRow:await getDocument(this.client,id),payload;
-    try{payload=await getSnapshot(this.client,row);}catch(error){
+    try{payload=await this.loadSnapshot(row,uid);}catch(error){
       const latest=await getDocument(this.client,id);
       if(latest.revision===row.revision&&latest.group_id===row.group_id)throw error;
-      row=latest;payload=await getSnapshot(this.client,row);
+      row=latest;payload=await this.loadSnapshot(row,uid);
     }
     if(this.studio.account.user?.id!==uid||this.opening!==opening)return;
     const doc=new Y.Doc();
@@ -233,16 +246,18 @@ export class GroupsPanel {
     const row=await rpc(this.client,'sl_publish_group_doc',{p_group_id:group.id,p_doc_id:id,p_expected_version:0,p_revision:revision,p_title:portable.title});
     this.groups.push(group);await this.enter(row,doc);
   }
-  async stop(){if(!this.live)return;const live=this.live;this.live=null;
-    // A saída (Voltar) nunca pode ficar presa por uma falha de salvamento do
-    // grupo: tenta salvar; se não der, fecha a conexão ao vivo mesmo assim.
-    try{await live.persist();}catch(error){console.error('[colab] Falha ao salvar antes de sair:',error);}
+  async stop({showProgress=false}={}){if(!this.live)return;const live=this.live,shouldPersist=this.canEdit&&(this.studio.dirty||live.version!==live.savedVersion);this.live=null;let closing=null;
+    // Não consulte nem regrave o snapshot se a aula já está sincronizada.
+    // Se houver mudanças pendentes, preserve a sincronização antes de encerrar.
+    if(shouldPersist&&showProgress){closing={id:'exit:'+live.row.id,uid:live.uid,title:live.row.title,phase:'exit'};this.opening=closing;this.studio.callbacks.render();}
+    if(shouldPersist)try{await live.persist();}catch(error){console.error('[colab] Falha ao salvar antes de sair:',error);}
+    finally{if(closing&&this.opening===closing)this.opening=null;}
     try{live.close();}catch(error){console.error('[colab] Falha ao fechar a aula ao vivo:',error);}
     for(const photo of this.photos.values())if(photo)URL.revokeObjectURL(photo);this.photos.clear();return;}
   async action(action,button){
     if(action==='refresh'){await this.refresh();this.studio.callbacks.render();return;}
-    if(action==='open'){await this.open(button.dataset.doc);return;}
-    if(action==='present'){this.studio.requestPresentationFullscreen();await this.open(button.dataset.doc);await this.studio.launch(this.studio.draft,false,false);return;}
+    if(action==='open'){const row=this.documents.find(document=>document.id===button.dataset.doc);await this.open(row||button.dataset.doc);return;}
+    if(action==='present'){this.studio.requestPresentationFullscreen();const row=this.documents.find(document=>document.id===button.dataset.doc);await this.open(row||button.dataset.doc);await this.studio.launch(this.studio.draft,false,false);return;}
     if(action==='close'){if(this.busy)return;this.inviteGeneration++;this.shareDialog=false;this.studio.callbacks.render();return;}
     if(action==='share'){
       if(!this.studio.account.user){this.studio.account.show('login');return;}

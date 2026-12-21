@@ -211,8 +211,9 @@ html[data-theme][data-ui-style] body #app .editor-details.slide-activities { bor
 html[data-theme][data-ui-style] body #app .designer-notes > summary,
 html[data-theme][data-ui-style] body #app .slide-activities > summary { border-top-left-radius: 0 !important; border-bottom-left-radius: 0 !important; }
 
-/* A aula recebida abre em primeiro plano enquanto snapshot/permissões conectam. */
-.group-opening-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;box-sizing:border-box;background:#121522a8;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
+/* A aula recebida abre como modal de verdade: escurece a tela e bloqueia cliques/teclado no fundo. */
+.group-opening-overlay[open]{position:fixed!important;inset:0!important;z-index:2147483647;display:grid!important;place-items:center!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;margin:0!important;padding:20px!important;box-sizing:border-box!important;border:0!important;border-radius:0!important;overflow:hidden!important;background:transparent!important;color:inherit!important}
+.group-opening-overlay::backdrop{background:#121522c7;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 .group-opening-card{display:flex;align-items:center;gap:16px;width:min(470px,100%);box-sizing:border-box;padding:22px 24px;border:1px solid var(--ui-line,#d9dce5);border-radius:18px;background:var(--ui-panel,#fff);color:var(--ui-ink,#1f2430);box-shadow:0 22px 70px #080b1680}
 .group-opening-spinner{position:relative;display:block;flex:0 0 40px;width:40px;height:40px;border-radius:13px;background:color-mix(in srgb,var(--ui-accent,#596ad7) 12%,var(--ui-panel,#fff))}
 .group-opening-spinner i,.group-opening-spinner b,.group-opening-spinner em{position:absolute;display:block;width:7px;height:7px;border-radius:50%;background:var(--ui-accent,#596ad7);animation:group-opening-pulse .85s ease-in-out infinite}

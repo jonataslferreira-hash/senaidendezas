@@ -231,22 +231,25 @@ export class LiveDocument {
     if(before!==JSON.stringify(readLesson(this.doc)))this.project(caret);
     return equal;
   }
-  persist(){if(!this.studio.groups.canEdit)return Promise.resolve();if(this.saving)return this.saving;this.saving=this.saveLoop().finally(()=>{this.saving=null;});return this.saving;}
+  persist(){if(!this.studio.groups.canEdit)return Promise.resolve();if(this.saving)return this.saving;if(!this.studio.dirty&&this.version===this.savedVersion)return Promise.resolve();this.saving=this.saveLoop().finally(()=>{this.saving=null;});return this.saving;}
   async saveLoop(){
     clearTimeout(this.saveTimer);try{await this.ensurePortable();}catch{/* Ativo indisponível não pode impedir a sincronização. */}this.flush();
     for(let attempt=0;attempt<4;attempt++){
       if(!this.current())throw Error('A conta mudou.');
-      if(await this.syncRemote(true)){this.mirrorLibrary();this.savedVersion=this.version;this.studio.dirty=false;this.status='Salvo no grupo';this.paint();return;}
-      validateLesson(readLesson(this.doc),{draft:true});const version=this.version;
-      const revision=await putSnapshot(this.client,this.row.group_id,{format:'sl-yjs-v1',state:encode(Y.encodeStateAsUpdate(this.doc))});
-      if(!this.current())throw Error('A conta mudou.');
+      const lesson=readLesson(this.doc),version=this.version;validateLesson(lesson,{draft:true});
+      const state=encode(Y.encodeStateAsUpdate(this.doc)),revision=await putSnapshot(this.client,this.row.group_id,{format:'sl-yjs-v1',state});
+      if(!this.current()){this.cleanup(revision).catch(()=>{});return;}
       const old=this.row.revision;
-      try{this.row=await rpc(this.client,'sl_publish_group_doc',{p_group_id:this.row.group_id,p_doc_id:this.row.id,p_expected_version:this.row.version,p_revision:revision,p_title:this.studio.draft.title});}
-      catch(e){this.cleanup(revision);if(e.conflict)continue;throw e;}
+      try{this.row=await rpc(this.client,'sl_publish_group_doc',{p_group_id:this.row.group_id,p_doc_id:this.row.id,p_expected_version:this.row.version,p_revision:revision,p_title:lesson.title});}
+      catch(error){
+        this.cleanup(revision).catch(()=>{});
+        if(error.conflict){if(await this.syncRemote(true)){this.mirrorLibrary();this.savedVersion=this.version;this.studio.dirty=false;this.status='Salvo no grupo';this.paint();return;}continue;}
+        throw error;
+      }
       if(!this.current())return;
-      this.cleanup(old);this.mirrorLibrary();this.savedVersion=version;this.studio.dirty=this.version!==version;this.status=this.studio.dirty?'Alterações por salvar':'Salvo no grupo';this.paint();
+      this.cleanup(old).catch(()=>{});this.mirrorLibrary();this.savedVersion=version;this.studio.dirty=this.version!==version;this.status=this.studio.dirty?'Alterações por salvar':'Salvo no grupo';this.paint();
       rpc(this.client,'sl_broadcast_document',{p_document_id:this.row.id,p_event:'saved',p_data:null,p_client:this.clientId}).catch(error=>this.fail(error));
-      if(this.studio.dirty){this.saveTimer=setTimeout(()=>this.persist().catch(e=>this.fail(e)),4000);}return;
+      if(this.studio.dirty){this.saveTimer=setTimeout(()=>this.persist().catch(error=>this.fail(error)),4000);}return;
     }throw Error('O grupo está salvando muitas alterações. Tente salvar novamente.');
   }
   async cleanup(revision){try{await groupRequest(this.client,`/groups/${this.row.group_id}/${revision}`,{method:'DELETE'});}catch{/* Keep recovery possible when cleanup fails. */}}
