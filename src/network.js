@@ -7,7 +7,7 @@ import { compactLesson, hydrateLesson } from './assets.js';
 const prefix = 'senai-storage-lab-v1-';
 const storage = {
   get(k) { try { return JSON.parse(sessionStorage.getItem(k)); } catch { return null; } },
-  set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); } catch { /* navegação privada */ } }
+  set(k, v) { try { sessionStorage.setItem(k, JSON.stringify(v)); return true; } catch { return false; } }
 };
 const playerStorage={get(k){try{return JSON.parse(localStorage.getItem(k))||storage.get(k);}catch{return storage.get(k);}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v));}catch{storage.set(k,v);}}};
 // Servidores ICE adicionais são configuráveis para redes que exigem TURN.
@@ -46,11 +46,15 @@ export class Classroom {
     const saved = resume && storage.get('sl-host');
     this.code = saved?.code || String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
     if (saved?.data?.lesson) saved.data.lesson = await hydrateLesson(saved.data.lesson);
+    if (resume && (!saved?.data || storage.get('sl-mode')?.code !== saved.code))
+      throw Error('Não foi possível recuperar esta sala. Inicie uma nova apresentação.');
     this.room = new Room(this.code, saved?.data, Date.now, lesson, startIndex);
     this.peer = new Peer(prefix + this.code, options());
     await this.open();
     this.peer.on('connection', conn => this.accept(conn));
-    storage.set('sl-mode', { host: true, code: this.code, fromEditor });
+    this.modeSaved = storage.set('sl-mode', { host: true, code: this.code, fromEditor });
+    this.flush = () => { if (!this.stopped) this.saveHost(); };
+    window.addEventListener('pagehide', this.flush);
     this.timer = setInterval(() => { const key = () => this.room.data.phase + ':' + (this.room.data.game?.state || '') + ':' + (this.room.data.game?.round ?? '') + ':' + (this.room.data.podiumStep || 0), before = key(); this.room.tick(); if (before !== key()) this.broadcast(); }, 100);
     this.broadcast();
     return this.code;
@@ -62,7 +66,7 @@ export class Classroom {
     const transient = new Set(['network', 'server-error', 'socket-error', 'socket-closed', 'ssl-unavailable', 'unavailable-id', 'timeout']);
     const wait = ms => new Promise(done => setTimeout(done, ms));
     const attempt = () => new Promise((resolve, reject) => {
-      const timeout = setTimeout(() => { const err = Error('Não foi possível acessar a sinalização. Verifique a internet e tente outra rede.'); err.type = 'timeout'; this.peer.destroy(); reject(err); }, 15_000);
+      const timeout = setTimeout(() => { const err = Error('Não foi possível acessar a sinalização. Verifique a internet e tente outra rede.'); err.type = 'timeout'; this.peer.destroy(); reject(err); }, 8000);
       let opened = false;
       const tryReconnect = () => {
         if (this.stopped || this.peer.destroyed) return;
@@ -121,6 +125,7 @@ export class Classroom {
           const joined = this.room.join(msg.payload);
           const previous = this.connections.get(joined.id);
           conn.playerId = joined.id;
+          conn.incremental = msg.payload.incremental === true;
           const player=this.room.data.players.find(p=>p.id===joined.id);if(player)delete player.googleUserId;
           this.connections.set(joined.id, conn);
           if (previous && previous !== conn) previous.close();
@@ -138,7 +143,9 @@ export class Classroom {
         } else if (msg.type === 'answer' && conn.playerId) {
           this.room.answer(conn.playerId, msg.payload);
           conn.send({ type: 'ack', request: msg.request });
-          this.broadcast();
+          if (['question', 'poll'].includes(this.room.data.phase)) {
+            this.batchTimer ||= setTimeout(() => this.broadcast(), 80);
+          } else this.broadcast();
         } else if (msg.type === 'ping') conn.send({ type: 'pong' });
       } catch (err) { conn.send({ type: 'error', request: msg.request, message: err.message }); }
     });
@@ -153,13 +160,78 @@ export class Classroom {
   challengeIdentity(conn){conn.identityVersion=(conn.identityVersion||0)+1;conn.identityNonce=createUuid();const player=this.room.data.players.find(p=>p.id===conn.playerId);if(player)delete player.googleUserId;conn.send({type:'identity-challenge',nonce:conn.identityNonce});this.broadcast();}
   enableIdentity(client,uid){if(!this.conn?.open)throw Error('Aguarde a reconexão à sala.');this.identity=client;this.identityUid=uid;this.identityVerified=false;this.identityPending=true;clearTimeout(this.identityTimer);this.identityTimer=setTimeout(()=>{if(!this.identityPending)return;this.clearIdentity();this.onStatus('identity','Não foi possível confirmar seu Google. Avise o professor; ele poderá identificar você manualmente.');},30000);this.conn.send({type:'identity-request'});}
   clearIdentity(){clearTimeout(this.identityTimer);this.identity=null;this.identityUid=null;this.identityVerified=false;this.identityPending=false;this.identityNonce=null;if(this.conn?.open)this.conn.send({type:'identity-clear'});}
+  saveHost() {
+    clearTimeout(this.saveTimer);
+    this.saveTimer = null;
+    const data = this.room.data;
+    if (this.savedLesson !== data.lesson) {
+      this.compact = compactLesson(data.lesson);
+      this.savedLesson = data.lesson;
+    }
+    const ok = storage.set('sl-host', { code: this.code, data: { ...data, lesson: this.compact } });
+    if (!ok) { try { sessionStorage.removeItem('sl-host'); } catch {} }
+    if ((!ok || this.modeSaved === false) && !this.warned) {
+      this.warned = true;
+      this.onStatus('storage', 'Não foi possível salvar a sala neste navegador. Recarregar a página pode perder o progresso.');
+    }
+  }
   broadcast() {
     if (this.stopped) return;
-    storage.set('sl-host', { code: this.code, data: { ...this.room.data, lesson: compactLesson(this.room.data.lesson) } });
-    this.onState(this.room.snapshot());
+    clearTimeout(this.batchTimer);
+    this.batchTimer = null;
+    if (!this.savedLesson || this.savedLesson !== this.room.data.lesson) this.saveHost();
+    else this.saveTimer ||= setTimeout(() => this.saveHost(), 400);
+    const presenter = this.room.snapshot();
+    this.onState(presenter);
+    if (!this.connections.size) return;
+    // Reuse sorted lists, keeping teacher-only identity fields off the wire.
+    const shared = {
+      ranking: presenter.ranking,
+      quizRanking: presenter.quizRanking.map(({ googleUserId, ...row }) => row)
+    };
+    const stripProfile = ({ avatar, accountPhoto, ...row }) => row;
+    const compact = {
+      ranking: shared.ranking.map(stripProfile),
+      quizRanking: shared.quizRanking.map(stripProfile)
+    };
+    const rankKey = JSON.stringify(compact);
+    const index = presenter.slide;
+    let lesson, manifest;
     for (const [id, conn] of this.connections) if (conn.open) {
-      if (!conn.lessonSent) { conn.send({ type: 'lesson', lesson: this.room.publicLesson() }); conn.lessonSent = true; }
-      conn.send({ type: 'state', state: this.room.snapshot(id, false) });
+      if (!conn.lessonSent || (conn.incremental && !conn.slidesSent.has(index))) {
+        lesson ||= this.room.publicLesson();
+        if (!conn.lessonSent) {
+          if (conn.incremental) {
+            manifest ||= { ...lesson, slides: lesson.slides.map(({ id, title }, i) =>
+              i === index ? lesson.slides[i] : { id, title }) };
+            conn.slidesSent = new Set([index]);
+            conn.profiles = new Map();
+          }
+          conn.send({ type: 'lesson', lesson: conn.incremental ? manifest : lesson });
+          conn.lessonSent = true;
+        } else {
+          conn.send({ type: 'slide-updated', index, slide: lesson.slides[index], replace: true });
+          conn.slidesSent.add(index);
+        }
+      }
+      const state = this.room.snapshot(id, false, conn.incremental ? compact : shared);
+      if (conn.incremental) {
+        const profiles = [];
+        for (const { id, avatar, accountPhoto } of shared.ranking) {
+          const old = conn.profiles.get(id);
+          if (old && old.avatar === avatar && old.accountPhoto === accountPhoto) continue;
+          const profile = { id, avatar, accountPhoto };
+          conn.profiles.set(id, profile);
+          profiles.push(profile);
+        }
+        delete state.me?.avatar;
+        if (conn.rankKey === rankKey) {
+          delete state.ranking;
+          delete state.quizRanking;
+        }
+        conn.rankKey = rankKey;
+        conn.send({ type: 'state', state, profiles });
+      } else conn.send({ type: 'state', state });
       if (this.lastLive && this.lastLive.slide === this.room.data.slide && conn.liveSent !== this.lastLive) { conn.send(this.lastLive); conn.liveSent = this.lastLive; }
     }
   }
@@ -186,15 +258,16 @@ export class Classroom {
       let ready = false, closed = false;
       const unavailable = err => { if(err.type==='peer-unavailable' && !ready && this.conn===conn) { closed=true; clearTimeout(timeout); this.peer.off('error',unavailable); conn.close(); reject(Error('Sala não encontrada na sinalização. Confira o código e se o apresentador está conectado.')); } };
       this.peer.on('error', unavailable);
-      let timeout = setTimeout(() => { closed=true; this.peer.off('error',unavailable); conn.close(); reject(Error('Sinalização acessada, mas a conexão direta com a sala não foi concluída. Confira o código e o apresentador; teste outra rede ou peça à TI para verificar WebRTC e TURN.')); }, 18_000);
+      let timeout = setTimeout(() => { closed=true; this.peer.off('error',unavailable); conn.close(); reject(Error('Sinalização acessada, mas a conexão direta com a sala não foi concluída. Confira o código e o apresentador; teste outra rede ou peça à TI para verificar WebRTC e TURN.')); }, 12000);
       conn.on('open', () => {
         const saved = playerStorage.get('sl-player-' + this.code);
-        conn.send({ type: 'join', payload: { name: this.name, avatar: this.avatar, accountPhoto: this.accountPhoto, token: saved?.token, identifyGoogle:Boolean(this.identity) } });
+        conn.send({ type: 'join', payload: { incremental: true, name: this.name, avatar: this.avatar, accountPhoto: this.accountPhoto, token: saved?.token, identifyGoogle:Boolean(this.identity) } });
       });
       conn.on('data', msg => {
+        if (this.conn !== conn || closed || this.stopped) return;
         if (msg.type === 'joined') {
           clearTimeout(timeout);
-          timeout = setTimeout(() => { closed=true; this.peer.off('error',unavailable); conn.close(); reject(Error('Conexão com a sala aberta, mas a aula não terminou de carregar. Tente novamente, outra rede ou uma apresentação menor.')); }, 120_000);
+          timeout = setTimeout(() => { closed=true; this.peer.off('error',unavailable); conn.close(); reject(Error('Conexão com a sala aberta, mas a aula não terminou de carregar. Tente novamente, outra rede ou uma apresentação menor.')); }, 45000);
           playerStorage.set('sl-player-' + this.code, { token: msg.token, name: this.name, avatar: this.avatar, accountPhoto: this.accountPhoto });
           storage.set('sl-mode', { host: false, code: this.code, name: this.name, avatar: this.avatar, accountPhoto: this.accountPhoto });
           playerStorage.set('sl-active-player',{host:false,code:this.code,name:this.name,avatar:this.avatar,accountPhoto:this.accountPhoto});
@@ -207,36 +280,68 @@ export class Classroom {
         } else if(msg.type==='kicked'){this.stopped=true;clearTimeout(timeout);try{localStorage.removeItem('sl-active-player');sessionStorage.removeItem('sl-mode');}catch{}this.onStatus('removed','Você foi removido da sala pelo professor.');conn.close();
         } else if (msg.type === 'lesson') this.lesson = msg.lesson;
         else if (msg.type === 'slide-updated' && this.lesson && Number.isInteger(msg.index) && this.lesson.slides[msg.index]) {
-          this.lesson = { ...this.lesson, slides: this.lesson.slides.map((slide, i) => i === msg.index ? { ...slide, ...msg.slide } : slide) };
+          this.lesson = { ...this.lesson, slides: this.lesson.slides.map((slide, i) => i === msg.index ? (msg.replace ? msg.slide : { ...slide, ...msg.slide }) : slide) };
         }
         else if (msg.type === 'live') this.onLive?.(msg);
         else if (msg.type === 'state') {
+          if (msg.profiles) {
+            if (!ready) this.profiles = new Map();
+            for (const profile of msg.profiles) this.profiles.set(profile.id, profile);
+            for (const key of ['ranking', 'quizRanking']) {
+              if (msg.state[key]) this[key] = msg.state[key];
+              msg.state[key] = this[key].map(row => ({ ...row, ...this.profiles.get(row.id) }));
+            }
+            if (msg.state.me) msg.state.me.avatar = this.profiles.get(msg.state.me.id)?.avatar;
+          }
           this.onState({ ...msg.state, lesson: this.lesson });
           if (!ready) { ready = true; clearTimeout(timeout); this.peer.off('error', unavailable); resolve(); }
         }
         else if (msg.type === 'ack' || msg.type === 'error') {
           const pending = this.pending.get(msg.request);
           if (pending) { clearTimeout(pending.timeout); this.pending.delete(msg.request); msg.type === 'error' ? pending.reject(Error(msg.message)) : pending.resolve(); }
-          else if (msg.type === 'error') { clearTimeout(timeout); reject(Error(msg.message)); this.onStatus('error', msg.message); }
+          else if (msg.type === 'error') {
+            if (!ready) {
+              closed = true;
+              clearTimeout(timeout);
+              this.peer.off('error', unavailable);
+              conn.close();
+              reject(Object.assign(Error(msg.message), { denied: true }));
+            }
+            this.onStatus('error', msg.message);
+          }
         }
       });
       const reconnect = () => {
         if (closed || this.stopped || this.conn !== conn) return;
         closed = true; clearTimeout(timeout); this.peer.off('error', unavailable); this.onStatus('reconnecting');
         if (!ready) reject(Error('A conexão foi interrompida ao carregar a aula. Tente entrar novamente.'));
-        this.retry = setTimeout(() => this.connect().catch(err => this.onStatus('error', err.message)), 2500);
+        if (ready) this.scheduleReconnect();
       };
       conn.on('close', reconnect); conn.on('error', reconnect);
     });
   }
+  scheduleReconnect(attempt = 0) {
+    if (this.stopped) return;
+    clearTimeout(this.retry);
+    this.retry = setTimeout(async () => {
+      if (this.stopped) return;
+      try {
+        await this.connect();
+      } catch (error) {
+        if (this.stopped) return;
+        if (error.denied || attempt >= 4) this.onStatus('error', error.message);
+        else this.scheduleReconnect(attempt + 1);
+      }
+    }, Math.min(1000 * 2 ** attempt, 8000));
+  }
   control(action, value) {
-    const previous = action === 'edit-slide' ? this.room.slides[value?.index] : null;
+
     this.room.control(action, value);
     if(action==='kick'){const conn=this.connections.get(value);if(conn){conn.send({type:'kicked'});this.connections.delete(value);setTimeout(()=>conn.close(),100);}}
     if (action === 'edit-slide') {
       const slide = { ...this.room.publicLesson().slides[value.index] };
-      if (slide.image === previous.image) delete slide.image;
-      for (const conn of this.connections.values()) if (conn.open && conn.lessonSent) conn.send({ type: 'slide-updated', index: value.index, slide });
+
+      for (const conn of this.connections.values()) if (conn.open && conn.lessonSent) conn.send({ type: 'slide-updated', index: value.index, slide, replace: true });
     }
     this.broadcast();
   }
@@ -254,6 +359,8 @@ export class Classroom {
   // Professor saiu de vez: bloqueia novos broadcasts e avisa os alunos para voltarem à tela inicial.
   end() {
     this.stopped = true;
+    clearTimeout(this.saveTimer);
+    clearTimeout(this.batchTimer);
     clearInterval(this.timer);
     if (this.host) {
       const open = [...(this.connections?.values?.() || [])];
@@ -263,6 +370,9 @@ export class Classroom {
     try { sessionStorage.removeItem('sl-mode'); } catch { /* ignore */ }
   }
   stop() {
+    if (this.flush) window.removeEventListener('pagehide', this.flush);
+    clearTimeout(this.saveTimer);
+    clearTimeout(this.batchTimer);
     this.stopped = true; clearInterval(this.timer); clearTimeout(this.retry); clearTimeout(this.identityTimer);
     for (const p of this.pending.values()) { clearTimeout(p.timeout); p.reject(Error('Você saiu da sala.')); }
     this.pending.clear(); this.conn?.close(); this.peer?.destroy();

@@ -9,6 +9,11 @@ import { isBuiltinModel } from './model-catalog.js';
 export const questions = defaultQuestions;
 
 export const newToken = () => createUuid();
+function finishPollIfReady(data) {
+  const voters = data.players.filter(player => player.online);
+  if (voters.length && voters.every(player => Object.hasOwn(data.votes, player.id))) data.phase = 'poll-results';
+}
+
 export class Room {
   constructor(code, saved, now = Date.now, lesson = demoLesson(), startIndex) {
     this.now = now;
@@ -57,6 +62,7 @@ export class Room {
   disconnect(id) { const p = this.data.players.find(p => p.id === id); if (p) { p.online = false; this.checkAutoReveal(); } }
   checkAutoReveal() {
     const d = this.data;
+    if (d.phase === 'poll') return finishPollIfReady(d);
     if (d.phase !== 'question') return;
     const online = d.players.filter(pl => pl.online);
     if (online.length && online.every(pl => pl.answers[d.questionIndex])) {
@@ -133,9 +139,7 @@ export class Room {
       if (!p || questionIndex !== d.pollId || !Number.isInteger(choice) || choice < 0 || choice >= poll.options.length) throw Error('Voto inválido ou enquete já mudou.');
       if (Object.hasOwn(d.votes, id)) throw Error('Seu voto já foi registrado.');
       d.votes[id] = choice;
-      // Todo mundo online já votou: a votação se encerra sozinha.
-      const waiting = this.data.players.filter(p => p.online && !Object.hasOwn(d.votes, p.id));
-      if (this.data.players.some(p => p.online) && !waiting.length) d.phase = 'poll-results';
+      finishPollIfReady(d);
       return;
     }
     if (!p || d.phase !== 'question' || this.now() >= d.deadline) throw Error('O tempo desta pergunta terminou.');
@@ -170,19 +174,19 @@ export class Room {
       ...(presenter ? { quizAudio: this.lesson.quizAudio,lobbyAudio:this.lesson.lobbyAudio,questionAudio:this.lesson.questionAudio } : {}),
       slides: this.slides.map(({ note, audio, ...slide }) => presenter ? { ...slide, note, audio } : { ...slide, ...(slide.game ? { game: publicGame(slide.game) } : {}), elements:slide.elements?.map(({audio,...element})=>element) }) };
   }
-  snapshot(id, includeLesson = true) {
+  snapshot(id, includeLesson = true, shared = null) {
     const d = this.data, q = this.questions[d.questionIndex], p = d.players.find(p => p.id === id), a = p?.answers[d.questionIndex];
     const revealed = ['reveal','leaderboard', 'finished'].includes(d.phase);
     // Aluno só recebe os botões (sem o texto da pergunta e das alternativas). Na prévia o texto aparece.
     const bare = Boolean(id) && !this.fullText;
     const hasScoredStages = this.lesson.questions.length > 0 || this.slides.some(s => s.game && !['teams', 'raffle', 'flashcards'].includes(s.game.type));
     const slideTransition = this.slides[d.slide]?.transition || 'slide';
-    const quizRanking = d.players.map(({ id:playerId, name, avatar, accountPhoto, score, answers, online, streak, team, googleUserId }) => ({
+    const quizRanking = shared?.quizRanking ?? d.players.map(({ id:playerId, name, avatar, accountPhoto, score, answers, online, streak, team, googleUserId }) => ({
       id:playerId, name, avatar, ...(!id&&googleUserId?{googleUserId}:{}), ...(accountPhoto ? { accountPhoto } : {}),
       ...(Number.isInteger(team) ? { team } : {}),
       ...(d.teams?.[team] ? { color: d.teams[team].color } : {}),
       score,
-      correct: Object.values(answers || {}).filter(item => item?.correct).length,
+      correct: Object.entries(answers || {}).filter(([index, item]) => item?.correct && (d.phase !== 'question' || Number(index) !== d.questionIndex)).length,
       online,
       streak: streak || 0,
       previousScore: d.previousScores?.[playerId] || 0,
@@ -195,7 +199,7 @@ export class Room {
       game: gameSnapshot(this, id, bare), teams: teamScores(this),
       poll: ['poll', 'poll-results'].includes(d.phase) ? { ...this.slides[d.slide].poll, id: d.pollId, total: Object.keys(d.votes).length, choice: p && Object.hasOwn(d.votes, id) ? d.votes[id] : null, counts: this.slides[d.slide].poll.options.map((_, i) => Object.values(d.votes).filter(v => v === i).length) } : null,
       ...(includeLesson ? { lesson: this.publicLesson(!id) } : {}),
-      ranking: d.players.map(({ id, name, avatar, accountPhoto, score, bonus, correct, online,streak,team }) => ({ id, name, avatar,...(accountPhoto?{accountPhoto}:{}),...(Number.isInteger(team)?{team}:{}),...(d.teams?.[team]?{color:d.teams[team].color}:{}), score:score+(bonus||0), correct, online,streak:streak||0,previousScore:(d.previousScores?.[id]||0)+(d.previousBonus?.[id]||0),previousRank:(d.previousRanking||[]).indexOf(id)+1 })).sort((a, b) => b.score - a.score || b.correct - a.correct || a.name.localeCompare(b.name, 'pt-BR')),
+      ranking: shared?.ranking ?? d.players.map(({ id, name, avatar, accountPhoto, score, bonus, correct, online,streak,team }) => ({ id, name, avatar,...(accountPhoto?{accountPhoto}:{}),...(Number.isInteger(team)?{team}:{}),...(d.teams?.[team]?{color:d.teams[team].color}:{}), score:score+(bonus||0), correct, online,streak:streak||0,previousScore:(d.previousScores?.[id]||0)+(d.previousBonus?.[id]||0),previousRank:(d.previousRanking||[]).indexOf(id)+1 })).sort((a, b) => b.score - a.score || b.correct - a.correct || a.name.localeCompare(b.name, 'pt-BR')),
       quizRanking,
       ...(!id && d.phase === 'finished' ? { quizReport: d.quizReport || [] } : {}),
       answeredCount: d.players.filter(p => p.answers[d.questionIndex]).length,

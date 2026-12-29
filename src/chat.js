@@ -69,15 +69,22 @@ export class LessonChat {
   async select(id){
     this.stopConnection();const generation=this.generation;this.role=null;this.documentId=id;this.sending=false;this.reference=null;this.messages=[];this.draft='';this.status=id?'Conectando conversa…':'';this.paint();if(!id){this.typing.close();return;}this.typing.connect('doc',id);
     const client=this.studio.account.client;
+    let subscribed=false, lastSync=0;
     this.channel=client.channel('sl-chat:'+id).on('postgres_changes',{
       event:'INSERT',schema:'public',table:'sl_chat_messages',filter:'document_id=eq.'+id
     },event=>{
       if(this.generation!==generation)return;
       if(this.pending&&event.new.author_id===this.studio.account.user?.id){this.deferred.push(event.new);return;}
       this.merge([event.new]);this.status='';this.paint();
-    }).subscribe(status=>{if(status==='SUBSCRIBED')this.syncHistory(id,generation).catch(()=>{});});
+    }).subscribe(status=>{
+      subscribed=status==='SUBSCRIBED';
+      if(subscribed){lastSync=Date.now();this.syncHistory(id,generation).catch(()=>{});}
+    });
     this.historyTimer=setInterval(()=>{
-      if(this.open&&!document.hidden)this.syncHistory(id,generation).catch(()=>{});
+      if(!this.open||document.hidden)return;
+      if(subscribed&&!this.historyError&&Date.now()-lastSync<60000)return;
+      lastSync=Date.now();
+      this.syncHistory(id,generation).catch(()=>{});
     },5000);
     try{await this.syncHistory(id,generation);}
     catch(error){if(this.generation===generation){this.status=this.chatError(error);this.paint();}}

@@ -1,29 +1,112 @@
-/* A small, explicitly simulated classroom, using the built-in lesson and quiz. */
-.studio-shell .showcase-new{min-width:0;display:flex;flex-direction:column;gap:14px;position:relative}
-.showcase-scene{height:315px;position:relative;display:flex;align-items:center;isolation:isolate;overflow:visible}
-.showcase-orbit{position:absolute;inset:5% 7%;border:1px solid color-mix(in srgb,var(--ui-accent,#8569c4) 24%,transparent);border-radius:50%;transform:rotate(-12deg);pointer-events:none}
-.showcase-orbit.showcase-orbit-secondary{inset:15% 1%;transform:rotate(16deg)}
-.showcase-desktop{position:relative;width:83%;height:245px;background:#232132;border:1px solid #ffffff24;border-radius:15px;box-shadow:0 20px 45px #24193132;overflow:hidden;color:#f7f3ff}
-.showcase-window{height:32px;padding:0 12px;display:flex;align-items:center;gap:11px;border-bottom:1px solid #ffffff1c;color:#c6bdd8;font-size:9px;letter-spacing:.04em}
-.showcase-window span{display:flex;gap:4px}.showcase-window i{height:5px;width:5px;background:#82788e;border-radius:50%}.showcase-window b{font-size:10px}.showcase-window small{margin-left:auto;font-size:8px;letter-spacing:.1em}
-.showcase-screen{height:calc(100% - 32px);padding:13px}.showcase-card{height:100%;border-radius:8px;overflow:hidden}.showcase-card-bar{display:flex;justify-content:space-between;gap:5px;padding:6px 9px;background:#383347;color:#ddd3ef;font-size:8px;font-weight:700}
-.showcase-slide{height:calc(100% - 25px);padding:clamp(12px,2vw,22px);background:radial-gradient(circle at 85% 10%,#8c64bb55,transparent 42%),#f5eee8;color:#352a40}
-.showcase-slide small,.scene-label{font-size:8px;font-weight:800;letter-spacing:.13em;color:#a07ee4}.showcase-slide h3,.room-card h3,.question-card h3{margin:10px 0 6px;font-size:clamp(15px,1.65vw,24px);line-height:1.12;letter-spacing:-.035em;max-width:85%}
-.showcase-slide p,.room-card p{font-size:10px;line-height:1.4;max-width:74%;color:inherit;opacity:.8}.showcase-chip{display:inline-block;margin-top:10px;padding:6px 8px;background:#dfd3ef;border-radius:5px;color:#573779;font-size:8px;font-weight:700}
-.room-card,.question-card{padding:16px 18px;background:radial-gradient(circle at 90% 15%,#7950b54d,transparent 50%),#302b40}.room-card p{color:#ded5eb}.room-example{margin-top:14px;display:inline-flex;flex-direction:column;gap:3px;padding:9px 13px;border:1px solid #ffffff2b;border-radius:8px;background:#ffffff0b}.room-example small{font-size:8px;letter-spacing:.12em;color:#c4b7d6}.room-example strong{font-size:23px;letter-spacing:.12em}.room-example span{font-size:9px;color:#d8c4ff}
-.question-card h3{font-size:clamp(12px,1.25vw,17px);max-width:82%;margin:7px 0}.showcase-board-answers{display:grid;grid-template-columns:1fr 1fr;gap:5px;max-width:82%}.showcase-board-answers div{display:flex;align-items:center;gap:5px;padding:5px;border:1px solid #ffffff28;border-radius:5px;font-size:8px;line-height:1.15}.showcase-board-answers b{color:#d9bfff}.showcase-board-answers .chosen{background:#8270bb;border-color:#c5a8ff}.question-card p{font-size:8px;line-height:1.3;color:#d4c7e6;margin:5px 0}
-.showcase-phone{position:absolute;z-index:2;right:1%;top:8px;width:148px;height:292px;padding:5px;border-radius:23px;background:#282431;border:1px solid #8f839f;box-shadow:0 20px 35px #1b10264d;color:#252136}
-.showcase-new[data-playing=true] .showcase-phone{animation:showcase-phone-float 4.5s ease-in-out infinite}
-@keyframes showcase-phone-float{0%,100%{transform:translateY(0) rotate(3deg)}50%{transform:translateY(-12px) rotate(1deg)}}
-.showcase-phone-inner{position:relative;height:100%;background:#f8f5fb;border-radius:18px;overflow:hidden;padding:15px 8px 8px}.showcase-notch{position:absolute;top:5px;left:50%;transform:translateX(-50%);width:39px;height:4px;border-radius:8px;background:#282431}.phone-demo-label{font-size:7px;font-weight:800;letter-spacing:.07em;color:#78668c}.phone-demo-label span{color:#41b885}.phone-demo-slide{margin-top:20px;background:#e8daf4;border-radius:8px;padding:12px 9px}.phone-demo-slide small,.phone-welcome small{font-size:7px;letter-spacing:.1em;font-weight:800;color:#7b59a5}.phone-demo-slide strong,.phone-welcome strong{display:block;font-size:14px;line-height:1.13;margin-top:8px}.phone-demo-slide p,.phone-welcome p{font-size:9px;line-height:1.35;margin-top:7px;color:#6d5b7b}.phone-demo-note{margin-top:12px;color:#796a87;font-size:9px;line-height:1.4}.phone-welcome{display:flex;flex-direction:column;align-items:center;text-align:center;margin-top:32px}.phone-avatar{display:grid;place-items:center;width:36px;height:36px;border-radius:50%;background:#b99ae1;color:white;font-weight:800;margin-bottom:12px}.phone-welcome div:last-child{margin-top:12px;padding:6px;border-radius:5px;background:#ddf3e8;color:#287a57;font-size:9px;font-weight:700}
-.phone-question{margin-top:12px}.phone-question>strong{display:block;font-size:10px;line-height:1.25}.phone-answers{display:grid;gap:4px;margin-top:9px}.studio-shell .phone-answers button{width:100%;min-height:30px;display:flex;align-items:center;gap:5px;text-align:left;padding:4px;border:1px solid #dfd5e9;border-radius:6px;background:#fff;color:#33283e;font-size:8px;line-height:1.2}.phone-answers button b{flex:none;display:grid;place-items:center;width:16px;height:16px;border-radius:4px;background:#eee5f9;color:#7652a0}.studio-shell .phone-answers button[aria-pressed=true]{background:#e3d4f5;border-color:#956ac9}.phone-question p{margin:6px 0 0;font-size:8px;color:#725f80}
-.showcase-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}.studio-shell .showcase-nav button{display:flex;align-items:center;justify-content:center;gap:5px;min-width:0;min-height:38px;padding:7px 4px;border:1px solid var(--ui-line,#ddd3e8);border-radius:8px;background:var(--ui-soft,#f7f3fa);color:var(--ui-ink,#463850);font-size:10px;font-weight:700}.showcase-nav button span{color:var(--ui-accent,#8964b9);font-size:9px}.studio-shell .showcase-nav button[aria-pressed=true]{border-color:var(--ui-accent,#8964b9);background:color-mix(in srgb,var(--ui-accent,#8964b9) 14%,var(--ui-panel,#fff))}
 #app .document-footer .quiz-shortcut{display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid #a68ad566;background:#a68ad51f;color:inherit;font-weight:700;white-space:nowrap}#app .document-footer .quiz-shortcut span{color:#b092e5}
-@media(max-width:600px){.showcase-scene{height:270px}.showcase-desktop{width:84%;height:215px}.showcase-phone{width:128px;height:255px}.showcase-slide h3{font-size:16px}.showcase-slide p{max-width:70%;font-size:9px}.showcase-slide{padding:12px}.showcase-chip{font-size:7px}.question-card,.room-card{padding:10px}.showcase-board-answers{max-width:75%}.showcase-board-answers div{font-size:7px}.question-card h3{font-size:12px;max-width:75%}.phone-demo-slide{margin-top:12px}.phone-welcome{margin-top:20px}.phone-question{margin-top:8px}.phone-answers{gap:3px;margin-top:5px}.studio-shell .phone-answers button{min-height:27px;font-size:7px}}
-@media(prefers-reduced-motion:reduce){.showcase-new[data-playing=true] .showcase-phone{animation:none}}
+/* Both devices share one responsive stage and the same local lesson. */
+#app .experience-feature::before{animation:none}
+#app .showcase-new{display:grid;min-width:0;align-content:center;gap:10px;container:lab-demo / inline-size}
+.showcase-scene{position:relative;isolation:isolate;height:55cqw;max-height:390px;width:100%;max-width:720px;margin:auto;font-family:"Segoe UI",system-ui,sans-serif}
+.demo-halo{position:absolute;inset:5% 0 6%;background:radial-gradient(ellipse,#9d8bfc46,transparent 69%);pointer-events:none}
+.showcase-desktop{position:absolute;left:4%;width:71%;top:8%;height:83%;filter:drop-shadow(0 2cqw 1.4cqw #100c3436)}
+.demo-bezel{position:relative;height:97%;border:1px solid #b8c1db;border-radius:2.35cqw 2.35cqw .6cqw .6cqw;padding:1.25cqw;background:linear-gradient(145deg,#30364b,#0b0d1a 60%);box-shadow:inset 0 0 0 2px #15182c;display:flex;flex-direction:column}
+.demo-keyboard{height:3%;position:absolute;bottom:0;left:-5.5%;width:111%;background:linear-gradient(#f4f6ff,#a8b3cb 46%,#657188);border-radius:.25cqw .25cqw 2cqw 2cqw}
+.demo-keyboard:after{content:"";display:block;width:17%;height:50%;background:#69738d;margin:auto;border-radius:0 0 8px 8px}
+.showcase-window{background:#23243e;display:grid;grid-template-columns:1fr auto 1fr;align-items:center;color:#f0f0ff;flex:none;height:4.8cqw;padding:0 2cqw;font-size:1.72cqw;border-radius:1cqw 1cqw 0 0}
+.showcase-window span{display:flex;gap:.6cqw}
+.showcase-window i{width:.95cqw;aspect-ratio:1;background:#ff9995;border-radius:50%}
+.showcase-window i:nth-child(2){background:#ffdc80}.showcase-window i:last-child{background:#7de7b2}
+.showcase-window small{text-align:right;letter-spacing:.1em;color:#c8c8ea;font-size:1.3cqw}
+.showcase-screen{flex:1;min-height:0;overflow:hidden;border-radius:0 0 .6cqw .6cqw}
+.showcase-card{position:relative;height:100%;overflow:hidden;box-sizing:border-box;padding:4cqw;color:#fafbff;background:radial-gradient(circle at 100% 0,#4c4aa9,transparent 70%),#20204b}
+.showcase-card .scene-label,.showcase-slide small,.phone-demo-label,.phone-demo-slide small{font-size:1.6cqw;font-weight:750;letter-spacing:.1em}
+.showcase-card .scene-label{color:#b7c6ff}
+.showcase-card h3{font:750 4.4cqw/1.08 "Segoe UI",system-ui,sans-serif;letter-spacing:-.04em;margin:1.8cqw 0}
+.create-card{display:flex;align-items:center;background:radial-gradient(circle at 87% 78%,#b2f5e5 0 20%,transparent 20.3%),radial-gradient(circle at 89% 28%,#c3b9ff 0 28%,transparent 28.3%),linear-gradient(120deg,#f5f3ff,#ded9ff);color:#352a40}
+.showcase-slide{width:55%;position:relative;z-index:1}
+.showcase-slide small{color:#604d94}
+#app .showcase-new .showcase-slide h3{color:#352a40!important;font-family:"Segoe UI",system-ui,sans-serif!important}
+.showcase-slide p{margin:2cqw 0;color:#534976;font-size:2cqw}
+.drive-art{position:absolute;right:0;top:15%;width:46%;height:72%;display:grid;place-items:center}
+.showcase-new .drive-art .illustrated-drive{position:static;display:block;width:100%;height:auto;max-width:100%;filter:drop-shadow(0 1.6cqw 1cqw #412f7c38);transform:rotate(-9deg)}
+.slide-progress{position:absolute;bottom:3cqw;left:4cqw;display:flex;gap:.7cqw}
+.slide-progress i{width:.9cqw;height:.9cqw;border-radius:1cqw;background:#ada3d6}
+.slide-progress i:first-child{width:4cqw;background:#6550ba}
+.room-card{text-align:center}
+.room-example{font-size:6cqw;font-weight:800;letter-spacing:.09em;color:#a5ffdc;margin:2cqw 0}
+.demo-class{display:flex;align-items:center;justify-content:center;font-size:1.9cqw}
+.demo-class b,.phone-avatar{display:grid;place-items:center;color:#2d2451;border-radius:50%;background:#c6bfff}
+.demo-class b{width:4.5cqw;aspect-ratio:1;border:2px solid #26224e;margin-left:-.8cqw}
+.demo-class b:nth-child(2){background:#92f0da}.demo-class b:nth-child(3){background:#ffd5a7}.demo-class span{margin-left:1.5cqw}
+.question-card{padding:2.6cqw 3.6cqw}
+#app .showcase-new .question-card h3{font-size:2.85cqw;line-height:1.14;margin:1.2cqw 0 2cqw;color:white!important}
+#app .showcase-new .room-card h3{color:white!important}
+.showcase-board-answers{display:grid;grid-template-columns:1fr 1fr;gap:1cqw}
+.showcase-board-answers button{display:flex;align-items:center;gap:1cqw;background:#ffffff12;border:1px solid #ffffff38;border-radius:1cqw;padding:.9cqw;font-size:1.7cqw;line-height:1.2}
+.showcase-board-answers b{color:#a5ffdc}
+.demo-correct .showcase-board-answers .chosen{background:#166158;border-color:#8eeaca}
+.demo-wrong .showcase-board-answers .chosen{background:#7e334f;border-color:#ffbfcc}
+.question-card p{margin:1.4cqw 0 0;font-size:1.65cqw;color:#e6e5ff;line-height:1.25}
+.showcase-phone{position:absolute;z-index:2;right:0;top:2%;height:94%;width:25%;border:1px solid #cbd4e8;border-radius:4cqw;padding:.88cqw;background:#141526;box-shadow:0 2cqw 3cqw #0c103545,inset 0 0 0 2px #35384d;color:#252445}
+.showcase-phone-inner{height:100%;position:relative;overflow:hidden;border-radius:3.1cqw;background:#faf9ff;padding:4cqw 1.4cqw 1.7cqw}
+.showcase-notch{position:absolute;top:1cqw;left:35%;width:30%;height:1.6cqw;background:#151528;border-radius:5cqw}
+.showcase-phone-screen{height:100%;text-align:center}
+.phone-demo-label{color:#565578;line-height:1.5;font-size:1.45cqw}
+.phone-demo-label span{color:#078064}
+.phone-demo-slide .drive-art{position:relative;width:100%;height:17cqw;top:auto;margin:1.8cqw auto 1cqw;background:linear-gradient(140deg,#d6caff,#b7f5e4);border-radius:1.8cqw}
+.phone-demo-slide .drive-art svg{max-height:15cqw}
+.phone-demo-slide small{color:#6952b7}
+.phone-demo-slide strong,.phone-welcome strong,.phone-question strong{display:block;font-size:2.25cqw;letter-spacing:-.025em;line-height:1.12;margin-top:1cqw}
+.phone-demo-note,.phone-welcome p,.phone-question p{font-size:1.65cqw;line-height:1.3;color:#59537c;margin:1.5cqw 0 0}
+.phone-avatar{width:9cqw;height:9cqw;font-size:4cqw;font-weight:750;margin:5cqw auto 2cqw}
+.phone-welcome div:last-child{background:#d4faea;color:#09684d;padding:1.2cqw;border-radius:2cqw;font-size:1.8cqw;margin-top:2cqw;font-weight:700}
+.phone-question strong{font-size:1.82cqw}
+.phone-answers{display:grid;gap:.8cqw;margin-top:1.6cqw}
+@layer demoDevices {
+  #app .phone-answers button{display:flex;align-items:center;gap:1cqw;text-align:left;padding:.6cqw!important;min-height:5cqw!important;background:#eeebfc!important;color:#363263!important;border:1px solid #d3cdf4!important;box-shadow:none!important;border-radius:1cqw!important;font:600 1.55cqw/1.1 "Segoe UI",sans-serif!important}
+  #app .phone-answers b{color:#5143bb;font-size:1.9cqw}
+  #app .phone-answers button:is(:hover,[aria-pressed=true]){background:#cec8fa!important}
+  #app .demo-correct .phone-answers button[aria-pressed=true]{background:#baf5df!important;border-color:#3db587!important}
+  #app .demo-wrong .phone-answers button[aria-pressed=true]{background:#ffd7df!important;border-color:#e9879b!important}
+  #app .showcase-nav{display:flex;align-items:stretch;gap:4px;background:color-mix(in srgb,var(--ui-panel) 54%,transparent);padding:4px;border:1px solid var(--ui-line);border-radius:15px}
+  #app .showcase-nav button{flex:1;display:flex;justify-content:center;align-items:center;gap:6px;min-width:0;padding:8px 2px!important;border:0!important;background:none!important;color:var(--ui-ink)!important;font-size:clamp(10px,2.1cqw,13px);font-weight:650;box-shadow:none!important;backdrop-filter:none!important;border-radius:11px!important}
+  #app .showcase-nav button span{font-variant-numeric:tabular-nums;font-size:.9em;opacity:.8}
+  #app .showcase-nav button[aria-pressed=true]{background:var(--ui-accent)!important;color:var(--ui-accent-ink)!important}
+  #app .showcase-nav button:hover:not([aria-pressed=true]){background:var(--ui-soft)!important}
+  html[data-ui-style=arcade] #app :is(.showcase-nav,.showcase-nav button){border-radius:0!important}
+}
+@keyframes demo-float{from{transform:translateY(0)}to{transform:translateY(-1cqw)}}
+html:not([data-motion=reduced]) .showcase-new[data-playing=true]:not([data-step="2"]):not([data-manual]) .showcase-phone{animation:demo-float 3s ease-in-out infinite alternate}
+@media(prefers-reduced-motion:reduce){html:not([data-motion=normal]) .showcase-new .showcase-phone{animation:none!important}}
+@container lab-demo (max-width:420px){
+  .showcase-scene{height:65cqw}
+  .showcase-desktop{left:2%;width:69%;height:75%;top:12%}
+  .showcase-phone{width:29%;height:100%;top:0}
+  .showcase-slide small,.scene-label,.phone-demo-label{font-size:1.9cqw}
+  .phone-demo-slide strong{font-size:2.9cqw}
+  .phone-question strong{font-size:2.3cqw}
+  .phone-demo-slide .drive-art{height:21cqw}
+  .phone-demo-note,.phone-question p,.phone-welcome p{font-size:2.1cqw}
+  #app .showcase-nav button{flex-direction:column;gap:2px}
+}
 
-/* Keep the answer targets still while the learner is choosing. */
-.showcase-new[data-step="2"][data-playing=true] .showcase-phone{animation:none}
-html[data-motion=reduced] .showcase-new[data-playing=true] .showcase-phone{animation:none}
-@media(prefers-reduced-motion:reduce){html[data-motion=normal] .showcase-new[data-playing=true]:not([data-step="2"]) .showcase-phone{animation:showcase-phone-float 4.5s ease-in-out infinite}}
-@media(max-width:600px){.showcase-scene{height:295px}.showcase-phone{height:280px}}
+@layer demoDevices {
+  #app .showcase-board-answers button {
+    color:white!important; background:#ffffff12!important; text-align:left;
+    border:1px solid #ffffff38!important; box-shadow:none!important;
+    min-width:0!important; min-height:5.5cqw!important;
+    padding:.9cqw!important; border-radius:1cqw!important;
+    font:600 1.75cqw/1.12 "Segoe UI",sans-serif!important;
+    backdrop-filter:none!important;
+  }
+  #app .showcase-board-answers button:hover {background:#ffffff25!important}
+  #app .demo-correct .showcase-board-answers .chosen {background:#166158!important;border-color:#8eeaca!important}
+  #app .demo-wrong .showcase-board-answers .chosen {background:#7e334f!important;border-color:#ffbfcc!important}
+  @container lab-demo (max-width:420px) {
+    #app .showcase-board-answers button {min-height:7.2cqw!important;font-size:2cqw!important}
+    #app .phone-answers button {min-height:7cqw!important;font-size:1.95cqw!important}
+    #app .showcase-nav button {font-size:10px!important;line-height:1.2}
+  }
+}
+.question-card { padding-block:1.6cqw; line-height:1.1; border-radius:0; }
+@container lab-demo (max-width:420px){
+  .showcase-new .question-card { padding-block:1.2cqw; }
+  .question-card .scene-label { display:none; }
+  .question-card p {font-size:1.9cqw}
+}

@@ -1,4 +1,4 @@
-import { HardwareViewer } from './models.js';
+import { HardwareViewer } from './lazy-viewer.js';
 import { presentationSlide } from './slide-display.js';
 
 // Uma renderização por modelo, compartilhada pelas miniaturas; não mantém
@@ -18,7 +18,7 @@ export class ModelThumbnails {
    const viewer=new HardwareViewer({defer:true});viewer.el.style.cssText='position:fixed;left:-10000px;top:0;width:320px;height:180px;pointer-events:none';document.body.append(viewer.el);
    try{
     if(element.model==='custom')await viewer.setCustomModel(element.customModel,element.modelLabel);
-    else viewer.setModel(element.model||'ssd',false);
+    else await viewer.setModel(element.model||'ssd',false);
     if(!viewer.renderer||viewer.el.dataset.customLoaded==='error')return '';
     viewer.setPresentation({modelDetailsHidden:true});viewer.resize();viewer.renderer.render(viewer.scene,viewer.camera);
     return viewer.renderer.domElement.toDataURL('image/png');

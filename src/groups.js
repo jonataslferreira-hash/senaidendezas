@@ -77,12 +77,12 @@ export class GroupsPanel {
       ${cards?`<div class="shared-grid">${cards}</div>`:`<div class="shared-empty"><span>${studioIcon('collaborate')}</span><strong>Nenhuma aula compartilhada ainda</strong><p>Abra uma aula no editor e convide alguém pelo e-mail. O convite também aparece no Chat.</p></div>`}
     </section>`;
   }
-  editorMarkup(){return `${this.shareDialog?`<dialog class="group-dialog collaboration-dialog" data-group-dialog aria-labelledby="collaboration-title"><header class="dialog-title-row"><h2 id="collaboration-title">Convide alguém para sua aula.</h2><button type="button" class="group-close" data-group-action="close" aria-label="Fechar colaboração"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><p>Convide por e-mail. A pessoa também recebe o convite no Chat da conta dela.</p><div class="collaborator-list">${this.members.map(p=>`<article>${this.studio.people.avatar(p.user_id,p.display_name)}<div><strong>${esc(p.display_name)}</strong><small>${p.role==='owner'?'Dono':'Colaborador'}</small></div>${p.role==='owner'?'':`<select data-group-role="${p.user_id}" aria-label="Permissão de ${esc(p.display_name)}" ${this.role==='owner'?'':'disabled'}>${[['viewer','Visualizar'],['commenter','Comentar'],['editor','Editar']].map(([v,t])=>`<option value="${v}" ${v===p.role?'selected':''}>${t}</option>`).join('')}</select>`}</article>`).join('')}</div><label for="collaborator-email">Nome ou e-mail do colaborador</label><input id="collaborator-email" type="text" value="${esc(this.inviteQuery)}" autocomplete="off" maxlength="254" placeholder="Busque um contato ou digite o e-mail" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="invite-suggestions" ${this.busy?'disabled':''}><div id="invite-suggestions" class="invite-suggestions" role="listbox" aria-label="Contatos encontrados" hidden></div><div class="collaboration-invite-actions"><div><label for="invite-role">Permissão</label><select id="invite-role"><option value="editor" ${this.inviteRole==='editor'?'selected':''}>Pode editar</option><option value="commenter" ${this.inviteRole==='commenter'?'selected':''}>Pode comentar</option><option value="viewer" ${this.inviteRole==='viewer'?'selected':''}>Pode visualizar</option></select></div><button type="button" class="studio-btn accent" data-group-action="invite" ${this.busy?'disabled':''}>${this.busy?'Preparando convite…':'Enviar convite'}</button></div><p role="status" data-group-message>${esc(this.message)}</p>${this.inviteLink?`<label for="collaborator-link">Link do convite</label><input id="collaborator-link" readonly value="${esc(this.inviteLink)}"><button type="button" class="studio-btn quiet" data-group-action="copy-link">Copiar convite</button>`:''}</dialog>`:''}`;}
-  async loadInviteContacts(){
+  editorMarkup(){return `${this.shareDialog?`<dialog class="group-dialog collaboration-dialog" data-group-dialog aria-labelledby="collaboration-title"><header class="dialog-title-row"><h2 id="collaboration-title">Compartilhar aula</h2><button type="button" class="group-close" data-group-action="close" aria-label="Fechar colaboração"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></header><p>Convide pelo e-mail da conta ou copie o link após criar o convite.</p><label for="collaborator-email">Convidar alguém</label><input id="collaborator-email" type="text" value="${esc(this.inviteQuery)}" autocomplete="off" maxlength="254" placeholder="Busque um contato ou digite o e-mail" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="invite-suggestions" ${this.busy?'disabled':''}><div id="invite-suggestions" class="invite-suggestions" role="listbox" aria-label="Contatos encontrados" hidden></div><div class="collaboration-invite-actions"><div><label for="invite-role">O que a pessoa pode fazer?</label><select id="invite-role"><option value="editor" ${this.inviteRole==='editor'?'selected':''}>Pode editar</option><option value="commenter" ${this.inviteRole==='commenter'?'selected':''}>Pode comentar</option><option value="viewer" ${this.inviteRole==='viewer'?'selected':''}>Pode visualizar</option></select></div><button type="button" class="studio-btn accent" data-group-action="invite" ${this.busy?'disabled':''}>${this.busy?'Preparando convite…':'Enviar convite'}</button></div><p role="status" data-group-message>${esc(this.message)}</p>${this.inviteLink?`<label for="collaborator-link">Link do convite</label><input id="collaborator-link" readonly value="${esc(this.inviteLink)}"><button type="button" class="studio-btn quiet" data-group-action="copy-link">Copiar convite</button>`:''}${this.members.length?`<section class="member-section"><h3>Quem tem acesso (${this.members.length})</h3><div class="collaborator-list">${this.members.slice().sort((a,b)=>Number(b.role==='owner')-Number(a.role==='owner')).map(p=>`<article>${this.studio.people.avatar(p.user_id,p.display_name)}<div><strong>${esc(p.display_name)}</strong><small>${p.role==='owner'?'Dono':p.role==='editor'?'Pode editar':p.role==='commenter'?'Pode comentar':'Pode visualizar'}</small></div>${p.role==='owner'?'':`<select data-group-role="${p.user_id}" aria-label="Permissão de ${esc(p.display_name)}" ${this.role==='owner'?'':'disabled'}>${[['viewer','Visualizar'],['commenter','Comentar'],['editor','Editar']].map(([v,t])=>`<option value="${v}" ${v===p.role?'selected':''}>${t}</option>`).join('')}</select>${this.role==='owner'?`<button type="button" class="remove-member" data-group-action="remove-member" data-member="${esc(p.user_id)}" aria-label="Remover ${esc(p.display_name)} do grupo">Remover</button>`:''}`}</article>`).join('')}</div></section>`:''}</dialog>`:''}`;}
+  async loadInviteContacts(forPresence=false){
     const generation=++this.inviteGeneration,uid=this.studio.account.user?.id;
-    try{const rows=await rpc(this.client,'sl_list_contacts');if(generation!==this.inviteGeneration||!this.shareDialog||this.studio.account.user?.id!==uid)return;
+    try{const rows=await rpc(this.client,'sl_list_contacts');if(generation!==this.inviteGeneration||(!this.shareDialog&&!forPresence)||this.studio.account.user?.id!==uid)return;
       this.inviteContacts=(Array.isArray(rows)?rows:[]).filter(c=>c.status==='accepted'&&typeof c.other_name==='string'&&typeof c.other_email==='string'&&uuid.test(c.other_id||''));
-      this.paintInviteSuggestions();
+      if(forPresence)this.paint();else this.paintInviteSuggestions();
     }catch{if(generation===this.inviteGeneration&&this.shareDialog){this.inviteContacts=[];this.paintInviteSuggestions();}}
   }
   paintInviteSuggestions(preserve=false){
@@ -97,15 +97,16 @@ export class GroupsPanel {
   presenceAvatar(p){
     const photo=this.studio.people.get(p.uid).photo||this.photos.get(p.uid);
     const index=this.studio.draft?.slides.findIndex(slide=>slide.id===p.slideId)??-1;
+    const email=p.uid===this.studio.account.user?.id?this.studio.account.user.email:this.inviteContacts.find(c=>c.other_id===p.uid)?.other_email;
     const inside=Boolean(p.slideId),label=p.name+(index>=0?' · Slide '+(index+1):'')+(p.editing?' · editando agora':inside?' · acompanhando':'');
-    return `<span data-inside-slide="${inside}" data-editing="${Boolean(p.editing)}" data-tip="${esc(label)}" aria-label="${esc(label)}" tabindex="0" style="--avatar-hue:${parseInt(p.uid.slice(0,4),16)%360}">${photo?`<img src="${esc(photo)}" alt="">`:esc(p.name.slice(0,1).toUpperCase())}</span>`;
+    return `<span data-inside-slide="${inside}" data-editing="${Boolean(p.editing)}" data-tip="${esc(p.name+(email?'\n'+email:''))}" aria-label="${esc(label)}" tabindex="0" style="--avatar-hue:${parseInt(p.uid.slice(0,4),16)%360}">${photo?`<img src="${esc(photo)}" alt="">`:esc(p.name.slice(0,1).toUpperCase())}</span>`;
   }
-  statusMarkup(){return this.live?`<div class="collaborator-avatars" aria-label="Presença dos colaboradores">${this.live.people.map(p=>this.presenceAvatar(p)).join('')}</div>`:'';}
+  statusMarkup(){return this.live?`<div class="collaborator-avatars" aria-label="Presença dos colaboradores">${Array.from(new Map([{uid:this.live.uid,name:this.live.presenceName()},...this.live.people].map(p=>[p.uid,p])).values()).map(p=>this.presenceAvatar(p)).join('')}</div>`:'';}
   openingMarkup(){
     if(!this.opening)return '';
     const title=this.opening.title?`“${esc(this.opening.title)}”`:'a aula compartilhada';
     const leaving=this.opening.phase==='exit',heading=leaving?'Salvando antes de sair':`Abrindo ${title}`;
-    const detail=leaving?'Sincronizando as últimas alterações…':this.opening.phase==='accept'?'Aceitando o convite e preparando a aula…':'Carregando slides e conectando o compartilhamento…';
+    const detail=leaving?'Sincronizando as últimas alterações…':this.opening.phase==='library'?'Preparando os slides para edição…':this.opening.phase==='accept'?'Aceitando o convite e preparando a aula…':'Carregando slides e conectando o compartilhamento…';
     return `<dialog class="group-opening-overlay" data-group-opening-dialog aria-labelledby="group-opening-title" aria-describedby="group-opening-detail" aria-busy="true"><div class="group-opening-card"><span class="group-opening-spinner" aria-hidden="true"><i></i><b></b><em></em></span><span class="group-opening-copy"><strong id="group-opening-title">${heading}</strong><small id="group-opening-detail" role="status" aria-live="polite">${detail}</small></span></div></dialog>`;
   }
   paint(){
@@ -129,11 +130,22 @@ export class GroupsPanel {
     this.paint();
   }
   async loadPhotos(){if(!this.live)return;const live=this.live;for(const p of live.people){if(this.photos.has(p.uid))continue;this.photos.set(p.uid,'');try{const response=await groupRequest(this.client,`/groups/${live.row.group_id}/avatars/${p.uid}`),blob=await response.blob();if(this.live!==live||!blob.type.startsWith('image/'))continue;this.photos.set(p.uid,URL.createObjectURL(blob));this.paint();}catch{/* Initial remains visible if there is no photo. */}}}
-  async refresh(){
+  async refresh({resolveLessons=true}={}){
     if(!this.studio.account.user){this.message='Entre na conta para acessar suas aulas em equipe.';return;}
     const uid=this.studio.account.user.id;
-    const signal=AbortSignal.timeout(15000);
-    const [docs,groups]=await Promise.all([this.client.from('sl_group_documents').select('*').order('updated_at',{ascending:false}).abortSignal(signal),this.client.from('sl_groups').select('*').abortSignal(signal)]);
+    // Startup and library refresh may request the same pair of lists at once.
+    if(this.listRequest?.uid!==uid){
+      const signal=AbortSignal.timeout(15000);
+      const task=Promise.all([
+        this.client.from('sl_group_documents').select('*').order('updated_at',{ascending:false}).abortSignal(signal),
+        this.client.from('sl_groups').select('*').abortSignal(signal)
+      ]);
+      this.listRequest={uid,task};
+    }
+    const request=this.listRequest;
+    let docs,groups;
+    try { [docs,groups]=await request.task; }
+    finally { if(this.listRequest===request)this.listRequest=null; }
     if(this.studio.account.user?.id!==uid)return;
     if(docs.error||groups.error||!Array.isArray(docs.data)||!Array.isArray(groups.data)){this.message='A colaboração ainda precisa ser ativada pelo administrador do site.';return;}
     this.documents=docs.data||[];this.groups=groups.data||[];this.message='';this.studio.remote.syncShared(this.documents);
@@ -142,7 +154,10 @@ export class GroupsPanel {
       for(const row of this.documents)if(cached.has(row.id)&&!this.lessonIds.has(row.id))this.lessonIds.set(row.id,cached.get(row.id));
     } catch {}
     if(this.studio.view==='library')this.studio.refreshCloudPanel();
-    await this.resolveSharedLessons(uid);
+    if(resolveLessons){
+      request.previews ||= this.resolveSharedLessons(uid);
+      await request.previews;
+    }
   }
   async resume(){
     await this.client.auth.getSession();
@@ -171,16 +186,39 @@ export class GroupsPanel {
       }
     }finally{this.resuming=false;}
   }
+  async openLibraryCard(target, load) {
+    if (this.opening) return;
+    const uid = this.studio.account.user?.id;
+    const title = target.closest?.('.lesson-card')?.querySelector('h3')?.textContent || 'Aula';
+    const pending = {phase:'library', uid, title};
+    this.opening = pending;
+    try {
+      this.studio.callbacks.render();
+      // Let the modal paint before decoding large local documents.
+      if (!document.hidden) await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
+      if (this.opening === pending && this.studio.account.user?.id === uid) await load();
+    } finally {
+      if (this.opening === pending) {
+        this.opening = null;
+        this.studio.root.querySelector('[data-group-opening-dialog]')?.remove();
+      }
+    }
+  }
   async openForLesson(lessonId){
     const uid=this.studio.account.user?.id;
     if(!uid)return false;
-    await this.refresh();
+    // Prefer the selected document over fetching previews for the entire library.
+    const known = () => this.documents.find(row => this.lessonIds.get(row.id) === lessonId);
+    let match = known();
+    if (!match) {
+      await this.refresh({resolveLessons:false});
+      if (this.studio.account.user?.id !== uid) throw Error('A conta mudou.');
+      match = known();
+    }
+    if (match) { await this.open(match); return true; }
     for(const row of this.documents){
       if(this.studio.account.user?.id!==uid)throw Error('A conta mudou.');
-      if(this.lessonIds.has(row.id)){
-        if(this.lessonIds.get(row.id)===lessonId){await this.open(row);return true;}
-        continue;
-      }
+      if(this.lessonIds.has(row.id))continue;
       const doc=new Y.Doc();
       try{
         const current=await getDocument(this.client,row.id);
@@ -232,6 +270,7 @@ export class GroupsPanel {
     this.studio.account.close();this.studio.scrollEditorTop=true;this.studio.draft=lesson;this.studio.view='editor';this.studio.index=0;this.studio.questionIndex=0;this.studio.tab='slides';this.studio.visualMode=true;this.studio.dirty=false;
     this.role='viewer';this.live=new LiveDocument(this.studio,row,doc,()=>this.paint());const live=this.live;
     this.studio.writeRoute('editor',lesson.id,true);this.studio.callbacks.render();
+    this.inviteContacts=[];this.loadInviteContacts(true);
     // Desenhe a aula primeiro. Permissões e presença conectam em segundo
     // plano para que uma chamada lenta não deixe o convite preso na tela.
     this.refreshMembers().then(()=>{if(this.live===live)this.studio.callbacks.render();}).catch(error=>{if(this.live===live){this.message=error.message;this.paint();}});
@@ -265,13 +304,32 @@ export class GroupsPanel {
     }
     if(action==='copy-link'){try{await navigator.clipboard.writeText(this.inviteLink);this.message='Convite copiado.';}catch{this.message='Copie o link no campo acima.';}this.paint();return;}
     if(action==='copy'){const archived=await archiveImportedPages(validateLesson(await hydrateLesson(this.studio.draft,true),{draft:true}));this.studio.library.import(archived.lesson);this.studio.callbacks.toast('Cópia salva neste navegador.');return;}
+    if(action==='remove-member'){
+      const live=this.live,member=this.members.find(m=>m.user_id===button.dataset.member);
+      if(this.busy||!live||this.role!=='owner'||!member||member.role==='owner'||member.user_id===live.uid)return;
+      if(!confirm('Remover '+member.display_name+' do grupo? A pessoa perderá acesso a todas as aulas deste grupo.'))return;
+      button.disabled=true;this.busy=true;
+      try{
+        await rpc(this.client,'sl_remove_collaborator',{p_document_id:live.row.id,p_user_id:member.user_id});
+        if(this.live!==live)return;
+        live.people=live.people.filter(p=>p.uid!==member.user_id);
+        this.inviteLink='';this.message='Acesso removido.';
+        await this.refreshMembers();
+      }finally{this.busy=false;if(this.live===live)this.studio.callbacks.render();}
+      return;
+    }
     if(action==='invite'){
       const input=this.studio.root.querySelector('#collaborator-email'),email=input.value.trim();if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)){this.message='Selecione um contato ou informe o e-mail completo.';this.paint();input.focus();return;}
-      if(this.busy)return;const role=this.studio.root.querySelector('#invite-role')?.value||'editor';this.inviteQuery=email;this.inviteRole=role;this.busy=true;this.message='';this.studio.callbacks.render();
+      if(this.busy)return;const role=this.studio.root.querySelector('#invite-role')?.value||'editor';this.inviteQuery=email;this.inviteRole=role;this.inviteLink='';this.busy=true;this.message='';this.studio.callbacks.render();
       try{
         if(!this.live)await this.createShared();await this.live.persist();
         const response=await groupRequest(this.client,'/collaboration/invite',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({documentId:this.live.row.id,email,role})}),result=await response.json();
-        this.inviteLink=result.link;this.message=result.sent?'Convite enviado por e-mail.':'Convite enviado ao Chat da conta convidada. Você também pode copiar o link.';
+        if(!result.link)throw Error('O servidor não retornou o link do convite.');
+        this.inviteLink=result.link;
+        this.message=result.sent?'Convite criado. O serviço de e-mail aceitou o envio.':
+          result.reason==='email_not_configured'?'Envio por e-mail não configurado. Copie o link e compartilhe com a pessoa convidada.':
+          result.reason==='email_delivery_failed'?'Falha no envio por e-mail. Copie o link para compartilhar.':
+          'Convite criado. Envio por e-mail sem confirmação. Você pode copiar o link.';
       }catch(e){this.message=e.message;}
       finally{this.busy=false;this.studio.callbacks.render();}
     }

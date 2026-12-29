@@ -50,7 +50,7 @@ let activeLesson = demoLesson();
 let slides = activeLesson.slides;
 import { Classroom } from './network.js';
 import { Room } from './room.js';
-import { HardwareViewer } from './models.js';
+import { HardwareViewer } from './lazy-viewer.js';
 import { teacherControls, captureInteraction, applyInteraction, InteractionBroadcaster, describeSims, applySimCommand, describeModels, applyModelCommand } from './live-interaction.js';
 import { cleanSimEvents, cleanSimValues } from './custom-sim-bridge.js';
 import { VideoSync } from './video-sync.js';
@@ -286,7 +286,7 @@ function header() {
   const pill = state && !readOnlyPresentation
     ? `<button type="button" class="connection ${live ? 'connected' : ''}" data-action="room-invite" title="${host ? 'Abrir o convite e o QR da sala' : 'Ver participantes'}" aria-label="${host ? 'Abrir o convite e o QR da sala' : 'Ver participantes'}"><span></span>${demo ? 'Prévia' : live ? 'Ao vivo' : 'Reconectando'}</button>`
     : `<span class="connection ${live ? 'connected' : ''}"><span></span>${readOnlyPresentation && demo ? 'Apresentação' : demo ? 'Prévia' : live ? 'Ao vivo' : 'Reconectando'}</span>`;
-  return `<header class="header">${brand()}<div class="header-right">${state ? `${chip}${host && !readOnlyPresentation && !demo && state.phase === 'lesson' ? '<button class="btn secondary small" data-action="edit-current-slide">Editar slide</button>' : ''}${!host && state.me && state.phase !== 'lesson' ? `<button class="my-room-avatar" data-action="edit-player" aria-label="Editar meu perfil na sala">${avatarContent(state.me.avatar || selectedAvatar)}</button>` : ''}${!host ? `<span data-room-controller data-room-code="${esc(state.code)}">${studio.remote.roomButton(state.code)}</span>` : ''}${pill}${host || state.me ? soundButton() : ''}` : ''}</div></header>`;
+  return `<header class="header" ${demo&&state?.phase==='lesson'?'data-slide-preview':''}>${brand()}<div class="header-right">${state ? `${chip}${host && !readOnlyPresentation && !demo && state.phase === 'lesson' ? '<button class="btn secondary small" data-action="edit-current-slide">Editar slide</button>' : ''}${!host && state.me && state.phase !== 'lesson' ? `<button class="my-room-avatar" data-action="edit-player" aria-label="Editar meu perfil na sala">${avatarContent(state.me.avatar || selectedAvatar)}</button>` : ''}${!host ? `<span data-room-controller data-room-code="${esc(state.code)}">${studio.remote.roomButton(state.code)}</span>` : ''}${pill}${host || state.me ? soundButton() : ''}` : ''}</div></header>`;
 }
 function modelPanel(landing = false) {
   const custom = state && slides[state.slide]?.customModel;
@@ -546,6 +546,7 @@ function applyRender() {
   const previousOutline=app.querySelector('.editor-outline');
   const outlineScroll=previousOutline?.scrollTop;
   const previewsScroll=app.querySelector('.mobile-slide-previews')?.scrollLeft;
+  const selectedBlock=app.querySelector('.editor-tabs [aria-selected=true]')?.dataset.block;
   const tabsScroll=app.querySelector('.editor-tabs')?.scrollLeft;
   const outlineLesson=previousOutline?.closest('[data-outline-lesson]')?.dataset.outlineLesson;
   try { studio.editorMusic.setEditing(!state && studio.view === 'editor'); } catch {}
@@ -641,6 +642,12 @@ function applyRender() {
   if (!state && !sharedLoading && !(busy && host)) studio.afterRender();
   const nextTabs=app.querySelector('.editor-tabs');
   if(nextTabs&&tabsScroll!=null&&outlineLesson===app.querySelector('[data-outline-lesson]')?.dataset.outlineLesson)nextTabs.scrollLeft=tabsScroll;
+  const selectedTab=nextTabs?.querySelector('[aria-selected=true]');
+  if(selectedTab && selectedTab.dataset.block!==selectedBlock && nextTabs.scrollWidth>nextTabs.clientWidth){
+    const chip=selectedTab.parentElement.getBoundingClientRect(), strip=nextTabs.getBoundingClientRect();
+    if(chip.left<strip.left)nextTabs.scrollLeft+=chip.left-strip.left;
+    else if(chip.right>strip.right)nextTabs.scrollLeft+=chip.right-strip.right;
+  }
   const nextPreviews=app.querySelector('.mobile-slide-previews');
   if(nextPreviews&&previewsScroll!=null&&outlineLesson===app.querySelector('[data-outline-lesson]')?.dataset.outlineLesson)nextPreviews.scrollLeft=previewsScroll;
   const nextOutline=app.querySelector('.editor-outline');
@@ -691,6 +698,7 @@ function receive(next) {
   if (newPage) window.scrollTo(0, 0);
 }
 function connection(next, message = '') {
+  if(next==='storage'){toast(message);return;}
   if(next==='identity'){roomClassroomIdentity.paint();toast(message);return;}
   if(next==='removed'){leave();studio.view='join';render();toast(message);return;}
   if(next==='ended'){leave();toast(message);return;}
@@ -1309,3 +1317,4 @@ import './showcase-redesign.css';
 import './collaboration-polish.css';
 import './chrome-corners.css';
 import './storage-ai-aero.css';
+import './workspace-finish.css';

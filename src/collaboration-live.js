@@ -83,7 +83,9 @@ export class LiveDocument {
     this.channel.track({uid:this.uid,name:this.presenceName(),editing,slideId,cursor}).catch(()=>{this.positionKey='';this.cursorKey='';});
   }
   async connect(){
-    if(!this.wake){this.wake=()=>{if(!document.hidden&&!this.realtimeConnected&&this.retries)this.reconnect();};addEventListener('online',this.wake);document.addEventListener('visibilitychange',this.wake);}
+    if(!this.wake){this.wake=()=>{if(document.hidden||!this.current())return;
+      if(!this.realtimeConnected&&this.retries)this.reconnect();
+      else if(this.realtimeConnected){this.positionKey='';this.trackPosition();this.recover();}};addEventListener('online',this.wake);document.addEventListener('visibilitychange',this.wake);}
     // Recover published changes even if a Realtime event was missed.
     this.recoveryTimer=setInterval(()=>this.recover(),6000);
     await this.client.realtime.setAuth();if(!this.current())return;
@@ -167,7 +169,16 @@ export class LiveDocument {
         if(this.current()&&this.studio.groups.role!==role)this.studio.callbacks.render();
       }
     }catch{
-      // The channel reports its own connection status. Keep retrying snapshots independently.
+      // Only a confirmed loss of membership should end an editing session.
+      const allowed=await rpc(this.client,'sl_document_access',{p_document_id:this.row.id}).catch(()=>null);
+      const groups=this.studio.groups;
+      if(allowed===false&&this.current()&&groups.live===this){
+        this.close();groups.live=null;groups.members=[];groups.shareDialog=false;groups.role='';
+        groups.documents=groups.documents.filter(row=>row.group_id!==this.row.group_id);
+        this.studio.draft=null;this.studio.dirty=false;this.studio.view='library';
+        this.studio.writeRoute();this.studio.callbacks.render();
+        this.studio.callbacks.toast('Você não tem mais acesso a esta aula.');
+      }
     }finally{this.recovering=false;}
   }
   flush(){if(this.current()&&this.studio.groups.canEdit)writeLesson(this.doc,this.studio.draft);}

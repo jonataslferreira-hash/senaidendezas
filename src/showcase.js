@@ -13,8 +13,15 @@ export function showcaseMarkup() {
       <div class="experience-actions"><button class="studio-btn accent" data-studio-action="new">Começar uma aula <span>↗</span></button><button class="studio-btn quiet" data-studio-action="open-templates">Explorar catálogo</button></div>
     </div>
     <div class="experience-demo showcase-new" data-showcase data-step="0" role="region" aria-label="Demonstração interativa do Storage Lab">
-      <div class="showcase-scene"><div class="showcase-orbit"></div><div class="showcase-orbit showcase-orbit-secondary"></div>
-        <div class="showcase-desktop"><div class="showcase-window"><span><i></i><i></i><i></i></span><b>storage lab</b><small>DEMONSTRAÇÃO</small></div><div class="showcase-screen" data-showcase-board></div></div>
+      <div class="showcase-scene">
+        <div class="demo-halo" aria-hidden="true"></div>
+        <div class="showcase-desktop">
+          <div class="demo-bezel">
+            <div class="showcase-window"><span><i></i><i></i><i></i></span><b>storage lab</b><small>DEMO</small></div>
+            <div class="showcase-screen" data-showcase-board></div>
+          </div>
+          <div class="demo-keyboard" aria-hidden="true"></div>
+        </div>
         <div class="showcase-phone" aria-label="Prévia do celular do aluno"><div class="showcase-phone-inner"><div class="showcase-notch"></div><div class="showcase-phone-screen" data-showcase-phone></div></div></div>
       </div>
       <nav class="showcase-nav" aria-label="Etapas da demonstração">${['Criar slide','Conectar turma','Responder quiz'].map((label,i)=>`<button type="button" data-showcase-step="${i}" aria-pressed="${i===0}"><span>0${i+1}</span>${label}</button>`).join('')}</nav>
@@ -22,21 +29,25 @@ export function showcaseMarkup() {
 }
 const answers = () => question.options.map((option,i)=>`<button type="button" data-showcase-answer="${i}" aria-pressed="false"><b>${'ABCD'[i]}</b><span>${escape(option)}</span></button>`).join('');
 const boards = [
-  () => `<div class="showcase-card create-card"><div class="showcase-card-bar"><span>EDITOR VISUAL</span><span>Texto&nbsp;&nbsp; Imagem&nbsp;&nbsp; 3D</span></div><div class="showcase-slide"><small>AULA DE EXEMPLO · SLIDE 01</small><h3>${escape(slide.title)}</h3><p>${escape(slide.intro)}</p><div class="showcase-chip">✦ ${escape(slide.callout)}</div></div></div>`,
-  () => `<div class="showcase-card room-card"><span class="scene-label">APRESENTAÇÃO AO VIVO</span><h3>Uma aula, várias telas.</h3><p>Compartilhe o código ou o QR Code com a turma.</p><div class="room-example"><small>CÓDIGO DE EXEMPLO</small><strong>482 910</strong><span>↗ &nbsp; Convite da sala</span></div></div>`,
-  () => `<div class="showcase-card question-card"><span class="scene-label">QUIZ · PERGUNTA 01</span><h3>${escape(question.text)}</h3><div class="showcase-board-answers">${question.options.map((o,i)=>`<div data-board-answer="${i}"><b>${'ABCD'[i]}</b>${escape(o)}</div>`).join('')}</div><p data-demo-answer-status role="status">Escolha uma resposta no celular.</p></div>`
+  () => `<div class="showcase-card create-card">
+    <div class="showcase-slide"><small>TECNOLOGIA &nbsp; / &nbsp; 01</small><h3>${escape(slide.title)}</h3><p>HDD e SSD por dentro</p></div>
+    <div class="drive-art">${deviceArt()}</div>
+    <div class="slide-progress" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+  </div>`,
+  () => `<div class="showcase-card room-card"><span class="scene-label">SALA DE EXEMPLO</span><h3>Entre na turma</h3><div class="room-example">482 910</div><div class="demo-class"><b>L</b><b>A</b><b>M</b><span>3 participantes</span></div></div>`,
+  () => `<div class="showcase-card question-card"><span class="scene-label">QUIZ · PERGUNTA 01</span><h3>${escape(question.text)}</h3><div class="showcase-board-answers">${question.options.map((o,i)=>`<button type="button" aria-pressed="false" data-board-answer="${i}"><b>${'ABCD'[i]}</b>${escape(o)}</button>`).join('')}</div><p data-demo-answer-status role="status">Escolha uma resposta em uma das telas.</p></div>`
 ];
 const phones = [
-  () => `<div class="phone-demo-label"><span>●</span> ACOMPANHANDO</div><div class="phone-demo-slide"><small>SLIDE 01</small><strong>${escape(slide.title)}</strong><p>${escape(slide.intro)}</p></div><div class="phone-demo-note">Acompanhe a apresentação no seu ritmo.</div>`,
-  () => `<div class="phone-demo-label"><span>●</span> SALA DE EXEMPLO</div><div class="phone-welcome"><div class="phone-avatar">L</div><small>VOCÊ ESTÁ NA SALA</small><strong>Olá, Lucas!</strong><p>Acompanhe a aula no seu celular.</p><div>✓ &nbsp; Conectado</div></div>`,
+  () => `<div class="phone-demo-label"><span>●</span> AO VIVO</div><div class="phone-demo-slide"><div class="drive-art">${deviceArt()}</div><small>SLIDE 01</small><strong>${escape(slide.title)}</strong></div><div class="phone-demo-note">HDD e SSD</div>`,
+  () => `<div class="phone-demo-label"><span>●</span> SALA 482 910</div><div class="phone-welcome"><div class="phone-avatar">L</div><strong>Olá, Lucas!</strong><p>Você entrou na turma.</p><div>✓ Conectado</div></div>`,
   () => `<div class="phone-demo-label"><span>●</span> QUIZ · 01</div><div class="phone-question"><strong>${escape(question.text)}</strong><div class="phone-answers">${answers()}</div><p data-phone-feedback role="status">Toque em uma alternativa</p></div>`
 ];
 export class Showcase {
   constructor(root) {
     this.root=root;this.step=0;this.timers=[];this.visible=false;this.paused=false;this.fontIndex=0;
-    root.addEventListener('click',e=>{const b=e.target.closest('[data-showcase-step],[data-showcase-answer]');if(!b||!this.node?.contains(b))return;
-      if(b.hasAttribute('data-showcase-step'))this.setStep(Number(b.dataset.showcaseStep));else this.answer(Number(b.dataset.showcaseAnswer));
-      this.paused=true;this.timers.forEach(clearTimeout);this.timers=[];
+    root.addEventListener('click',e=>{const b=e.target.closest('[data-showcase-step],[data-showcase-answer],[data-board-answer]');if(!b||!this.node?.contains(b))return;
+      if(b.hasAttribute('data-showcase-step'))this.setStep(Number(b.dataset.showcaseStep));else this.answer(Number(b.dataset.showcaseAnswer ?? b.dataset.boardAnswer));
+      this.paused=true;this.timers.forEach(clearTimeout);this.timers=[];this.node.dataset.manual='true';
     });
     root.addEventListener('account-panel-changed',e=>{this.modalOpen=e.detail.open;if(this.modalOpen)this.stop();else if(this.visible)this.play();});
     document.addEventListener('visibilitychange',()=>{if(document.hidden)this.stop();else if(this.visible&&!this.modalOpen)this.play();});
@@ -52,7 +63,7 @@ export class Showcase {
     if(!this.reduced())for(const el of this.node.querySelectorAll('.showcase-card,.showcase-phone-screen'))el.animate([{opacity:0,transform:'translateY(8px)'},{opacity:1,transform:'none'}],{duration:320,easing:'ease-out'});
   }
   play(){if(!this.node||document.hidden||this.modalOpen||this.node.dataset.playing==='true')return;this.node.dataset.playing='true';this.schedule();this.scheduleFont();}
-  schedule(){this.timers.forEach(clearTimeout);this.timers=[];if(this.node?.dataset.playing!=='true'||this.paused)return;
+  schedule(){this.timers.forEach(clearTimeout);this.timers=[];if(this.node?.dataset.playing!=='true'||this.paused||this.reduced())return;
     if(this.step===2)this.timers.push(setTimeout(()=>this.answer(question.correct),2400));
     this.timers.push(setTimeout(()=>{this.setStep((this.step+1)%3);this.schedule();},5500));
   }
@@ -66,6 +77,7 @@ export class Showcase {
       text.dataset.font = '0'; text.style.fontFamily = fonts[0];
     }
     const current = text.querySelector('.living-title-current'); let delay;
+    if(this.reduced()){current.textContent=phrase;text.dataset.typing='hold';return;}
     this.typeCount += this.erasing ? -1 : 1; current.textContent = phrase.slice(0, this.typeCount);
     text.dataset.typing = this.erasing ? 'deleting' : 'typing'; delay = this.erasing ? 30 : 55;
     if (this.typeCount === phrase.length) { this.erasing = true; text.dataset.typing = 'hold'; delay = 4500; }
@@ -75,7 +87,7 @@ export class Showcase {
   answer(choice){if(!this.node||this.step!==2||!question.options[choice])return;
     const correct=choice===question.correct;this.node.classList.toggle('demo-correct',correct);this.node.classList.toggle('demo-wrong',!correct);
     this.node.querySelectorAll('[data-showcase-answer]').forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.showcaseAnswer)===choice)));
-    this.node.querySelectorAll('[data-board-answer]').forEach(el=>el.classList.toggle('chosen',Number(el.dataset.boardAnswer)===choice));
+    this.node.querySelectorAll('[data-board-answer]').forEach(el=>{const selected=Number(el.dataset.boardAnswer)===choice;el.classList.toggle('chosen',selected);el.setAttribute('aria-pressed',String(selected));});
     this.node.querySelector('[data-demo-answer-status]').textContent=correct?'Resposta correta! '+question.explanation:'Resposta registrada. Tente outra alternativa.';
     this.node.querySelector('[data-phone-feedback]').textContent=correct?'✓ Resposta correta':'Tente outra alternativa';
   }

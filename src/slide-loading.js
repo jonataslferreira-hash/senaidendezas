@@ -41,7 +41,7 @@ export class SlideLoading {
       const tasks=[...(studio.designer.loadingTasks||[]),...images.map(image=>waitForImage(image,controller.signal))];
       const abort=new Promise(resolve=>controller.signal.addEventListener('abort',()=>resolve('abort'),{once:true}));
       const work=Promise.allSettled(tasks.map(task=>Promise.resolve(task).then(result=>{
-        if(Array.isArray(result)&&result.some(item=>item.status==='rejected'))throw Error('Fonte indisponível');
+        if(Array.isArray(result)&&result.some(item=>item?.status==='rejected'))throw Error('Fonte indisponível');
       })));
       const results=await Promise.race([work,abort]);
       const incomplete=results==='abort'?timedOut:results.some(result=>result.status==='rejected');

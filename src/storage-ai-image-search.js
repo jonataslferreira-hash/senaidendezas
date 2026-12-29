@@ -436,6 +436,32 @@ export async function searchImageChoices(query,page=1,{transparent=false,raw=fal
 // Baixa o arquivo original e confere pixel a pixel se o fundo é transparente.
 // A miniatura do buscador é JPEG e nunca guarda transparência, então só o
 // original responde. Devolve o arquivo conferido (reaproveitado ao inserir).
+// Count image descriptors, skipping palettes and extension/data blocks.
+export function animatedGif(bytes){
+  if(String.fromCharCode(...bytes.subarray(0,3))!=='GIF')return false;
+  const palette=flags=>flags&128?6<<(flags&7):0;
+  let offset=13+palette(bytes[10]),frames=0;
+  while(offset<bytes.length){
+    const marker=bytes[offset++];
+    if(marker===0x2c){
+      offset+=10+palette(bytes[offset+8]);
+      frames++;
+    }else if(marker===0x21)offset++;
+    else return false;
+    while(offset<bytes.length&&bytes[offset])offset+=1+bytes[offset];
+    if(offset>=bytes.length)return false;
+    if(frames===2)return true;
+    offset++;
+  }
+  return false;
+}
+export async function verifyGifChoice(choice){
+  if(/\.(?:jpg|jpeg|png|webp|svg)(?:[?#]|$)/i.test(choice.original))return null;
+  const blob=await fetchChoiceBlob(choice);
+  if(blob?.type!=='image/gif'||!animatedGif(new Uint8Array(await blob.arrayBuffer())))return null;
+  return blob;
+}
+
 export async function verifyTransparentChoice(choice){
   if(!choice.original||!mayBeTransparent(choice))return null;
   try{

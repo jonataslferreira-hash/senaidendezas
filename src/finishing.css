@@ -630,10 +630,10 @@ html:is([data-theme=prism],[data-theme=lagoon],[data-theme=ember],[data-theme=ne
 .image-finder-card[data-playing] .image-finder-gif{background:#e11d48}
 
 /* 26. Gradientes novos (duplas sorteadas e fixas) */
-html[data-theme=prism]{--palette-start:132;--palette-end:216;--personal-hue:132;--personal-secondary:216}
-html[data-theme=lagoon]{--palette-start:269;--palette-end:387;--personal-hue:269;--personal-secondary:27}
-html[data-theme=ember]{--palette-start:359;--palette-end:488;--personal-hue:359;--personal-secondary:128}
-html[data-theme=nebula]{--palette-start:90;--palette-end:224;--personal-hue:90;--personal-secondary:224}
+html[data-theme=prism]{--palette-start:162;--palette-end:222;--personal-hue:162;--personal-secondary:222}
+html[data-theme=lagoon]{--palette-start:250;--palette-end:340;--personal-hue:250;--personal-secondary:340}
+html[data-theme=ember]{--palette-start:345;--palette-end:401;--personal-hue:345;--personal-secondary:41}
+html[data-theme=nebula]{--palette-start:204;--palette-end:275;--personal-hue:204;--personal-secondary:275}
 
 /* 27. QR Code no compartilhamento */
 .publish-dialog .publish-qr{display:grid;justify-items:center;gap:6px;margin:2px 0 14px}

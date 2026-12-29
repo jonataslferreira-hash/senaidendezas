@@ -66,7 +66,7 @@ export class EditorMusic {
       const next=this.prepared?.next||nextEditorTrack(this.tracks,this.index,{shuffle:this.shuffle,repeat:this.repeat,played:this.played});this.played=next.played;
       if(next.index===null){this.wantsPlay=false;this.playing=false;this.updateProgress();return;}this.select(next.index,true).catch(e=>{this.message=e.message;this.paint();});
     });
-    player.addEventListener('error',()=>{if(!active()||this.track.kind==='spotify'||!player.error)return;this.playing=false;this.wantsPlay=false;this.loadedSelection=null;this.message='Não foi possível carregar esta música externa. Confira a conexão, tente novamente ou envie um arquivo.';this.paint();});
+    player.addEventListener('error',()=>{if(!active()||this.track.kind==='spotify'||!player.error)return;if(this.loadedSelection===this.selection)this.mediaFailure(player.error);});
   }
   clearTransition(){
     this.prepareVersion=(this.prepareVersion||0)+1;this.prepared=null;this.transitioning=false;clearTimeout(this.transitionTimer);this.transitionTimer=null;cancelAnimationFrame(this.mixFrame);
@@ -137,7 +137,7 @@ export class EditorMusic {
     return choices[Math.floor(Math.random()*choices.length)]??0;
   }
   headerMarkup(){return `<div data-editor-music>${this.markup()}</div>`;}
-  markup(){const t=this.track,vol=Math.round(this.volume*100);return `<div class="editor-music" data-playing="${this.playing}" style="--record-color:${esc(t.color||'#a59acb')}"><button type="button" class="music-cover-button" data-music-action="open" aria-label="Abrir músicas do editor"><span class="music-record"></span><img src="${esc(musicCover(t))}" alt="Capa de ${esc(t.title)}"></button><button type="button" class="music-info" data-music-action="open"><strong>${esc(t.title)}</strong><span>${esc(t.artist||'')} <small data-music-time>${time(this.position)} / ${time(this.duration)}</small></span>${this.message?`<small class="music-header-status" role="status">${esc(this.message)}</small>`:''}</button><div class="music-controls"><button type="button" data-music-action="previous" aria-label="Música anterior">${musicIcon('previous')}</button><button type="button" data-music-action="toggle" data-music-play aria-label="${this.playing?'Pausar música':'Tocar música'}">${musicIcon(this.playing?'pause':'play')}</button><button type="button" data-music-action="next" aria-label="Próxima música">${musicIcon('next')}</button></div>${this.open?`<section class="music-panel music-panel-v3" popover="manual" aria-label="Músicas do editor">
+  markup(){const t=this.track,vol=Math.round(this.volume*100);return `<div class="editor-music" data-playing="${this.playing}" style="--record-color:${esc(t.color||'#a59acb')}"><button type="button" class="music-cover-button" data-music-action="open" aria-label="Abrir músicas do editor"><span class="music-record"></span><img src="${esc(musicCover(t))}" alt="Capa de ${esc(t.title)}"></button><button type="button" class="music-info" data-music-action="open"><strong>${esc(t.title)}</strong><span>${esc(t.artist||'')} <small data-music-time>${time(this.position)} / ${time(this.duration)}</small></span>${this.message?`<small class="music-header-status" role="status" title="${esc(this.message)}" aria-label="${esc(this.message)}">${t.kind==='spotify'?esc(this.message):'Ver aviso da faixa'}</small>`:''}</button><div class="music-controls"><button type="button" data-music-action="previous" aria-label="Música anterior">${musicIcon('previous')}</button><button type="button" data-music-action="toggle" data-music-play aria-label="${this.playing?'Pausar música':'Tocar música'}">${musicIcon(this.playing?'pause':'play')}</button><button type="button" data-music-action="next" aria-label="Próxima música">${musicIcon('next')}</button></div>${this.open?`<section class="music-panel music-panel-v3" popover="manual" aria-label="Músicas do editor">
       <header class="mp3-head">
         <strong>Músicas do editor</strong>
         <button type="button" class="mp3-close" data-music-action="open" aria-label="Fechar músicas">×</button>
@@ -232,7 +232,10 @@ export class EditorMusic {
     try{localStorage.setItem('sl-editor-music-active',t.id);}catch{}
     if(this.spotifyBox)this.spotifyBox.hidden=true;
     if(t.kind==='spotify'){this.paint();const controller=await this.openSpotify(t,selection);if(selection===this.selection&&play&&this.spotifyShouldPlay&&this.editing&&this.track===t){this.startSpotify(controller,selection);}return;}
-    const url=t.assetId?await getPageImage(t.assetId):t.url;if(this.track!==t||selection!==this.selection||!this.editing)return;
+    let url;
+    try{url=t.assetId?await getPageImage(t.assetId):t.url;}catch{url=null;}
+    if(this.track!==t||selection!==this.selection||!this.editing)return;
+    if(!url)return this.mediaFailure();
     if(this.audio.src!==url||this.audio.error){this.audio.src=url;this.audio.load();}else this.audio.currentTime=0;this.loadedSelection=selection;
     applyEditorPlayback(this.audio,{volume:(this.volume??.35)*(this.suspense?.24:1),rate:this.rate||.85});if(this.automix)this.rhythmFor(t,url);this.paint();
     if(this.wantsPlay&&this.editing)await this.playFile(selection);
@@ -248,12 +251,23 @@ export class EditorMusic {
   async coverColor(track){
     try{const image=new Image();image.crossOrigin='anonymous';image.src=musicCover(track);await image.decode();const canvas=document.createElement('canvas');canvas.width=canvas.height=1;const ctx=canvas.getContext('2d'),side=Math.min(image.naturalWidth,image.naturalHeight);ctx.drawImage(image,(image.naturalWidth-side)/2,(image.naturalHeight-side)/2,side,side,0,0,1,1);const data=ctx.getImageData(0,0,1,1).data;track.color='#'+[...data].slice(0,3).map(n=>n.toString(16).padStart(2,'0')).join('');if(this.track===track)this.studio.root.querySelector('.editor-music')?.style.setProperty('--record-color',track.color);}catch{/* Retain the palette if an external cover blocks sampling. */}
   }
+  mediaFailure(error){
+    this.clearTransition();
+    this.playing=false;this.wantsPlay=false;this.blockedAutoplay=false;this.loadedSelection=null;
+    const code=error?.code;
+    if(code===1||error?.name==='AbortError')this.message='';
+    else if(this.track.assetId)this.message='Não foi possível abrir o áudio salvo. Importe o arquivo novamente.';
+    else if(code===2||!navigator.onLine)this.message='A conexão com a faixa falhou. Confira a rede e toque em reproduzir.';
+    else if(code===3)this.message='O navegador não conseguiu decodificar o áudio. Escolha outra faixa.';
+    else this.message='Não foi possível carregar a faixa externa. A fonte pode estar indisponível ou o formato não é compatível. Tente novamente ou importe um áudio.';
+    this.paint();
+  }
   async playFile(selection=this.selection){
     if(!this.wantsPlay||selection!==this.selection)return;
     this.blockedAutoplay=false;
     try{await this.audio.play();if(selection===this.selection){this.blockedAutoplay=false;if(!this.wantsPlay){this.audio.pause();this.playing=false;this.updateProgress();}}}
     catch(error){
-      if(selection!==this.selection)return;
+      if(selection!==this.selection||!this.wantsPlay)return;
       this.playing=false;
       if(error?.name==='NotAllowedError'){
         // Preserve a intenção de reprodução automática. Tentaremos de novo na
@@ -261,7 +275,7 @@ export class EditorMusic {
         this.wantsPlay=true;
         this.blockedAutoplay=true;
       }else{
-        this.wantsPlay=false;this.loadedSelection=null;this.message='Não foi possível carregar esta música externa. Confira a conexão, tente novamente ou envie um arquivo.';
+        return this.mediaFailure(this.audio.error||error);
       }
       this.paint();
     }

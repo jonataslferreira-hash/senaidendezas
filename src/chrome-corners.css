@@ -717,12 +717,88 @@ html[data-theme][data-ui-style] body #app .editor-shell .editor-title-input:focu
 }
 
 /* As etapas ficam em cápsulas independentes; sem uma placa retangular por trás. */
-html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs {
-  padding:0 !important;
-  border:0 !important;
-  border-radius:0 !important;
-  background:transparent !important;
-  background-color:transparent !important;
-  box-shadow:none !important;
+
+html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs .block-tab-wrap {
+  flex:0 0 auto !important;
+  min-width:max-content !important;
+  padding-inline:0 4px !important;
+  border-radius:999px !important;
 }
-html[data-theme][data-ui-style] body #app .editor-shell .editor-tabs .block-tab-wrap { gap:8px !important; }
+html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs .block-tab-wrap > .block-tab {
+  padding-inline:12px 2px !important;
+  gap:9px !important;
+}
+html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs .block-tab-wrap > button:focus-visible {
+  outline:2px solid currentColor !important;
+  outline-offset:-3px !important;
+  border-radius:999px !important;
+}
+
+@media (max-width:900px) {
+  html[data-theme][data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs {
+    display:flex!important;
+    flex:1 1 0!important;
+    min-width:0!important;
+    overflow-x:auto!important;
+    scrollbar-width:none;
+    justify-content:flex-start!important;
+  }
+}
+
+@layer editorAlignment {
+  #app .editor-command-row .editor-tabs .block-tab-wrap {
+    gap:8px!important; border-radius:999px!important; overflow:clip!important;
+  }
+  #app .editor-command-row .editor-tabs .block-tab-wrap:has(>.block-tab[aria-selected=true])::after {
+    inset:0!important; border-radius:999px!important;
+  }
+  #app .editor-command-row .editor-tabs .block-tab-wrap > :is(.block-tab,.block-more) {
+    background:transparent!important; box-shadow:none!important; border:0!important;
+  }
+  #app .editor-command-row .editor-tabs {
+    border-radius:0!important;
+    margin-inline:8px 4px!important;
+    padding:0!important;
+    background:transparent!important;
+    border:0!important;
+    box-shadow:none!important;
+    align-items:center!important;
+    gap:6px!important;
+    min-width:0;
+    scroll-padding-inline:4px;
+  }
+  #app .editor-command-row .editor-tabs > .add-activity {
+    display:grid!important; place-items:center!important;
+    flex:0 0 32px!important; width:32px!important; height:32px!important;
+    min-width:32px!important; min-height:32px!important;
+    padding:0!important; margin:0!important; box-sizing:border-box;
+    border-radius:10px!important; font:600 18px/1 system-ui!important;
+    box-shadow:inset 0 1px 0 #ffffff40!important;
+  }
+  @media(min-width:1200px) {
+    #app .visual-workspace .editor-form-area:has(.designer-workspace:not(.fields-only)):not(:has(.pptx-compatibility)) {
+      & > .item-toolbar {
+        width:calc(100% - var(--inspector-width))!important;
+        box-sizing:border-box; position:relative; z-index:3;
+        grid-template-columns:auto minmax(0,1fr) auto!important;
+      }
+      & .item-toolbar > .item-tools { width:100%!important; margin:0!important; max-width:100%!important; }
+      & .designer-toolbar { justify-content:center!important; }
+      & .designer-workspace { overflow:visible!important; }
+      & .designer-inspector { margin-top:calc(-1 * var(--tool-height, 46px))!important; height:auto!important; max-height:none!important; }
+    }
+  }
+}
+@layer editorAlignment {
+  @media (min-width:1200px) and (max-width:1365px) {
+    #app .visual-workspace .item-toolbar .designer-toolbar {
+      gap:3px!important;
+      justify-content:safe center!important;
+      overflow-x:auto!important;
+      scrollbar-width:thin;
+    }
+    #app .visual-workspace .item-toolbar .designer-toolbar > button {
+      padding-inline:5px!important;
+    }
+  }
+}

@@ -38,7 +38,7 @@ test('Storage AI passa apenas dados validados ao modelo e exige login e limites'
  assert.equal((await handle(request({mode:'revise',prompt:'Revise o slide',context}),reviseEnv)).status,200);
 });
 
-test('inspetor do Storage AI usa uma única marca SVG nítida e identifica o Storage Lab', async()=>{
+test('inspetor do Storage AI usa uma única marca SVG nítida própria, sem subtítulo do Storage Lab', async()=>{
  const {createServer}=await import('vite');
  const previousDocument=Object.getOwnPropertyDescriptor(globalThis,'document');
  const server=await createServer({server:{middlewareMode:true},appType:'custom',logLevel:'silent'});
@@ -56,9 +56,9 @@ test('inspetor do Storage AI usa uma única marca SVG nítida e identifica o Sto
   const html=ai.inspector({id:'slide-a',title:'Slide de teste',elements:[]});
   const mark=/class="ai-brand-mark" src="([^"]+)"/.exec(html)?.[1];
   assert.ok(mark,'a marca única precisa estar em uma imagem');
-  assert.ok(mark.includes('brand.svg')||mark.startsWith('data:image/svg+xml,'),'a marca deve vir do SVG vetorial Storage Lab');
+  assert.ok(mark.includes('storage-ai.svg')||mark.startsWith('data:image/svg+xml,'),'a marca deve vir do SVG vetorial Storage AI');
   if(mark.startsWith('data:image/svg+xml,'))assert.match(decodeURIComponent(mark.slice('data:image/svg+xml,'.length)),/<svg\b/);
-  assert.match(html,/Storage Lab · Assistente de edição/);
+  assert.doesNotMatch(html,/Storage Lab · Assistente de edição/);
   assert.equal((html.match(/class="ai-brand-mark"/g)||[]).length,1);
   assert.doesNotMatch(html,/ai-inspector-lab|labMarkUrl/);
  }finally{

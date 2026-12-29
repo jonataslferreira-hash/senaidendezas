@@ -696,7 +696,6 @@ html[data-motion=reduced] #app .storage-ai-page :is(*,::before,::after) { animat
 .ai-presentation-picker form > div { display: flex; justify-content: flex-end; gap: 8px; }
 @media (min-width: 1000px) {
   #app .editor-shell { --inspector-width: clamp(174px, 15vw, 190px); }
-  #app .editor-shell:has(.storage-ai-inspector) { --inspector-width: clamp(270px, 26vw, 350px); }
   #app .storage-ai-inspector .storage-ai-scope { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #app .storage-ai-inspector .ai-reference-image { grid-template-columns: 56px minmax(0, 1fr); align-items:center; }
   #app .storage-ai-inspector .ai-reference-image .ai-reference-icon { width:56px; height:56px; }

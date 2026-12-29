@@ -6,8 +6,8 @@ import { PART_DETAILS, buildBuiltinModel } from './model-builders.js';
 import { loadModelCamera, saveModelCamera } from './model-camera-state.js';
 
 export class HardwareViewer {
-  constructor({ defer = false } = {}) {
-    this.el = document.createElement('div');
+  constructor({ defer = false, element } = {}) {
+    this.el = element || document.createElement('div');
     this.el.className = 'hardware-view';
     this.el.innerHTML = '<div class="model-fallback" hidden>Visualização 3D indisponível neste dispositivo. As explicações e o quiz continuam disponíveis.</div><div class="part-detail" aria-live="polite"><span class="part-dot"></span><div><strong>Explore por dentro</strong><p>Arraste para girar · toque em uma peça para descobrir</p></div></div>';
     this.detail = this.el.querySelector('.part-detail');

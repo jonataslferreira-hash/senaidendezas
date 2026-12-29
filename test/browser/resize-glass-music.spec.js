@@ -26,7 +26,7 @@ test('mensagem respeita Liquid Glass e cor do perfil do remetente',async({page})
 
 test('falha de faixa externa permite tentar de novo com apenas um clique',async({page})=>{
  let fail=true;await page.route('https://**.vgmtreasurechest.com/**',r=>fail?r.abort():r.fulfill({body:wav(),contentType:'audio/wav'}));await page.goto('/');await page.locator('.lesson-card [data-studio-action=edit]').first().click();
- await expect(page.locator('.music-header-status')).toContainText('Não foi possível carregar');await expect(page.locator('[data-music-play]').first()).toHaveAttribute('aria-label','Tocar música');
+ await expect(page.locator('.music-header-status')).toHaveAttribute('title',/Não foi possível carregar|conexão com a faixa/);await expect(page.locator('[data-music-play]').first()).toHaveAttribute('aria-label','Tocar música');
  fail=false;await page.locator('[data-music-play]').first().click();await expect(page.locator('audio[data-editor-soundtrack]')).toHaveJSProperty('paused',false);await expect(page.locator('[data-music-play]').first()).toHaveAttribute('aria-label','Pausar música');
 });
 
@@ -37,4 +37,21 @@ test('Spotify tenta ativar player e avisa quando o navegador não inicia',async(
  await page.goto('/');await page.locator('.lesson-card [data-studio-action=edit]').first().click();await page.getByRole('button',{name:'Abrir músicas do editor'}).click();await page.locator('[data-music-action=select]').filter({hasText:'Faixa Spotify'}).click();
  await expect.poll(()=>page.evaluate(()=>window.sp?.plays||0)).toBe(1);expect(await page.evaluate(()=>window.sp.activations)).toBeGreaterThan(0);await expect(page.locator('.music-header-status')).toContainText('Spotify ainda não iniciou',{timeout:11000});await expect(page.locator('.spotify-editor-player')).toBeVisible();await expect(page.getByRole('button',{name:'Reprodução aleatória'})).toBeDisabled();await expect(page.getByRole('button',{name:/Repetição:/})).toBeDisabled();await expect(page.locator('.mp3-hint')).toContainText('pelo próprio Spotify');
  await page.evaluate(()=>window.sp.listeners.playback_update({data:{isPaused:false,position:1000,duration:30000}}));await expect(page.locator('[data-music-play]').first()).toHaveAttribute('aria-label','Pausar música');
+});
+
+test('pausar enquanto o áudio inicia não mostra erro de conexão',async({page})=>{
+  await page.goto('/');
+  const state=await page.evaluate(async()=>{
+    const {EditorMusic}=await import('/src/editor-music.js');
+    const player=Object.create(EditorMusic.prototype);
+    let rejectPlay;
+    Object.assign(player,{selection:1,loadedSelection:1,wantsPlay:true,message:'',paint(){},
+      audio:{play:()=>new Promise((_,reject)=>{rejectPlay=reject;})}});
+    const pending=player.playFile();
+    player.wantsPlay=false;
+    rejectPlay(new DOMException('paused','AbortError'));
+    await pending;
+    return [player.message,player.loadedSelection,player.wantsPlay];
+  });
+  expect(state).toEqual(['',1,false]);
 });

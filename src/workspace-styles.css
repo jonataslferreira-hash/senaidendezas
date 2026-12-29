@@ -158,7 +158,6 @@ html[data-theme][data-ui-style=arcade] #app :is(.studio-wordmark,.editor-title,.
 .image-replacement [data-image-device]{margin-block:8px 14px}
 @media(min-width:901px){
   #app .editor-shell{--inspector-width:clamp(248px,19.5vw,286px)}
-  #app .editor-shell:has(.storage-ai-inspector){--inspector-width:clamp(310px,26vw,360px)}
 }
 @media(max-width:900px){
   html[data-ui-style] body #app .editor-shell .editor-command-row .editor-tabs{display:none}

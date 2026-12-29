@@ -19,7 +19,7 @@ import { importModelFiles } from './model-files.js';
 import { openOnlineLibrary } from './online-library.js';
 import { modelOptionsMarkup, modelSubject, modelShortName } from './model-catalog.js';
 import { storePages, fillAssetImages, fillAssetAudio } from './assets.js';
-import { searchImageChoices, importImageChoice, verifyTransparentChoice, mayBeTransparent } from './storage-ai-image-search.js';
+import { searchImageChoices, importImageChoice, verifyTransparentChoice, verifyGifChoice, mayBeTransparent } from './storage-ai-image-search.js';
 const copy = value => JSON.parse(JSON.stringify(value));
 const btn = (action, text, extra = '') => `<button type="button" data-designer-action="${action}" ${extra}>${text}</button>`;
 function snapAxis(position,size,pixels,bypass,targets=[]) {
@@ -122,7 +122,8 @@ export class SlideDesigner {
     this.cropPointers=new Map();
     this.slideZoom=new SlideZoom(this);
     root.addEventListener('wheel',e=>this.cropWheel(e),{passive:false});
-    root.addEventListener('wheel',e=>{const strip=e.target.closest('.designer-layer-list');if(!strip||Math.abs(e.deltaY)<Math.abs(e.deltaX))return;strip.scrollLeft+=e.deltaY;e.preventDefault();},{passive:false});
+    root.addEventListener('toggle',e=>{if(e.target.matches('.position-options')&&e.target.isConnected)this.positionOpen=e.target.open;},true);
+    root.addEventListener('wheel',e=>{const strip=e.target.closest('.designer-layer-list,.editor-tabs');if(!strip||strip.scrollWidth<=strip.clientWidth||e.ctrlKey||e.shiftKey||Math.abs(e.deltaY)<Math.abs(e.deltaX))return;strip.scrollLeft+=e.deltaY;e.preventDefault();},{passive:false});
     root.addEventListener('pointerdown', event => {
       const grip = event.target.closest('[data-layer-grip]');
       if (grip) {
@@ -388,7 +389,7 @@ export class SlideDesigner {
     const slide = this.display();
     if(this.selected!==null&&!slide.elements.some(e => e.id === this.selected)) this.selected = (slide.elements.find(e=>!e.locked)||slide.elements[0])?.id || '';
     const unavailable=[...new Set((slide.importWarnings||[]).map(w=>/^Fonte indisponível neste dispositivo: (.+)\.$/.exec(w)?.[1]).filter(Boolean))];
-    return `<div class="slide-designer">${slide.importWarnings?.length?`<details class="pptx-compatibility"><summary>Compatibilidade do PPTX · ${slide.importWarnings.length} observações</summary><ul>${slide.importWarnings.map(w=>'<li>'+esc(w)+'</li>').join('')}</ul>${unavailable.map(font=>`<div class="pptx-font-replace"><span>“${esc(font)}” não existe aqui. Trocar por:</span><select data-missing-font="${esc(font)}">${['Arial','Verdana','Georgia','Trebuchet MS','Times New Roman'].map(name=>`<option value="${name}">${name}</option>`).join('')}</select>${btn('replace-font','Aplicar fonte',`data-source-font="${esc(font)}"`)}</div>`).join('')}</details>`:''}${showTools?this.toolbarMarkup():''}<div class="designer-workspace ${fieldsOnly ? 'fields-only' : ''}">${fieldsOnly ? '' : `<div class="designer-stage-wrap"><div class="designer-zoom-viewport" tabindex="0" aria-label="Área do slide. Use dois dedos para ampliar, reduzir ou mover; no teclado, use mais, menos ou zero." style="--slide-aspect:${slide.pageWidth&&slide.pageHeight?slide.pageWidth/slide.pageHeight:16/9};${this.slideZoom.prepare(this.studio.draft.id,slide.id)}"><div class="designer-zoom-space"><div class="designer-stage" style="--slide-aspect:${slide.pageWidth&&slide.pageHeight?slide.pageWidth/slide.pageHeight:16/9}">${canvasMarkup(slide, { editing: true, selected: this.selected, interacting: this.interacting })}</div></div></div><div class="designer-layer-list" id="designer-layers" aria-label="Camadas do slide" ${this.mobileLayersOpen?'data-mobile-open':''}>${slide.elements.map((e, i) => `<span class="designer-layer-row" data-layer-row="${esc(e.id)}">${btn('select', (i + 1) + ' · ' + esc(e.type === 'text' ? e.text.slice(0, 25) || 'Texto' : e.type === 'model' ? (e.modelLabel || (e.model === 'custom' ? e.customModel?.name || 'Modelo 3D' : modelShortName(e.model))) : e.type === 'shape' ? 'Forma' : e.type === 'simulation' ? experimentName(e) : e.type === 'video' ? 'Vídeo' : 'Imagem'), `data-id="${e.id}" aria-pressed="${e.id === this.selected}"`)}${this.studio.groups.canEdit ? `<span class="layer-grip" data-layer-grip="${esc(e.id)}" title="Arraste para mover a camada" aria-hidden="true">&#8942;</span>` : ''}</span>`).join('')}</div></div>`}
+    return `<div class="slide-designer">${slide.importWarnings?.length?`<details class="pptx-compatibility"><summary>Compatibilidade do PPTX · ${slide.importWarnings.length} observações</summary><ul>${slide.importWarnings.map(w=>'<li>'+esc(w)+'</li>').join('')}</ul>${unavailable.map(font=>`<div class="pptx-font-replace"><span>“${esc(font)}” não existe aqui. Trocar por:</span><select data-missing-font="${esc(font)}">${['Arial','Verdana','Georgia','Trebuchet MS','Times New Roman'].map(name=>`<option value="${name}">${name}</option>`).join('')}</select>${btn('replace-font','Aplicar fonte',`data-source-font="${esc(font)}"`)}</div>`).join('')}</details>`:''}${showTools?this.toolbarMarkup():''}<div class="designer-workspace ${fieldsOnly ? 'fields-only' : ''}">${fieldsOnly ? '' : `<div class="designer-stage-wrap"><div class="designer-zoom-viewport" tabindex="0" aria-label="Área do slide. Use dois dedos para ampliar, reduzir ou mover; no teclado, use mais, menos ou zero." style="--slide-aspect:${slide.pageWidth&&slide.pageHeight?slide.pageWidth/slide.pageHeight:16/9};${this.slideZoom.prepare(this.studio.draft.id,slide.id)}"><div class="designer-zoom-space"><div class="designer-stage" style="--slide-aspect:${slide.pageWidth&&slide.pageHeight?slide.pageWidth/slide.pageHeight:16/9}">${canvasMarkup(slide, { editing: true, selected: this.selected, interacting: this.interacting })}</div></div></div><div class="designer-layer-list" id="designer-layers" aria-label="Camadas do slide" data-folded="${Boolean(this.layersFolded)}" ${this.mobileLayersOpen?'data-mobile-open':''}>${btn('fold-layers',studioIcon('layers')+' Camadas',`aria-expanded="${!this.layersFolded}" title="Mostrar ou recolher camadas"`)}${slide.elements.map((e, i) => `<span class="designer-layer-row" data-layer-row="${esc(e.id)}">${btn('select', (i + 1) + ' · ' + esc(e.type === 'text' ? e.text.slice(0, 25) || 'Texto' : e.type === 'model' ? (e.modelLabel || (e.model === 'custom' ? e.customModel?.name || 'Modelo 3D' : modelShortName(e.model))) : e.type === 'shape' ? 'Forma' : e.type === 'simulation' ? experimentName(e) : e.type === 'video' ? 'Vídeo' : 'Imagem'), `data-id="${e.id}" aria-pressed="${e.id === this.selected}"`)}${this.studio.groups.canEdit ? `<span class="layer-grip" data-layer-grip="${esc(e.id)}" title="Arraste para mover a camada" aria-hidden="true">&#8942;</span>` : ''}</span>`).join('')}</div></div>`}
       <aside class="designer-inspector" id="designer-inspector" data-mobile-panel="${this.mobilePanel||''}">${this.inspectorContent()}</aside></div></div>`;
   }
   inspectorContent() {
@@ -463,7 +464,7 @@ export class SlideDesigner {
       ['audio','Áudio',`<span class="tab-glyph${s.audio?' is-active':''}" aria-hidden="true">♫</span>`],
       ['animations','Animações',`${studioIcon('animate')}${animCount?`<em class="tab-badge">${animCount}</em>`:''}`]
     ];
-    return `<div class="slide-settings-tabs">${tabs.map(([id,label,icon])=>btn('setting-'+id,icon+'<span>'+label+'</span>',`aria-pressed="${active===id}"`)).join('')}</div>${active?`<div class="slide-setting-panel" data-setting-tab="${active}">${panels[active]}</div>`:''}`;
+    return `<h3 class="slide-settings-title">Personalizar slide</h3><div class="slide-settings-tabs">${tabs.map(([id,label,icon])=>btn('setting-'+id,icon+'<span>'+label+'</span>',`aria-pressed="${active===id}"`)).join('')}</div>${active?`<div class="slide-setting-panel" data-setting-tab="${active}">${panels[active]}</div>`:''}`;
   }
   inspector() {
     const s = this.display(), e = s.elements.find(e => e.id === this.selected);
@@ -500,8 +501,8 @@ export class SlideDesigner {
       ${e.type==='video'?`<p class="designer-video-note">${esc(videoSource(e.video)?.label||'Sem vídeo')} · o vídeo toca na apresentação; aqui aparece só a capa.</p><div class="designer-simulation-actions">${btn('change-video','Trocar link do vídeo')}</div>`:''}
       ${e.type==='simulation'?`<label>Disciplina: ${esc(experimentSubject(e))}<select data-element-field="simulation" aria-label="Tipo de simulação">${isCustomExperiment(e)?`<option value="custom" selected>Importado · ${esc(e.customSim.name)}</option>`:''}${simulationGroups.map(([subject,items])=>`<optgroup label="${esc(subject)}">${items.map(([id,name])=>`<option value="${id}" ${e.simulation===id?'selected':''}>${esc(name)}</option>`).join('')}</optgroup>`).join('')}</select></label><div class="designer-simulation-actions">${btn('interact',this.interacting===e.id?'Voltar à edição':'Experimentar no slide')}${btn('preview-simulation','Abrir laboratório')}</div>`:''}${e.type === 'shape' ? `<div class="designer-type-settings"><label>Cor da forma<input type="color" data-element-field="background" value="${e.background}"></label><label>Cor da borda<input type="color" data-element-field="borderColor" value="${e.borderColor||'#ffffff'}"></label></div>
       <div class="designer-type-settings">${number('Largura da borda','borderWidth',e.borderWidth||0,0,40)}${!['ellipse','icon'].includes(e.shapeType)?number('Curvatura','cornerRadius',e.cornerRadius??5,0,100):''}</div>` : ''}
-      <span class="inspector-section-label">Posição e tamanho</span>
-      <div class="designer-position-grid">${number('Posição X (%)', 'x', e.x, -1000, 1000)}${number('Posição Y (%)', 'y', e.y, -1000, 1000)}${number('Largura (%)', 'w', e.w, e.type==='image'?.1:5, 1000)}${number('Altura (%)', 'h', e.h, e.type==='image'?.1:5, 1000)}</div>
+      <details class="position-options" ${this.positionOpen?'open':''}><summary>Posição e tamanho</summary>
+      <div class="designer-position-grid">${number('Posição X (%)', 'x', e.x, -1000, 1000)}${number('Posição Y (%)', 'y', e.y, -1000, 1000)}${number('Largura (%)', 'w', e.w, e.type==='image'?.1:5, 1000)}${number('Altura (%)', 'h', e.h, e.type==='image'?.1:5, 1000)}</div></details>
 
       `}
       <details class="designer-notes"><summary>Perguntas e roteiro</summary><label>Pergunta de discussão<textarea data-slide-field="prompt">${esc(s.prompt)}</textarea></label><label>Explicação da discussão<textarea data-slide-field="answer">${esc(s.answer)}</textarea></label><label>Notas do professor<textarea data-slide-field="note">${esc(s.note)}</textarea></label></details>`;
@@ -767,6 +768,14 @@ export class SlideDesigner {
       const trigger = this.studio.root.querySelector('[aria-controls="designer-inspector"][aria-expanded="true"]');
       this.closeMobileInspector();
       trigger?.focus();
+      return;
+    }
+    if (action === 'fold-layers') {
+      this.layersFolded=!this.layersFolded;
+      const list=button.closest('.designer-layer-list');
+      list.dataset.folded=String(this.layersFolded);
+      button.setAttribute('aria-expanded',String(!this.layersFolded));
+      list.scrollLeft=0;
       return;
     }
     if (action === 'mobile-layers') {
@@ -1035,23 +1044,19 @@ export class SlideDesigner {
       if(run!==token)return;
       const button=document.createElement('button');button.type='button';button.className='image-finder-card';
       const img=document.createElement('img');img.alt=choice.title;img.loading='lazy';img.decoding='async';
-      if(choice.blob){const url=URL.createObjectURL(choice.blob);urls.push(url);img.src=url;button.dataset.transparent='true';}
+      if(choice.blob){const url=URL.createObjectURL(choice.blob);urls.push(url);img.src=url;if(!choice.gif)button.dataset.transparent='true';}
       else img.src=choice.thumbnail;
       img.onerror=()=>{if(button.isConnected){button.remove();shown--;report();}};
       const title=document.createElement('span');title.className='image-finder-title';title.textContent=choice.title;
       let host='';try{host=new URL(choice.source||choice.original||choice.url).hostname.replace(/^www\./,'');}catch{/* sem origem */}
       const origin=document.createElement('span');origin.className='image-finder-origin';origin.textContent=[host,choice.license].filter(Boolean).join(' · ');
       button.append(img);
-      if(choice.blob){const badge=document.createElement('span');badge.className='image-finder-badge';badge.textContent='✓ Fundo transparente';button.append(badge);}
+      if(choice.blob&&!choice.gif){const badge=document.createElement('span');badge.className='image-finder-badge';badge.textContent='✓ Fundo transparente';button.append(badge);}
       if(choice.gif){
         const badge=document.createElement('span');badge.className='image-finder-badge image-finder-gif';badge.textContent='GIF';button.append(badge);
-        // A miniatura é parada: o GIF de verdade toca ao passar o mouse ou focar.
-        const play=()=>{if(button.dataset.playing||!choice.original)return;button.dataset.playing='true';const live=new Image();live.onload=()=>{if(button.isConnected&&button.dataset.playing)img.src=choice.original;};live.src=choice.original;};
-        const stop=()=>{if(!button.dataset.playing)return;delete button.dataset.playing;img.src=choice.thumbnail;};
-        button.addEventListener('pointerenter',play);button.addEventListener('focus',play);button.addEventListener('pointerleave',stop);button.addEventListener('blur',stop);
       }
       button.append(title,origin);
-      button.setAttribute('aria-label',`Inserir imagem: ${choice.title}${choice.blob?' (fundo transparente)':''}`);
+      button.setAttribute('aria-label',`Inserir imagem: ${choice.title}${choice.gif?' (GIF animado)':choice.blob?' (fundo transparente)':''}`);
       button.addEventListener('click',()=>insert(choice,button));
       const firstSkeleton=grid.querySelector('.image-finder-skeleton');
       if(firstSkeleton)grid.insertBefore(button,firstSkeleton);else grid.append(button);
@@ -1060,13 +1065,15 @@ export class SlideDesigner {
     // Fundo transparente: cada imagem só aparece depois de conferida no arquivo original.
     const verifyAll=async(choices,run)=>{
       // JPEG não tem transparência: sai da fila sem baixar nada.
-      const queue=choices.filter(choice=>{if(mayBeTransparent(choice))return true;checked++;return false;});
+      const animated=gif;
+      const queue=choices.filter(choice=>{if(animated||mayBeTransparent(choice))return true;checked++;return false;});
       const worker=async()=>{
         while(queue.length&&run===token&&dialog.open){
           const choice=queue.shift();checking++;report();
-          const blob=await verifyTransparentChoice(choice);
+          const blob=await (animated?verifyGifChoice(choice):verifyTransparentChoice(choice)).catch(()=>null);
+          if(run!==token)return;
           checking--;checked++;
-          if(blob)addCard({...choice,blob,transparent:true},run);
+          if(blob)addCard({...choice,blob,transparent:!animated},run);
           if(run===token)report();
         }
       };
@@ -1079,7 +1086,7 @@ export class SlideDesigner {
       try{
         // Continua até encher a tela; enquanto não houver nenhuma imagem, não para.
         let burst=0;
-        while(run===token&&dialog.open&&!ended&&(nearEnd()||!shown)&&burst++<(shown?12:60)){
+        while(run===token&&dialog.open&&!ended&&(nearEnd()||!shown)&&burst++<(gif?2:shown?12:60)){
           let choices;
           try{const [text,raw]=queries[queryIndex];choices=await searchImageChoices(text,++page,{transparent:alpha&&!raw,raw,gif});failures=0;}
           catch{
@@ -1092,8 +1099,8 @@ export class SlideDesigner {
             return;
           }
           if(run!==token)return;
-          const fresh=choices.filter(choice=>{const key=choice.original||choice.url;if(seen.has(key))return false;seen.add(key);return true;});
-          if(alpha)await verifyAll(fresh,run);else for(const choice of fresh)addCard(choice,run);
+          const fresh=choices.filter(choice=>{const key=(choice.original||choice.url).split('#')[0];if(seen.has(key))return false;seen.add(key);return true;});
+          if(alpha||gif)await verifyAll(fresh,run);else for(const choice of fresh)addCard(choice,run);
           if(run!==token)return;
           dry=fresh.length?0:dry+1;
           // Duas páginas seguidas sem novidade: passa para a próxima variação.
@@ -1103,7 +1110,8 @@ export class SlideDesigner {
         clearSkeleton();
         if(!shown){
           ended=true;
-          if(alpha)showEmpty('Nenhuma imagem com fundo transparente','Analisei '+checked+' imagens e nenhuma tinha o fundo recortado. Tente outra palavra ou busque em “Todas as imagens”.');
+          if(gif)showEmpty('Nenhum GIF animado confirmado','Tente outra palavra ou importe um GIF do seu dispositivo.');
+          else if(alpha)showEmpty('Nenhuma imagem com fundo transparente','Analisei '+checked+' imagens e nenhuma tinha o fundo recortado. Tente outra palavra ou busque em “Todas as imagens”.');
           else showEmpty('Nada encontrado para “'+term+'”','Tente outra palavra, no singular ou em inglês.',true);
         }else more.textContent=ended?'Você viu todas as imagens desta busca.':'';
       }finally{if(run===token){loading=false;clearSkeleton();report();if(!ended&&!stalled&&shown&&dialog.open&&nearEnd())setTimeout(loadMore,0);}}

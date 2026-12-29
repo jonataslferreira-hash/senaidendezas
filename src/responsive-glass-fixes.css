@@ -39,7 +39,7 @@ html[data-appearance=dark] #app .lesson-chat .chat-message[data-sender-style=gla
 @media(prefers-reduced-transparency:reduce) {
   html[data-appearance] #app .lesson-chat .chat-message[data-sender-style=glass] > div {backdrop-filter:none;-webkit-backdrop-filter:none;background:var(--ui-panel)!important;color:var(--ui-ink)}
 }
-#app .editor-music .music-header-status{display:block;white-space:normal;overflow-wrap:anywhere;font-size:10px;line-height:1.3;color:var(--ui-ink);margin-top:4px}
+#app .editor-music .music-header-status{display:block;max-width:22ch;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:11px;line-height:1.3;color:var(--ui-ink);margin-top:2px}
 /* Em 100% no desktop, mantenha as etapas e ações na mesma linha. A lista
    desliza em vez de empurrar o palco para baixo quando há muitas etapas. */
 @media (min-width:901px) {

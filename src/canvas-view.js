@@ -4,7 +4,7 @@ import { shapeGraphic } from './shapes.js';
 import {slideBackground} from './canvas-data.js';
 import {simulationMarkup,simulationNames} from './simulations.js';
 import {videoMarkup} from './video-embed.js';
-import { HardwareViewer } from './models.js';
+import { HardwareViewer } from './lazy-viewer.js';
 import { modelCameraKey } from './model-camera-state.js';
 export const esc = value => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 export function canvasMarkup(slide, { editing = false, selected = '', interacting = '', audioTrigger = '', audioHotspots = false, interactive = true } = {}) {
@@ -50,7 +50,7 @@ export class CanvasModels {
       slot.append(viewer.el);
       viewer.setCameraKey(cameraKey);
       if (element.model === 'custom' && element.customModel) pending.push(viewer.setCustomModel(element.customModel, element.modelLabel).then(()=>viewer.setPresentation(element)));
-      else { viewer.setModel(element.model || 'ssd', this.exploded.has(id)); viewer.setPresentation(element); }
+      else { pending.push(Promise.resolve(viewer.setModel(element.model || 'ssd', this.exploded.has(id))).then(() => viewer.setPresentation(element))); }
       requestAnimationFrame(() => viewer.resize());
     }
     for (const [id, viewer] of this.viewers) if (!active.has(id)) { viewer.dispose(); this.viewers.delete(id); this.exploded.delete(id); }

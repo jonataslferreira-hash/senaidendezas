@@ -21,7 +21,9 @@ export async function handleCollaboration(request, env, user, headers, rpc) {
       const invite = body.role ? await rpc('sl_invite_with_role',{p_document_id:body.documentId,p_email:body.email,p_role:body.role}) : await rpc('sl_invite_collaborator',{p_document_id:body.documentId,p_email:body.email});
       const link = new URL(env.SITE_URL || 'https://jonataslferreira-hash.github.io/senaidendezas/'); link.searchParams.set('invite',invite.token);
       if (!env.RESEND_API_KEY || !env.INVITE_FROM) return json({sent:false,link:link.href,reason:'email_not_configured'});
-      const response = await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:env.INVITE_FROM,to:[invite.email],subject:'Convite para colaborar: '+invite.title,html:`<h2>Vamos criar uma aula juntos?</h2><p>${esc(user.user_metadata?.display_name || 'Um professor')} convidou você para editar <strong>${esc(invite.title)}</strong>.</p><p><a href="${esc(link.href)}">Abrir aula compartilhada</a></p><p>Entre ou crie uma conta usando este mesmo e-mail. O convite expira em 7 dias.</p>`}),signal:AbortSignal.timeout(10000)});
+      let response;
+      try { response = await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+env.RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:env.INVITE_FROM,to:[invite.email],subject:'Convite para colaborar: '+invite.title,html:`<h2>Vamos criar uma aula juntos?</h2><p>${esc(user.user_metadata?.display_name || 'Um professor')} convidou você para editar <strong>${esc(invite.title)}</strong>.</p><p><a href="${esc(link.href)}">Abrir aula compartilhada</a></p><p>Entre ou crie uma conta usando este mesmo e-mail. O convite expira em 7 dias.</p>`}),signal:AbortSignal.timeout(10000)}); }
+      catch { return json({sent:false,link:link.href,reason:'email_delivery_unconfirmed'}); }
       return json({sent:response.ok,link:link.href,...(!response.ok?{reason:'email_delivery_failed'}:{})});
     } catch { return json({error:'invitation_failed'},403); }
   }

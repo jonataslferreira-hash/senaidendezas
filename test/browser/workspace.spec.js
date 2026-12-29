@@ -70,18 +70,20 @@ test('limites visíveis, imagem além do slide, pop-ups acima do canvas e inspec
  await page.setViewportSize({width:1440,height:900});await page.goto('/');await createProject(page);
  const png=Buffer.from(await page.evaluate(()=>{const c=document.createElement('canvas');c.width=400;c.height=300;c.getContext('2d').fillRect(0,0,400,300);return c.toDataURL().split(',')[1];}),'base64');
  await page.locator('#designer-image-file').setInputFiles({name:'pixel.png',mimeType:'image/png',buffer:png});
- await expect(page.locator('.canvas-object[data-type=image]')).toHaveCount(1);
+ await expect(page.locator('.designer-stage .canvas-object[data-type=image]')).toHaveCount(1);
  await page.locator('[data-element-field=x]').fill('-20');await page.locator('[data-element-field=y]').fill('-10');await page.locator('[data-element-field=w]').fill('140');await page.locator('[data-element-field=h]').fill('130');
- await page.getByRole('button',{name:'Salvar aula',exact:true}).click();await page.reload();
+ await page.getByRole('button',{name:'Salvar neste dispositivo',exact:true}).click();await page.reload();
  await page.locator('[data-designer-action=select]').last().click();await expect(page.locator('[data-element-field=x]')).toHaveValue('-20');await expect(page.locator('[data-element-field=w]')).toHaveValue('140');
  await page.locator('.designer-toolbar [data-style-picker="theme"]').click();
   await page.locator('.slide-style-menu:popover-open [data-style-value="paper"]').click();
  const edge=await page.locator('.canvas-editing .slide-canvas').evaluate(e=>({edge:getComputedStyle(e,'::after').outlineColor,overflow:getComputedStyle(e).overflow,theme:e.dataset.visualTheme}));expect(edge.edge).toBe('rgb(17, 17, 17)');expect(edge.overflow).toBe('visible');expect(edge.theme).toBe('paper');
  expect(await page.locator('.designer-inspector').evaluate(e=>e.scrollHeight>e.clientHeight&&getComputedStyle(e).overflowY==='auto')).toBe(true);
  const title=await page.locator('.editor-title').boundingBox(),player=await page.locator('[data-editor-music]').boundingBox();expect(Math.abs((title.y+title.height/2)-(player.y+player.height/2))).toBeLessThan(25);
- await page.getByRole('button',{name:'♫ Áudio',exact:true}).click();await expect(page.locator('.slide-audio-popover')).toBeVisible();expect(await page.locator('.slide-audio-popover').evaluate(e=>e.matches(':popover-open'))).toBe(true);await page.keyboard.press('Escape');
+ const audio=page.locator('.designer-inspector .inspector-audio');
+ await audio.locator('summary').click();await expect(audio).toHaveJSProperty('open',true);
+ await audio.locator('summary').click();await expect(audio).toHaveJSProperty('open',false);
  await page.getByRole('button',{name:'Abrir músicas do editor'}).click();expect(await page.locator('.music-panel').evaluate(e=>e.matches(':popover-open'))).toBe(true);await page.getByRole('button',{name:'Fechar músicas',exact:true}).click();
- await expect(page.locator('.item-toolbar .save-state')).toBeVisible();await page.getByRole('button',{name:'Salvar aula',exact:true}).click();
+ await expect(page.locator('.item-toolbar .save-state')).toBeVisible();await page.getByRole('button',{name:'Salvar neste dispositivo',exact:true}).click();
  await page.screenshot({path:'test-results/editor-new-bounds.png',animations:'disabled'});
  await page.getByRole('button',{name:'Prévia',exact:true}).click();expect(await page.locator('.canvas-presenting .slide-canvas').evaluate(e=>getComputedStyle(e).overflow)).toBe('hidden');
 });
@@ -91,7 +93,7 @@ test('ferramentas centrais e slide inteiro visível sem rolar em telas baixas',a
  const tools=await page.locator('.item-tools').boundingBox(),bar=await page.locator('.item-toolbar').boundingBox();expect(Math.abs(tools.x+tools.width/2-bar.x-bar.width/2)).toBeLessThan(3);
  const number=await page.locator('.item-number').boundingBox(),actions=await page.locator('.outline-actions').boundingBox();expect(number.x).toBeLessThan(tools.x);expect(actions.x+actions.width).toBeLessThanOrEqual(number.x);await expect(page.locator('.item-actions')).toHaveCount(0);
  for(const size of [{width:1280,height:720},{width:1700,height:813},{width:1440,height:900}]){
-  await page.setViewportSize(size);await expect.poll(()=>page.locator('.designer-stage-wrap').evaluate(e=>e.clientHeight)).toBeGreaterThan(100);
+  await page.setViewportSize(size);await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));await expect.poll(()=>page.locator('.designer-stage-wrap').evaluate(e=>e.clientHeight)).toBeGreaterThan(100);
   const result=await page.locator('.designer-stage-wrap').evaluate(e=>{e.scrollTop=0;const frame=e.querySelector('.slide-canvas').getBoundingClientRect(),wrap=e.getBoundingClientRect();return {top:frame.top,start:wrap.top,bottom:frame.bottom,limit:wrap.bottom,ratio:frame.width/frame.height,documentHeight:document.documentElement.scrollHeight,viewport:innerHeight};});
   expect(result.top).toBeGreaterThanOrEqual(result.start);expect(result.bottom).toBeLessThanOrEqual(result.limit+1);expect(result.ratio).toBeCloseTo(16/9,2);expect(result.documentHeight).toBeLessThanOrEqual(result.viewport+1);
   await page.locator('.designer-inspector').evaluate(e=>e.scrollTop=e.scrollHeight);expect(await page.locator('.designer-inspector').evaluate(e=>e.scrollTop)).toBeGreaterThan(0);

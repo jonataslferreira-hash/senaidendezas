@@ -3,7 +3,7 @@
 // mesmo caminho de um modelo enviado, ficando salvos para funcionar offline.
 import { importModelFiles } from './model-files.js';
 import { ONLINE_MODELS, ONLINE_MODEL_GROUPS, onlineGroupLabel, onlineModelUrl, onlineModelSizeLabel } from './online-catalog.js';
-import { onlinePreview } from './online-preview.js';
+
 
 const MAX_MODEL_BYTES = 15 * 1024 * 1024;
 const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -84,6 +84,7 @@ export function openOnlineLibrary({ onModel } = {}) {
       const model = byId.get(card?.dataset.onlineModel);
       if (!model) continue;
       try {
+        const { onlinePreview } = await import('./online-preview.js');
         const url = await onlinePreview(model);
         if (!art.isConnected) continue;
         art.innerHTML = `<img src="${url}" alt="Prévia girando de ${esc(model.name)}" loading="lazy">`;
